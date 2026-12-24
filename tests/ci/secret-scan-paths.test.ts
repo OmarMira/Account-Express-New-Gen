@@ -14,3 +14,26 @@ describe('secret-scan path scope', () => {
     expect(excluded(file)).toBe(false);
   });
 });
+
+describe('secret-scan literal scope', () => {
+  const declared = config.match(/regexes = \[([\s\S]*?)\n\]/)![1];
+  const patterns = [...declared.matchAll(/'''([^']+)'''/g)].map(match => match[1]);
+
+  it.each(['C:\\project\\src\\config.ts', 'D:/project/.env', 'Z:\\project\\secrets.txt'])('does not exempt absolute path %s', (file) => {
+    expect(excluded(file)).toBe(false);
+  });
+
+  it('allows only exact dummy values, never arbitrary prefixed or suffixed credentials', () => {
+    expect(config).not.toMatch(/^\s*stopwords\s*=/m);
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const pattern of patterns) {
+      expect(pattern.startsWith('^')).toBe(true);
+      expect(pattern.endsWith('$')).toBe(true);
+      const literal = pattern.slice(1, -1).replace(/\\(.)/g, '$1');
+      const regex = new RegExp(pattern);
+      expect(regex.test(literal)).toBe(true);
+      expect(regex.test('prefix_' + literal)).toBe(false);
+      expect(regex.test(literal + '_suffix')).toBe(false);
+    }
+  });
+});
