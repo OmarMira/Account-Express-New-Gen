@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "backupDir": "db/backups",
+  "retentionDays": null,
+  "compression": false,
+  "encryptionEnabled": false,
+  "preBackupCheckpoints": false,
+  "postRestoreValidation": false,
+  "scheduleCron": null,
+  "allowedRoles": ["admin", "super_admin"]
+}
