@@ -333,7 +333,7 @@ describe('Active bank rule accounting integrity', () => {
     });
     const noGlRes = await activateRule();
     expect(noGlRes.status).toBe(400);
-    expect((await noGlRes.json()).error).toMatch(/GL account/i);
+    expect((await noGlRes.json()).error).toBe("No se pudo activar la regla. Revisá la cuenta bancaria, la cuenta contable y la dirección del movimiento.");
 
     // Scoped `any` draft missing credit side
     mocks.ruleFindFirst.mockResolvedValue({
@@ -347,7 +347,7 @@ describe('Active bank rule accounting integrity', () => {
     });
     const missingCreditRes = await activateRule();
     expect(missingCreditRes.status).toBe(400);
-    expect((await missingCreditRes.json()).error).toMatch(/credit GL account/i);
+    expect((await missingCreditRes.json()).error).toBe("No se pudo activar la regla. Revisá la cuenta bancaria, la cuenta contable y la dirección del movimiento.");
 
     // Scoped draft pointing to inactive GL account
     mocks.ruleFindFirst.mockResolvedValue({
@@ -361,7 +361,7 @@ describe('Active bank rule accounting integrity', () => {
     });
     const archivedGlRes = await activateRule();
     expect(archivedGlRes.status).toBe(400);
-    expect((await archivedGlRes.json()).error).toMatch(/GL account/i);
+    expect((await archivedGlRes.json()).error).toBe("No se pudo activar la regla. Revisá la cuenta bancaria, la cuenta contable y la dirección del movimiento.");
 
     // Scoped draft with direction-incompatible GL (revenue 4010 on debit)
     mocks.ruleFindFirst.mockResolvedValue({
@@ -375,7 +375,7 @@ describe('Active bank rule accounting integrity', () => {
     });
     const badDirectionRes = await activateRule();
     expect(badDirectionRes.status).toBe(400);
-    expect((await badDirectionRes.json()).error).toContain('normal balance of crédito');
+    expect((await badDirectionRes.json()).error).toBe("No se pudo activar la regla. Revisá la cuenta bancaria, la cuenta contable y la dirección del movimiento.");
 
     expect(mocks.ruleUpdate).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();

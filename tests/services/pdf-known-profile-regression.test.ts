@@ -1,3 +1,4 @@
+import { syntheticBoaStatement, SYNTHETIC_BOA_REFERENCE } from '../fixtures/synthetic-boa';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,21 @@ describe.skipIf(process.env.RUN_BANK_PDF_CORPUS !== '1')('known PDF formats rema
     const bytes = readFileSync(path.join(process.cwd(), 'tests/fixtures/boa-statements', `eStmt_2025-${month}.pdf`));
     const result = await parsePDF(bytes);
     expect(result.transactions.length).toBe(expected);
+    expect(result.mathValid).toBe(true);
+    expect(Math.abs(result.mismatch)).toBeLessThan(0.01);
+    expect(result.transactions.every(row => Number.isFinite(row.amount) && Number.isFinite(row.date.getTime()))).toBe(true);
+    expect(mocks.learn).not.toHaveBeenCalled();
+    expect(mocks.network).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('synthetic known PDF formats remain independent of AI configuration', () => {
+  it.each(['01-31','02-28','03-31','04-30','05-30'])('parses invented %s statement without AI or writes', async (month) => {
+    const result = await parsePDF(syntheticBoaStatement(month));
+    expect(result.transactions).toHaveLength(month === '03-31' ? 54 : 12);
+    expect(result.transactions.every(row => row.date.toISOString().endsWith('T00:00:00.000Z'))).toBe(true);
+    if (month === '03-31') expect(result.transactions.some(row => row.reference === SYNTHETIC_BOA_REFERENCE)).toBe(true);
     expect(result.mathValid).toBe(true);
     expect(Math.abs(result.mismatch)).toBeLessThan(0.01);
     expect(result.transactions.every(row => Number.isFinite(row.amount) && Number.isFinite(row.date.getTime()))).toBe(true);

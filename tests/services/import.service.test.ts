@@ -1,18 +1,16 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { parsePDF } from '@/lib/pdf-parser';
 import { ImportService } from '@/lib/services/import.service';
 import { ConflictError, BankAccountRequiredError } from '@/lib/api-error';
 import { createTestCompany, createTestGlAccount, clearDatabase } from '../helpers/factories';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { db } from '@/lib/db';
 
 describe('PDF Parser - Bank of America PDF Parser', () => {
-  const fixturesPath = join(__dirname, '../fixtures/boa-statements');
 
   describe('parsePDF - Enero 2025 (mes con mayor actividad)', () => {
     it('parsea correctamente eStmt_2025-01-31.pdf', async () => {
-      const pdfBuffer = readFileSync(join(fixturesPath, 'eStmt_2025-01-31.pdf'));
+      const pdfBuffer = syntheticBoaStatement('01-31');
       const result = await parsePDF(pdfBuffer);
 
       expect(result.transactions).toBeDefined();
@@ -25,12 +23,12 @@ describe('PDF Parser - Bank of America PDF Parser', () => {
 
   describe('parsePDF - Marzo 2025', () => {
     it('parsea correctamente eStmt_2025-03-31.pdf', async () => {
-      const pdfBuffer = readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf'));
+      const pdfBuffer = syntheticBoaStatement('03-31');
       const result = await parsePDF(pdfBuffer);
 
       expect(result.transactions.length).toBeGreaterThan(0);
 
-      const matchingRef = result.transactions.find((t) => t.reference === 'T0YKY6RCL');
+      const matchingRef = result.transactions.find((t) => t.reference === 'SYNTH030001');
       expect(matchingRef).toBeDefined();
     });
   });
@@ -45,7 +43,7 @@ describe('PDF Parser - Bank of America PDF Parser', () => {
     });
 
     it('debe importar el PDF de Marzo de BOA exitosamente en la base de datos', async () => {
-      const company = await createTestCompany('LQ&OM LLC');
+      const company = await createTestCompany('Sample Fixture LLC');
       const glAccount = await createTestGlAccount({
         companyId: company.id,
         code: '1010',
@@ -53,7 +51,7 @@ describe('PDF Parser - Bank of America PDF Parser', () => {
         accountType: 'asset',
         normalBalance: 'debit',
       });
-      const pdfBuffer = readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf'));
+      const pdfBuffer = syntheticBoaStatement('03-31');
 
       // 1. Debe lanzar BankAccountRequiredError si la cuenta no existe
       await expect(
@@ -98,7 +96,7 @@ describe('PDF Parser - Bank of America PDF Parser', () => {
     });
 
     it('skips duplicate transactions on re-import instead of throwing ConflictError', async () => {
-      const company = await createTestCompany('LQ&OM LLC');
+      const company = await createTestCompany('Sample Fixture LLC');
       const glAccount = await createTestGlAccount({
         companyId: company.id,
         code: '1010',
@@ -106,7 +104,7 @@ describe('PDF Parser - Bank of America PDF Parser', () => {
         accountType: 'asset',
         normalBalance: 'debit',
       });
-      const pdfBuffer = readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf'));
+      const pdfBuffer = syntheticBoaStatement('03-31');
 
       // Crear la cuenta bancaria en la base de datos
       const bankAccount = await db.bankAccount.create({

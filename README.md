@@ -52,7 +52,7 @@ La aplicación de desarrollo se abre en http://127.0.0.1:3000. Antes de iniciar,
 - El repositorio contiene código, configuración de ejemplo, migraciones, documentación y pruebas; no es un respaldo de datos contables.
 - No versionar .env, claves, copias de bases de datos, extractos reales, capturas de clientes, instaladores binarios ni dependencias generadas.
 - No presentar una prueba local, simulación o compilación como certificación de un instalador en una máquina limpia.
-- Las pruebas que dependían de PDF bancarios privados tienen una limitación explícita; ver [fixtures locales](tests/fixtures/boa-statements/README.md).
+- La suite automática utiliza PDF ficticios; el corpus bancario privado es opcional y exclusivamente local. Ver [fixtures locales](tests/fixtures/boa-statements/README.md).
 - Las decisiones contables y la publicación de asientos requieren la intervención autorizada del usuario.
 
 **Próximo hito:** validar el circuito completo con datos ficticios, la entrega real de correo y el instalador actualizado en un Windows limpio.

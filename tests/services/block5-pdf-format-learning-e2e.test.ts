@@ -1,6 +1,5 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 
 import { parsePDF } from '@/lib/pdf-parser';
 import { db } from '@/lib/db';
@@ -33,7 +32,6 @@ vi.mock('@/lib/import-ai-client', () => ({
 }));
 
 // ── Fixture ─────────────────────────────────────────────────────────────────
-const FIXTURE_DIR = join(__dirname, '../fixtures/boa-statements');
 const FIXTURE_NAME = 'eStmt_2025-03-31.pdf';
 
 // Verified against the fixture's extracted text: each value is a contiguous
@@ -185,7 +183,7 @@ describe('Block 5 — PDF format learning loop', () => {
   });
 
   it('learns per import and proposes a review-required profile without persisting it', async () => {
-    const pdfBuffer = readFileSync(join(FIXTURE_DIR, FIXTURE_NAME));
+    const pdfBuffer = syntheticBoaStatement('03-31');
 
     // Initial state: provably no usable format knowledge.
     const initialProfiles = await db.bankProfile.findMany({ where: { isActive: true } });

@@ -172,7 +172,7 @@ describe('account-scoped inactive rule creation', () => {
   ])('does not activate or strip scope through generic PUT %#', async payload => {
     const response = await update(payload);
     expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: 'Scoped rules require the reviewed preview flow; only deactivation is allowed here' });
+    expect(await response.json()).toEqual({ error: 'Para cambiar las condiciones o la cuenta de esta regla bancaria, prepará una regla nueva desde Analizar extracto. Aquí sólo podés activar o desactivar.' });
     expect(m.update).not.toHaveBeenCalled();
   });
   it('still permits explicit deactivation of a scoped rule', async () => {

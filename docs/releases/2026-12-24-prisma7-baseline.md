@@ -33,7 +33,7 @@
 - Los archivos privados quedan en el disco y fuera de la nueva historia Git. El respaldo de GitHub es del código, no de los datos contables.
 - Escaneo de secretos local de la copia limpia: exit 0, sin hallazgos. Chequeo de tipos previo a su publicación: exit 0.
 - No se prometen inexistencia absoluta de vulnerabilidades o seguridad de copias antiguas. Revisar rotación de credenciales si fueron expuestas previamente.
-- Los PDF legítimos conservados localmente no deben compartirse ni introducirse en el nuevo repositorio. Hay pruebas que dependen de esos archivos; sustituir por extractos ficticios y verificar los casos de parser antes de cerrar la CI completa.
+- Los PDF legítimos conservados localmente no deben compartirse ni introducirse en el nuevo repositorio. Los casos automáticos se adaptaron a extractos ficticios reproducibles; el corpus real se conserva únicamente como prueba local opcional. Validar la suite integral sobre el commit corregido.
 
 ## 4. Verificaciones directas y límites
 
@@ -52,10 +52,18 @@
 ## 5. Pendientes ordenados
 
 1. Confirmar resultado remoto tras corregir el caso de primer commit. Cualquier nuevo fallo deberá diagnosticarse sin reducir la cobertura ni los controles.
-2. Crear extractos bancarios ficticios reproducibles para reemplazar las pruebas que dependían de los doce PDF privados.
+2. Verificar en CI el generador ficticio y todos los casos de importación, sin incorporar los doce PDF privados.
 3. Ejecutar batería integral con una base de prueba aislada, identificar pruebas fallidas u omitidas y registrar resultados verificables.
 4. Probar instalación limpia y ciclo de registro/correo/recovery, circuito contable, permisos, restauración, actualizaciones y desinstalación.
 5. Construir y validar un instalador nuevo desde el commit definitivo; comprobar el hash, firma, licencias de redistribución y condiciones de uso antes de entrega comercial.
 6. Mantener documentación y repo privado sincronizados. El cierre comercial corresponde a una decisión explícita del propietario.
 
 Guía actual: [Account Express New Gen](../ACCOUNT-EXPRESS-NEW-GEN.md).
+
+## 6. Segunda ejecución remota y remediación de pruebas
+
+- La segunda CI (run 51662247533, commit a1bc39fc1f1f26f5409945952bbe9db56a74b029) aprobó el control de archivos privados y secretos, la instalación de dependencias, Prisma, TypeScript y ESLint; falló la suite integral.
+- Resultado del bloque principal: 7.022 aprobadas, 42 fallidas, 44 omitidas; 12 archivos fallidos, 612 aprobados y 3 omitidos. Los errores se concentraron en fixtures PDF no publicados y expectativas históricas de mensajes/encabezados.
+- Corrección: generador PDF determinista tests/fixtures/synthetic-boa.ts con datos inventados y geometría multi-página. Se mantuvieron las pruebas de importación, fechas UTC, referencia, consistencia matemática, aislamiento de perfiles y motor de reglas. El corpus original sigue fuera de GitHub.
+- Se ajustaron seis expectativas al contrato vigente: los avisos localizados de validación de reglas y el encabezado de CSV sin el nombre fijo de una empresa. Se mantienen las verificaciones de HTTP, ausencia de escrituras e integridad.
+- Verificación local dirigida: 41 pruebas de creación/alcance de reglas, 14 de integridad de reglas y 5 de parser de PDF ficticios (60 aprobadas). Las 12 pruebas del corpus privado son opcionales y requieren autorización local, sin alterar el resto de la suite. La nueva ejecución integral de CI queda pendiente; no declarar verde hasta resultado remoto.

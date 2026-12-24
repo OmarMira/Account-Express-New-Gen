@@ -1,6 +1,5 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { readFileSync } from 'fs'
-import { join } from 'path'
 import { createTestCompany, createTestGlAccount, clearDatabase } from '../helpers/factories'
 import { db } from '@/lib/db'
 import type { OperationalPolicyDecision } from '@/lib/operational-policy/types'
@@ -34,8 +33,6 @@ const { toRulePrecedenceRule } = await import('@/lib/services/rule-precedence-sh
 const { createAuditLogWithRetry } = await import('@/lib/audit')
 const { evaluateOperationalPolicy } = await import('@/lib/operational-policy/policy-service')
 
-const fixturesPath = join(__dirname, '../fixtures/boa-statements')
-
 describe('S7-02 Shadow Mode — mapping una vez por lote', () => {
   let _companyId: string | null = null
 
@@ -56,7 +53,7 @@ describe('S7-02 Shadow Mode — mapping una vez por lote', () => {
   })
 
   it('toRulePrecedenceRule se ejecuta N veces (N reglas), no N×M (M transacciones)', async () => {
-    const company = await createTestCompany('LQ&OM LLC')
+    const company = await createTestCompany('Sample Fixture LLC')
     _companyId = company.id
 
     const glAccount = await createTestGlAccount({
@@ -93,7 +90,7 @@ describe('S7-02 Shadow Mode — mapping una vez por lote', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -106,7 +103,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
   let _companyId: string | null = null
   let _bankAccountId: string | null = null
 
-  async function setupImport(companyName = 'LQ&OM LLC') {
+  async function setupImport(companyName = 'Sample Fixture LLC') {
     const company = await createTestCompany(companyName)
     _companyId = company.id
 
@@ -168,7 +165,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -187,7 +184,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -208,7 +205,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -229,7 +226,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -259,7 +256,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -276,7 +273,7 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -317,7 +314,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
   })
 
   async function setupImport() {
-    const company = await createTestCompany('LQ&OM LLC')
+    const company = await createTestCompany('Sample Fixture LLC')
     _companyId = company.id
 
     const glAccount = await createTestGlAccount({
@@ -389,7 +386,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -416,7 +413,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
     expect(first.transactionCount).toBeGreaterThan(0)
@@ -427,7 +424,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -451,7 +448,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -495,7 +492,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -533,7 +530,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -560,7 +557,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -592,7 +589,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
     expect(first.transactionCount).toBeGreaterThan(0)
@@ -606,7 +603,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -634,7 +631,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -656,7 +653,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -678,7 +675,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -705,7 +702,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -736,7 +733,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 
@@ -775,7 +772,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     })
 

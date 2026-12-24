@@ -117,7 +117,7 @@ describe('S23b — /api/reports/export printable format', () => {
     expect(html).not.toMatch(/Firmado/);
   });
 
-  it('keeps the CSV export byte-compatible with the previous contract', async () => {
+  it('keeps the CSV export contract without hardcoding the company name', async () => {
     const ctx = await seed();
 
     const res = await call(ctx, 'trial_balance', 'csv');
@@ -126,7 +126,8 @@ describe('S23b — /api/reports/export printable format', () => {
     expect(res.headers.get('Content-Type')).toContain('text/csv');
     expect(res.headers.get('Content-Disposition')).toContain('attachment');
     const csv = await res.text();
-    expect(csv).toContain('LQ&OM LLC');
+    expect(csv).toContain('REPORTE FINANCIERO INTERNO (TRIAL_BALANCE)');
+    expect(csv).not.toContain('LQ&OM LLC');
     expect(csv).toContain('Código,Cuenta,Tipo,Débito,Crédito,Saldo Neto');
   });
 

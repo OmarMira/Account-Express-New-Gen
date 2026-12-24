@@ -1,6 +1,5 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { createTestCompany, createTestGlAccount, clearDatabase } from '../helpers/factories';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
@@ -24,8 +23,6 @@ const { ImportService } = await import('@/lib/services/import.service');
 const { runRuleEngineV2Shadow } = await import('@/lib/services/rule-engine-adapter');
 const { persistRuleExecutionAudit } = await import('@/lib/rule-engine/audit');
 
-const fixturesPath = join(__dirname, '../fixtures/boa-statements');
-
 const ENV_KEYS = [
   'RULE_PRECEDENCE_SHADOW_ENABLED',
   'BANK_RULE_ENGINE',
@@ -36,7 +33,7 @@ const ENV_KEYS = [
 const NEVER_MATCH_KEYWORD = 'ZZZ_NONEXISTENT_KEYWORD_2026';
 
 async function setupImport() {
-  const company = await createTestCompany('LQ&OM LLC');
+  const company = await createTestCompany('Sample Fixture LLC');
   const glAccount = await createTestGlAccount({
     companyId: company.id,
     code: '1010',
@@ -106,7 +103,7 @@ describe('BRE-001 — Rule Engine v2 divergence events in shadow mode', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     });
 
@@ -132,7 +129,7 @@ describe('BRE-001 — Rule Engine v2 divergence events in shadow mode', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     });
 
@@ -175,7 +172,7 @@ describe('BRE-001 — Rule Engine v2 divergence events in shadow mode', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     });
 
@@ -206,7 +203,7 @@ describe('BRE-001 — Rule Engine v2 divergence events in shadow mode', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     });
 
@@ -231,7 +228,7 @@ describe('BRE-001 — Rule Engine v2 divergence events in shadow mode', () => {
       bankAccountId: bankAccount.id,
       fileName: 'eStmt_2025-03-31.pdf',
       extension: 'pdf',
-      buffer: readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf')),
+      buffer: syntheticBoaStatement('03-31'),
       content: '',
     });
 

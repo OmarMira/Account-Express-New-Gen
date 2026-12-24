@@ -1,17 +1,14 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { parsePDF } from '@/lib/pdf-parser';
 
 describe('PDF Grid Parser - Geometric & Topological Tests', () => {
-  const fixturesPath = join(__dirname, '../fixtures/boa-statements');
 
   it('debe detectar la topología de columna de monto única y parsear 5 statements matemáticamente consistentes', async () => {
     const months = ['01-31', '02-28', '03-31', '04-30', '05-30'];
     
     for (const m of months) {
-      const pdfPath = join(fixturesPath, `eStmt_2025-${m}.pdf`);
-      const buffer = readFileSync(pdfPath);
+      const buffer = syntheticBoaStatement(m);
       const result = await parsePDF(buffer);
       
       expect(result).toBeDefined();
@@ -29,8 +26,8 @@ describe('PDF Grid Parser - Geometric & Topological Tests', () => {
   });
 
   it('debe inferir y reconstruir años correctamente en rollovers de diciembre a enero', async () => {
-    // We can verify this via the real statement of Enero 2025 which starts in December 2024 and rolls over
-    const buffer = readFileSync(join(fixturesPath, 'eStmt_2025-01-31.pdf'));
+    // We can verify this via the synthetic January 2025 statement
+    const buffer = syntheticBoaStatement('01-31');
     const result = await parsePDF(buffer);
 
     // Civil dates are stored as UTC-midnight, so read UTC components.

@@ -1,6 +1,5 @@
+import { syntheticBoaStatement } from './fixtures/synthetic-boa';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { parsePDF } from '@/lib/pdf-parser';
 import { ImportService } from '@/lib/services/import.service';
 import { MathMismatchError } from '@/lib/api-error';
@@ -24,7 +23,6 @@ vi.mock('pdfjs-dist/legacy/build/pdf.mjs', async (importOriginal) => {
 });
 
 describe('PDF Parser Fail Graceful tests', () => {
-  const fixturesPath = join(__dirname, 'fixtures/boa-statements');
 
   beforeEach(async () => {
     await clearDatabase();
@@ -37,7 +35,7 @@ describe('PDF Parser Fail Graceful tests', () => {
   });
 
   it('debe parsear un PDF consistente normalmente con mathValid: true y mismatch: 0', async () => {
-    const pdfBuffer = readFileSync(join(fixturesPath, 'eStmt_2025-03-31.pdf'));
+    const pdfBuffer = syntheticBoaStatement('03-31');
     const result = await parsePDF(pdfBuffer, { fileName: 'eStmt_2025-03-31.pdf' });
 
     expect(result.mathValid).toBe(true);

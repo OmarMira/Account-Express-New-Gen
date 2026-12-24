@@ -1,6 +1,5 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 
 // Imported before pdfjs is used directly: pdf-parser's module body configures
 // the shared pdfjs worker for Node before the ground-truth extraction runs.
@@ -12,7 +11,7 @@ import { clearDatabase } from '../helpers/factories';
 
 /**
  * Block 5 — Phase 1H.1: coordinate sampling repair, verified causally
- * against the physical statement fixture.
+ * against the physical synthetic statement fixture.
  *
  * Only the external inference boundary (the import AI client that talks to the
  * installation's configured provider) is substituted; the
@@ -31,7 +30,6 @@ vi.mock('@/lib/import-ai-client', () => ({
 }));
 
 // ── Fixture ─────────────────────────────────────────────────────────────────
-const FIXTURE_DIR = join(__dirname, '../fixtures/boa-statements');
 const FIXTURE_NAME = 'eStmt_2025-03-31.pdf';
 const BUDGET = 100;
 const DATE_ANCHOR = /^\d{2}\/\d{2}\/\d{2}$/;
@@ -231,7 +229,7 @@ function installProviderDouble(): void {
 
 /** Runs the real parsePDF onboarding path and returns the captured prompt. */
 async function runOnboarding(): Promise<{ systemPrompt: string; userPrompt: string }> {
-  const pdfBuffer = readFileSync(join(FIXTURE_DIR, FIXTURE_NAME));
+  const pdfBuffer = syntheticBoaStatement('03-31');
   await parsePDF(pdfBuffer, { fileName: FIXTURE_NAME });
   expect(llmCreate).toHaveBeenCalledTimes(1);
   // The learning call is the import client's structured-generation entry point:
@@ -248,7 +246,7 @@ describe('Block 5 — Phase 1H.1 coordinate sampling (physical fixture)', () => 
   let groundTruth: GroundTruth;
 
   beforeAll(async () => {
-    fixtureBuffer = readFileSync(join(FIXTURE_DIR, FIXTURE_NAME));
+    fixtureBuffer = syntheticBoaStatement('03-31');
     expect(fixtureBuffer.length).toBeGreaterThan(0);
     groundTruth = await extractGroundTruth(fixtureBuffer);
   });

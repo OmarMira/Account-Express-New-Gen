@@ -1,3 +1,4 @@
+import { syntheticBoaStatement } from '../fixtures/synthetic-boa';
 /**
  * S1 (Wave 5) — BankProfile tenant scoping.
  *
@@ -19,8 +20,6 @@
  *      without disturbing another tenant's entry.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import {
@@ -209,9 +208,7 @@ describe('S1 — BankProfile tenant scoping', () => {
       companyA,
     );
 
-    const pdf = readFileSync(
-      join(__dirname, '..', 'fixtures', 'boa-statements', 'eStmt_2025-03-31.pdf'),
-    );
+    const pdf = syntheticBoaStatement('03-31');
     const parsed = await parsePDF(pdf, { companyId: companyB });
 
     expect(parsed.transactions.length).toBeGreaterThan(0);

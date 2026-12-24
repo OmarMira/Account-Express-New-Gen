@@ -126,10 +126,10 @@ npm run dev
 ## 10. Verificación y criterios de entrega
 
 10.1. Comandos de comprobación local: npm run typecheck; npm run lint; node --test scripts/check-private-files.test.cjs; para esta interfaz, node node_modules/vitest/vitest.mjs run --config vitest.reconciliation-clarity.config.ts.  
-10.2. La suite integral usa scripts/ci-test-isolated.mjs --run y requiere un entorno PostgreSQL de pruebas aislado y variables explícitas. Consultar [CI](../.github/workflows/ci.yml) y [verificación](ci-verification.md). No ejecutarla usando la base real. Las pruebas dependientes de extractos privados requieren sustitutos ficticios.  
+10.2. La suite integral usa scripts/ci-test-isolated.mjs --run y requiere un entorno PostgreSQL de pruebas aislado y variables explícitas. Consultar [CI](../.github/workflows/ci.yml) y [verificación](ci-verification.md). No ejecutarla usando la base real. Las pruebas automáticas emplean PDF ficticios generados en memoria. El corpus privado queda como una comprobación local opcional, no como dependencia de CI.
 10.3. Una pasada de pruebas dirigida no demuestra calidad global ni instalación real. Separar tipo/parseo, pruebas de unidad, integración, navegador, instalador, aceptación y envío de correo.  
 10.4. Antes de una entrega comercial:  
-- [ ] CI completa sobre el commit candidato, con control de secretos y sin dependencias de datos privados.
+- [ ] CI completa sobre el commit candidato, con control de secretos y fixtures ficticios.
 - [ ] Circuito contable de extremo a extremo con datos ficticios: importar, clasificar, regla, aplicación, revisar, contabilizar, conciliar y reportar sin duplicación.
 - [ ] Verificar empresas y roles independientes, permisos, integridad, períodos y backups restaurables.
 - [ ] Construir instalador desde el commit exacto; identificar el SHA del ejecutable.
