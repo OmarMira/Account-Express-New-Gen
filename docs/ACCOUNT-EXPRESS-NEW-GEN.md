@@ -1,0 +1,140 @@
+# Guía técnica y funcional — Account Express New Gen
+
+**Revisión:** 24 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Este es el documento de referencia actual. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
+
+## 1. Identidad, alcance y objetivo
+
+1.1. **Producto:** Account Express New Gen; paquete account-express-new-gen, versión 0.2.0.  
+1.2. **Origen de trabajo:** carpeta AccountExpress, separada de Sistema1. Account Express utiliza Prisma 7.10.1; Sistema1 permanece como respaldo independiente con Prisma 6.19.3. No mezclar repositorios, migraciones, instalaciones, bases de datos ni archivos de configuración.  
+1.3. **Objetivo:** reducir la carga manual al preparar información bancaria y contable de una empresa; conservar evidencia y permitir que una persona sin conocimientos técnicos entienda y controle el proceso.  
+1.4. **Límite:** no sustituye al profesional contable, no presenta declaraciones fiscales ni garantiza tratamiento tributario. Los informes son información de trabajo; las decisiones y la aprobación profesional permanecen fuera de la automatización.  
+1.5. **Diseño:** local primero, reglas deterministas antes de inferencia, IA opcional, confirmaciones explícitas y separación de permisos.
+
+## 2. Arquitectura y componentes
+
+| Capa | Tecnología y responsabilidad | Referencia |
+|---|---|---|
+| Interfaz | Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Tailwind CSS 4, Zustand | [src/components](../src/components), [src/store](../src/store) |
+| API | Rutas Next.js; sesión, empresa activa, validación y permisos | [src/app/api](../src/app/api), [api-handler.ts](../src/lib/api-handler.ts) |
+| Dominio | Servicios bancarios, reglas, conocimiento, contabilidad, auditoría y reportes | [src/lib](../src/lib), [src/lib/services](../src/lib/services) |
+| Persistencia | PostgreSQL, Prisma Client 7.10.1 y adaptador @prisma/adapter-pg 7.10.1 | [db.ts](../src/lib/db.ts), [schema.prisma](../prisma/schema.prisma), [prisma.config.ts](../prisma.config.ts) |
+| Calidad | Vitest 4.1.12, Playwright, TypeScript, ESLint, Gitleaks | [tests](../tests), [CI](../.github/workflows/ci.yml) |
+| Distribución | Instalador Windows x64, aplicación y PostgreSQL empaquetados | [installer/windows](../installer/windows) |
+
+Recorrido técnico: navegador → componentes React → API → validaciones y servicios → Prisma/driver PostgreSQL → base local. El motor de reglas y la IA participan en la interpretación, no sustituyen el control de autorización.
+
+## 3. Modelo de datos y aislamiento
+
+3.1. Company identifica el ámbito de la empresa. CompanyMember vincula usuarios y roles; los permisos deben comprobarse en el servidor, no sólo mediante la visibilidad de botones.  
+3.2. FiscalPeriod organiza períodos contables; GlAccount representa el plan de cuentas y su jerarquía. BankAccount representa una cuenta bancaria asociada al plan.  
+3.3. BankStatement conserva el período del extracto y sus saldos; BankTransaction conserva fecha, descripción, importe, cuenta asignada, regla y estado de conciliación.  
+3.4. BankRule representa las condiciones que reconocen movimientos y proponen su cuenta; la relación con una entidad y el propósito económico son datos diferentes. La memoria y el contexto se circunscriben a la empresa.  
+3.5. JournalEntry y JournalLine representan asientos y sus líneas. Un asiento en borrador no es un asiento contabilizado. La publicación es una acción separada; las líneas deben equilibrar débito y crédito.  
+3.6. El esquema PostgreSQL se encuentra en prisma/schema.prisma. Al cierre de esta revisión hay 37 carpetas de migración. Las migraciones pertenecen a este proyecto, se revisan y aplican con un destino explícito. No usar db push o db:reset para reparar una base con datos.  
+3.7. Identidad, auditoría, períodos bloqueados, respaldos y recuperación tienen contratos propios. Las verificaciones de aislamiento, permisos y restauración deben seguir formando parte de la prueba integral.
+
+## 4. Recorrido del usuario: del extracto al informe
+
+1. Crear o seleccionar una empresa y su período fiscal.
+2. Configurar su plan de cuentas y cuenta bancaria.
+3. Importar y revisar extractos. El sistema conserva la fecha original, dirección del dinero, descripción y referencias; revisa duplicados y períodos. Importar no equivale a contabilizar.
+4. En Reglas Bancarias, abrir Analizar extracto. Los movimientos se agrupan por entidad y se distinguen los patrones ya cubiertos de las operaciones pendientes.
+5. Confirmar la relación de la entidad con la empresa. La estructura de empresa se alimenta de relaciones confirmadas y permite distinguir categorías, sin convertirlas por sí solas en una imputación.
+6. Seleccionar los movimientos que comparten un propósito; usar Sugerir cuentas. La interpretación debe partir de toda la descripción bancaria disponible, identificar origen, destinatario, dirección y concepto y conservar las respuestas ya dadas. Cuando falta un hecho que cambiaría el tratamiento, preguntar sólo ese hecho.
+7. Revisar la cuenta sugerida: utilizar una cuenta adecuada existente o elegir crear una subcuenta. El selector muestra el árbol por niveles, con líneas y sangría; sólo la madre seleccionada es el destino de la nueva subcuenta. Antes de confirmar, se muestra el código y nombre completo. Nunca seleccionar automáticamente la cuenta de otra persona ni anidar por accidente.
+8. Preparar y guardar una regla. Guardarla inactiva no la aplica ni registra operaciones. Activarla es una decisión diferente; cuando se requiere revisión, la interfaz informa el paso necesario en el idioma seleccionado.
+9. Aplicar reglas al conjunto permitido y revisar su resultado. Las coincidencias que quedaron fuera de una regla siguen visibles dentro de la entidad. En el recorrido validado de diciembre, aplicar reglas produjo cuentas asignadas y asientos en borrador.
+10. Abrir Conciliación Bancaria y revisar la cuenta. El botón Conciliar automáticamente se destaca en rojo pulsante sólo cuando la vista previa encuentra coincidencias disponibles. Si no hay coincidencias, queda verde fijo y explica que no hay movimientos para conciliar automáticamente. La animación respeta la preferencia de movimiento reducido.
+11. Conciliar movimientos válidos después de una confirmación. No confundir conciliación con publicación de asientos. Si ya existe un asiento vinculado, se conserva; el sistema no debe duplicarlo.
+12. Cuando hay borradores, el botón naranja Revisar borradores lleva al Registro de Movimientos ya existente, filtrado por borrador de la empresa activa, sin preseleccionar ni publicar ninguno. El usuario revisa y confirma las filas que desea contabilizar en ese registro. No existe una segunda acción de contabilizar en conciliación.
+13. Consultar saldos de libros, resumen de movimientos e informes. Las diferencias de saldo requieren entender los cortes y las operaciones pendientes; no crear ajustes sólo para hacer coincidir cifras. Entregar al contador información por empresa y período.
+
+### 4.1. Estados que no deben confundirse
+
+| Indicador | Significado |
+|---|---|
+| Con cuenta asignada | Movimiento con una contrapartida guardada; no prueba contabilización. |
+| Con asiento en borrador | Movimiento vinculado a asiento aún no publicado; no afecta el saldo contabilizado. |
+| Con asiento contabilizado | Movimiento vinculado a asiento publicado. |
+| Conciliado | Movimiento bancario marcado como conciliado; puede conservar un borrador vinculado. |
+| Revisión interna pendiente | Operaciones que requieren una aprobación interna; no equivale a revisión del contador ni a un asiento en borrador. |
+
+Los indicadores pueden superponerse: no son cinco conjuntos excluyentes que se suman. Los contadores se calculan sobre toda la cuenta bancaria activa; los listados pueden estar filtrados. Los totales se expresan en lenguaje claro, por ejemplo «113 de 302», no mediante una barra ambigua.
+
+## 5. Motor de reglas, conocimiento e IA
+
+5.1. Fuente de evidencia: descripción completa, monto, dirección, contraparte, relación conocida, respuestas confirmadas y plan contable real. Debe conservarse el motivo de una transferencia aunque aparezca después de una referencia bancaria; los identificadores privados se minimizan.  
+5.2. Interpretación: separar identidad de intención. Una misma contraparte puede tener varios motivos y tratamientos distintos; no crear una regla excesivamente amplia cuando el concepto diferencia los movimientos.  
+5.3. Selección: consultar cuentas existentes y su jerarquía; proponer una cuenta o solicitar la precisión necesaria. No inventar cuentas ni convertir una suposición en una deuda.  
+5.4. Regla: vista previa y alcance explícito, distinguir aplicación al historial de activación para operaciones futuras, y preservar la revisión de coincidencias.  
+5.5. IA opcional: si no existe proveedor configurado, conservar el texto y ofrecer acceso directo a Configurar IA. El selector no elimina el control humano. Proveedor local o externo según configuración elegida por el operador; el uso externo puede implicar transferencia de datos y costos o cuotas.  
+5.6. Referencias: [motor de reglas](architecture/rule-engine.md), [decisión IA](architecture/ai-decision-model.md), [configuración](ai-provider-configuration.md), [seguridad de análisis bancario](bank-statement-ai-security.md), [motor de sugerencias](../src/app/api/learning/suggest-role/route.ts).
+
+## 6. Instalación de desarrollo (Windows)
+
+6.1. Requisitos probados en el equipo de desarrollo: Node.js 24.21.0, npm 11.19.0, PostgreSQL independiente y Git. No instalar dependencias de desarrollo en una instalación del cliente.  
+6.2. Clonar el repositorio privado con una cuenta autorizada y ubicarse en su carpeta; no clonar ni modificar Sistema1.
+
+```powershell
+git clone https://github.com/OmarMira/Account-Express-New-Gen.git AccountExpress
+cd AccountExpress
+npm ci
+Copy-Item .env.example .env
+```
+
+6.3. Editar .env sólo localmente: DATABASE_URL apunta a una base nueva de desarrollo, SESSION_SECRET y HMAC_SECRET son secretos independientes, y los demás parámetros se configuran según la necesidad. No pegar contraseñas ni claves en GitHub.  
+6.4. Antes de migrar, comprobar servidor, puerto y nombre de la base. Prisma 7 lee una variable explícita desde prisma.config.ts; configurar SISTEMA1_MIGRATION_DATABASE_URL con la misma conexión de esta base aislada. El nombre de compatibilidad no autoriza usar Sistema1. No ejecutar el comando contra una base de clientes o de producción.
+
+```powershell
+# Sólo después de configurar la URL de migración en el entorno local:
+npm run db:generate
+npx prisma migrate deploy
+npm run typecheck
+npm run dev
+```
+
+6.5. Abrir http://127.0.0.1:3000. El script dev liga el servidor a loopback. Si el puerto está ocupado por otra instalación, detener esa aplicación por su mecanismo propio; no matar procesos ajenos ni abrir puertos a la red.  
+6.6. En caso de error, revisar el mensaje real: dependencias, conexión PostgreSQL, configuración, migraciones y finalmente interfaz. No confundir que una página abre con que la función fue validada.
+
+## 7. Instalación Windows y operación del cliente
+
+7.1. El instalador incluye Node y PostgreSQL. No requiere Docker, npm o Inno Setup en el equipo del cliente. Inno Setup es una herramienta de construcción para el desarrollador.  
+7.2. La instalación separa directorio de programa y directorio durable de datos. Para una instalación nueva se eligen directorios vacíos. No utilizar el instalador de primera instalación para sobrescribir una base existente: recuperación/actualización requieren procedimiento explícito y respaldo restaurable.  
+7.3. El runtime arranca PostgreSQL y la aplicación en 127.0.0.1, crea secretos de instalación propios y aplica migraciones. La guía de empaquetado documenta el puerto instalado predeterminado 32180, distinto del puerto de desarrollo 3000; comprobar el puerto elegido en la aceptación final.  
+7.4. Arranque y detención mediante los accesos del instalador o start.cmd y stop.cmd. La desinstalación debe preservar el directorio de datos. No dar por demostrado el comportamiento del nuevo ejecutable hasta probarlo.  
+7.5. Guía oficial del proyecto: [instalador Windows](../installer/windows/README.md), [compilación aislada](../installer/windows/ISOLATED_BUILD.md), [runtime](../installer/windows/RUNTIME.md). El estado anterior del instalador es evidencia histórica, no certificación de la revisión actual.  
+7.6. Antes de distribuir: verificar dependencias y licencias de redistribución, licencia comercial de la herramienta de instalación, firma del ejecutable, hash, instalación y desinstalación real en una VM Windows limpia.
+
+## 8. Identidad, correo y privacidad
+
+8.1. El registro verifica acceso al buzón del destinatario mediante un código, y la recuperación de contraseña tiene su flujo propio. El correo no constituye por sí solo una prueba de humanidad.  
+8.2. El relay de correo usa autorización individual por instalación. No distribuir contraseñas de aplicación del propietario, claves de firma ni una autorización compartida. Se puede renovar autorización sin reinstalar ni alterar datos del cliente.  
+8.3. Si el proveedor rechaza, vence o no puede confirmar el envío, el programa tiene que informar el fallo real. No saltar la verificación ni afirmar que HTTP 200 prueba llegada al buzón.  
+8.4. El servicio externo está sujeto a disponibilidad y cuotas. Debe comprobarse un envío real, recepción del código, registro y recuperación desde una instalación nueva; no prometer disponibilidad absoluta.  
+8.5. La operación contable principal y los datos permanecen locales. Las funciones opcionales de correo, IA o búsqueda externa no son equivalentes a almacenamiento contable en la nube.  
+8.6. El reporte de activación del relay es un recuento de instalaciones autorizadas reportadas, no licenciamiento infalible ni inventario físico. Documentar el alcance y la privacidad para clientes. Referencias: [relay de correo](../installer/mail-relay/README.md), [configuración de correo](email-confirmation-setup.md), [registro y recuperación](registration-confirmation.md).
+
+## 9. Seguridad, respaldo y control de cambios
+
+9.1. GitHub privado, una rama principal; los comandos de respaldo actúan únicamente sobre OmarMira/Account-Express-New-Gen. No subir datos contables, extractos, bases SQLite, .env, claves de proveedores, capturas de prueba con datos, backups o evidencias antiguas de clientes. No agregar colaboradores o cambiar a público sin decisión expresa del propietario.  
+9.2. Gitleaks y control de rutas privadas bloquean archivos sensibles antes de la entrega. Son controles de detección, no garantía absoluta. Las credenciales expuestas en cualquier repositorio anterior deben rotarse; eliminarlo no demuestra que copias previas desaparecieron.  
+9.3. En cada operación escritora: comprobar identidad, empresa y permiso; validar los datos; mantener el alcance autorizado; verificar integridad contable. No desactivar el control de revisión para hacer funcionar una prueba.  
+9.4. Respaldos de datos: separados del respaldo de código. Verificar integridad y restauración en entorno controlado antes de actualización, desinstalación, recuperación o eliminación. Ver [formato](company-backup-format.md), [recuperación](company-backup-recovery.md) y [mantenimiento](backup-maintenance.md).  
+9.5. Desarrollo: comprobar rama, SHA y árbol de trabajo; realizar sólo lo pedido; incorporar pruebas de regresión del comportamiento observado; explicar resultados reales y pendientes; no mezclar cambios relacionados con sistemas distintos.  
+9.6. La documentación vigente debe actualizarse al cambiar comandos, arquitectura, comportamiento o evidencia. No presentar documentación histórica como certificación actual. La versión de Prisma y dependencias se verifica en package.json y package-lock.json; la estructura en schema.prisma y migraciones; las afirmaciones de prueba mediante los resultados de esa revisión.
+
+## 10. Verificación y criterios de entrega
+
+10.1. Comandos de comprobación local: npm run typecheck; npm run lint; node --test scripts/check-private-files.test.cjs; para esta interfaz, node node_modules/vitest/vitest.mjs run --config vitest.reconciliation-clarity.config.ts.  
+10.2. La suite integral usa scripts/ci-test-isolated.mjs --run y requiere un entorno PostgreSQL de pruebas aislado y variables explícitas. Consultar [CI](../.github/workflows/ci.yml) y [verificación](ci-verification.md). No ejecutarla usando la base real. Las pruebas dependientes de extractos privados requieren sustitutos ficticios.  
+10.3. Una pasada de pruebas dirigida no demuestra calidad global ni instalación real. Separar tipo/parseo, pruebas de unidad, integración, navegador, instalador, aceptación y envío de correo.  
+10.4. Antes de una entrega comercial:  
+- [ ] CI completa sobre el commit candidato, con control de secretos y sin dependencias de datos privados.
+- [ ] Circuito contable de extremo a extremo con datos ficticios: importar, clasificar, regla, aplicación, revisar, contabilizar, conciliar y reportar sin duplicación.
+- [ ] Verificar empresas y roles independientes, permisos, integridad, períodos y backups restaurables.
+- [ ] Construir instalador desde el commit exacto; identificar el SHA del ejecutable.
+- [ ] Instalación limpia en VirtualBox, arranque, correo real, recuperación, reinicio y desinstalación conservando datos.
+- [ ] Revisión de seguridad, licencia y firma de distribución; documentación y guía de cliente.
+- [ ] Aprobación del propietario antes de publicar una versión comercial.
+
+11. El [acta de línea base](releases/2026-12-24-prisma7-baseline.md) registra el progreso y las limitaciones concretas de esta fecha.
