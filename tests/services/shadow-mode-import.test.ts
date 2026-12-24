@@ -249,19 +249,37 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
     process.env.RULE_PRECEDENCE_SHADOW_ENABLED = 'true'
     const { company, bankAccount } = await setupImport()
 
-    vi.mocked(createAuditLogWithRetry).mockRejectedValueOnce(new Error('Simulated failure'))
-
-    const result = await ImportService.importFile({
-      companyId: company.id,
-      bankAccountId: bankAccount.id,
-      fileName: 'eStmt_2025-03-31.pdf',
-      extension: 'pdf',
-      buffer: syntheticBoaStatement('03-31'),
-      content: '',
+    // Only the optional post-commit shadow summary may fail without aborting import.
+    // Mandatory transactional audit events must retain their real implementation.
+    const actualAudit = await vi.importActual<typeof import('@/lib/audit')>('@/lib/audit')
+    const auditMock = vi.mocked(createAuditLogWithRetry)
+    let summaryFailures = 0
+    auditMock.mockImplementation(async (data, ...args) => {
+      if (data.action === 'RULE_PRECEDENCE_SHADOW_SUMMARY') {
+        summaryFailures++
+        throw new Error('Simulated shadow summary persistence failure')
+      }
+      return actualAudit.createAuditLogWithRetry(data, ...args)
     })
 
-    expect(result.statementId).toBeTruthy()
-    expect(result.transactionCount).toBeGreaterThan(0)
+    try {
+      const result = await ImportService.importFile({
+        companyId: company.id,
+        bankAccountId: bankAccount.id,
+        fileName: 'eStmt_2025-03-31.pdf',
+        extension: 'pdf',
+        buffer: syntheticBoaStatement('03-31'),
+        content: '',
+      })
+
+      expect(summaryFailures).toBe(1)
+      expect(result.statementId).toBeTruthy()
+      expect(result.transactionCount).toBeGreaterThan(0)
+      expect(await db.bankTransaction.count({ where: { statementId: result.statementId } })).toBe(result.transactionCount)
+      expect(await db.auditLog.count({ where: { action: 'RULE_PRECEDENCE_SHADOW_SUMMARY', entityId: result.statementId } })).toBe(0)
+    } finally {
+      auditMock.mockImplementation(actualAudit.createAuditLogWithRetry)
+    }
   })
 
   it('10. ImportResult permanece sin shadowSummary', async () => {
