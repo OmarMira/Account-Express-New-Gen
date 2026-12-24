@@ -1,6 +1,19 @@
 # Acta de línea base — Account Express New Gen / Prisma 7
 
-**Fecha:** 24/12/2026. **Estado:** respaldo de código confirmado; aceptación comercial pendiente.
+**Fecha:** 24/12/2026. **Estado:** respaldo de código confirmado, CI integral aprobada; aceptación comercial pendiente.
+
+## Resultado ejecutivo
+
+| Hito | Estado |
+|---|---|
+| Repositorio privado independiente y disco sincronizado | Confirmado |
+| Seguridad, dependencias, Prisma, tipos y ESLint | Aprobados |
+| Suite principal | 7.072 aprobadas, 0 fallos y 41 omitidas |
+| Seis bloques especializados | 170 aprobadas, 0 fallos |
+| Compilación | Aprobada, con advertencias de empaquetado por revisar |
+| Instalador actualizado y correo real | Pendientes |
+
+**Evidencia principal:** [CI 51671512270 aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), código `75aaf3b63702e065ce4954a266ac84a737caa3f6`. Total: **7.242 aprobadas, cero fallos y 41 omitidas**. Las verificaciones anteriores se conservan como historial de resolución; algunas ejecuciones antiguas pueden haber sido eliminadas por el propietario.
 
 ## 1. Identidad y control de versión
 
@@ -33,7 +46,7 @@
 - Los archivos privados quedan en el disco y fuera de la nueva historia Git. El respaldo de GitHub es del código, no de los datos contables.
 - Escaneo de secretos local de la copia limpia: exit 0, sin hallazgos. Chequeo de tipos previo a su publicación: exit 0.
 - No se prometen inexistencia absoluta de vulnerabilidades o seguridad de copias antiguas. Revisar rotación de credenciales si fueron expuestas previamente.
-- Los PDF legítimos conservados localmente no deben compartirse ni introducirse en el nuevo repositorio. Los casos automáticos se adaptaron a extractos ficticios reproducibles; el corpus real se conserva únicamente como prueba local opcional. Validar la suite integral sobre el commit corregido.
+- Los PDF legítimos conservados localmente no deben compartirse ni introducirse en el nuevo repositorio. Los casos automáticos se adaptaron a extractos ficticios reproducibles; el corpus real se conserva únicamente como prueba local opcional. La suite integral del código corregido aprobó, como se detalla en la sección 9.
 
 ## 4. Verificaciones directas y límites
 
@@ -45,18 +58,18 @@
 | TypeScript y escaneo de secretos | Aprobados antes de subir el commit inicial | Código y copia limpia de esa revisión |
 | GitHub y carpeta física | main inicial publicado y local sincronizado | Repositorio privado y coincidencia de SHA |
 | CI inicial | Falló en el control de rango del primer commit | [Run 51661013466](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51661013466). El SHA de origen era todo ceros y no representaba un commit válido. No se puede declarar aprobada una CI que no terminó. |
-| Corrección del primer push | Local: tres pruebas de guardia aprobadas; inspección de rutas del commit raíz y Gitleaks sobre todo su historial aprobados | Se conserva la protección, incluyendo archivos agregados y eliminados. Resultado remoto: pendiente de ejecución sobre el commit corregido. |
+| Corrección del primer push | Local: tres pruebas de guardia aprobadas; inspección de rutas del commit raíz y Gitleaks sobre todo su historial aprobados | Se conserva la protección, incluyendo archivos agregados y eliminados. Resultado remoto posterior: aprobado. |
 | Instalador anteriormente probado | Evidencia histórica, no aceptación del candidato de este commit | Consultar installer/windows/STATUS.md y README.md; reconstruir y revalidar la versión actual. |
 | Registro por correo real y recuperación en PC limpia | Pendiente | No se concluye entrega real a partir de simulaciones ni del código existente. |
 
-## 5. Pendientes ordenados
+## 5. Lista de cierre y pendientes
 
-1. Confirmar resultado remoto tras corregir el caso de primer commit. Cualquier nuevo fallo deberá diagnosticarse sin reducir la cobertura ni los controles.
-2. Verificar en CI el generador ficticio y todos los casos de importación, sin incorporar los doce PDF privados.
-3. Ejecutar batería integral con una base de prueba aislada, identificar pruebas fallidas u omitidas y registrar resultados verificables.
-4. Probar instalación limpia y ciclo de registro/correo/recovery, circuito contable, permisos, restauración, actualizaciones y desinstalación.
-5. Construir y validar un instalador nuevo desde el commit definitivo; comprobar el hash, firma, licencias de redistribución y condiciones de uso antes de entrega comercial.
-6. Mantener documentación y repo privado sincronizados. El cierre comercial corresponde a una decisión explícita del propietario.
+1. [x] Confirmar resultado remoto del primer commit y control de secretos. Los fallos se corrigieron sin desactivar controles.
+2. [x] Verificar en CI el generador ficticio y los casos de importación, sin incluir los PDF privados.
+3. [x] Ejecutar batería integral en bases aisladas: cero fallos, 41 omisiones. Ver sección 9.
+4. [ ] Probar instalación limpia y ciclo de registro/correo/recuperación, circuito contable, permisos, restauración, actualizaciones y desinstalación.
+5. [ ] Revisar contenido del paquete, construir y validar instalador nuevo desde el código aprobado; comprobar hash, firma y licencias de redistribución.
+6. [ ] Completar aceptación comercial mediante decisión explícita del propietario y mantener documentación y repo privado sincronizados.
 
 Guía actual: [Account Express New Gen](../ACCOUNT-EXPRESS-NEW-GEN.md).
 
@@ -66,15 +79,37 @@ Guía actual: [Account Express New Gen](../ACCOUNT-EXPRESS-NEW-GEN.md).
 - Resultado del bloque principal: 7.022 aprobadas, 42 fallidas, 44 omitidas; 12 archivos fallidos, 612 aprobados y 3 omitidos. Los errores se concentraron en fixtures PDF no publicados y expectativas históricas de mensajes/encabezados.
 - Corrección: generador PDF determinista tests/fixtures/synthetic-boa.ts con datos inventados y geometría multi-página. Se mantuvieron las pruebas de importación, fechas UTC, referencia, consistencia matemática, aislamiento de perfiles y motor de reglas. El corpus original sigue fuera de GitHub.
 - Se ajustaron seis expectativas al contrato vigente: los avisos localizados de validación de reglas y el encabezado de CSV sin el nombre fijo de una empresa. Se mantienen las verificaciones de HTTP, ausencia de escrituras e integridad.
-- Verificación local dirigida: 41 pruebas de creación/alcance de reglas, 14 de integridad de reglas y 5 de parser de PDF ficticios (60 aprobadas). Las 12 pruebas del corpus privado son opcionales y requieren autorización local, sin alterar el resto de la suite. La nueva ejecución integral de CI queda pendiente; no declarar verde hasta resultado remoto.
+- Verificación local dirigida: 41 pruebas de creación/alcance de reglas, 14 de integridad de reglas y 5 de parser de PDF ficticios (60 aprobadas). Las 12 pruebas del corpus privado son opcionales y requieren autorización local, sin alterar el resto de la suite. En ese momento quedaba pendiente la ejecución integral; ver cierre en la sección 9.
+
 ## 7. Tercera ejecución remota y corrección de simulación
 
 - CI 51666398837 (commit 99857deccc1dc9d0ddbdfc82da930a16ad0dd746): control de seguridad aprobado. Bloque principal: 7.071 pruebas aprobadas, una fallida y 41 omitidas; 624 archivos aprobados, uno fallido y dos omitidos. También aprobaron los seis bloques específicos posteriores (170 pruebas).
 - Único fallo: `tests/services/shadow-mode-import.test.ts`, caso 9. La simulación rechazaba la primera escritura de auditoría aunque fuera obligatoria; sólo el resumen opcional posterior al commit admite un fallo sin abortar la importación.
 - Corrección acotada a la prueba: provocar el fallo exclusivamente al persistir `RULE_PRECEDENCE_SHADOW_SUMMARY`, delegar las restantes auditorías a la implementación real y restaurar la simulación al finalizar. Se verifica que el fallo ocurre una vez, que las transacciones quedan guardadas y que no se registra el resumen fallido.
-- Validación local: 37 migraciones y 20 pruebas de importación aprobadas con PostgreSQL descartable e independiente; el caso corregido conserva los 54 movimientos ficticios. No se modifica código productivo ni se emplean datos privados. Nueva CI integral pendiente.
+- Validación local: 37 migraciones y 20 pruebas de importación aprobadas con PostgreSQL descartable e independiente; el caso corregido conserva los 54 movimientos ficticios. No se modifica código productivo ni se emplean datos privados. En aquel momento seguía pendiente la CI integral; ver sección 9.
+
 ## 8. Cuarta ejecución remota: entorno de compilación
 
 - CI 51670075840 (commit a3c646899d53535577982c0694ea95ff57d40727): aprobó seguridad, dependencias, Prisma, TypeScript, ESLint y las pruebas modificadas. La suite integral no se ejecutó por el alcance de cambios de pruebas; la compilación falló al recopilar la configuración de `/api/config/direction-profiles` por ausencia de `DATABASE_URL`.
 - El entorno de compilación en GitHub debe usar exclusivamente las variables de la base descartable de CI y valores ficticios de sesión/HMAC; las credenciales reales permanecen fuera. El contrato de arranque productivo no cambia.
-- Los cambios a los workflows ahora obligan a ejecutar el control integral, no se clasifican como documentación. Nueva ejecución pendiente. Las advertencias de trazado de archivos de Next.js requieren revisión de empaquetado antes de distribuir un instalador; no equivalen a errores de contabilidad.
+- Los cambios a los workflows ahora obligan a ejecutar el control integral, no se clasifican como documentación. La ejecución posterior se documenta en la sección 9. Las advertencias de trazado de archivos de Next.js requieren revisión de empaquetado antes de distribuir un instalador; no equivalen a errores de contabilidad.
+
+## 9. Cierre de CI integral: evidencia definitiva de esta revisión
+
+| Bloque | Aprobadas |
+|---|---:|
+| Aplicación | 7.072 |
+| Identidad y concurrencia | 20 |
+| Seguridad de arranque, recuperación y memoria | 12 |
+| Recuperación portable sobre PostgreSQL migrado | 118 |
+| Migraciones al inicio | 3 |
+| Registro | 11 |
+| Borrado seguro de identidad | 6 |
+| **Total** | **7.242** |
+
+- Todas las etapas ejecutadas finalizaron satisfactoriamente. La suite principal omitió 41 casos, que no se contabilizan como aprobados. Los dos caminos alternativos de CI (sólo tests modificados y documentos) no correspondían al alcance de esta ejecución integral.
+- Compilación de producción Next.js: exit 0. La compilación emitió advertencias por trazado dinámico del sistema de archivos; verificar qué incluye el instalador antes de su distribución.
+- El control local y remoto de rutas privadas y secretos se mantuvo obligatorio. El entorno de CI utiliza valores ficticios, no credenciales operativas.
+- No hay evidencia de instalación Windows ni de recepción real de correo para este código compilado. Continúan como condiciones independientes de aceptación.
+
+[Consultar ejecución y resultado por etapa](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270).

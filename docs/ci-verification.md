@@ -1,4 +1,20 @@
-# Isolated CI verification
+# Verificación de CI aislada / Isolated CI verification
+
+## Resultado vigente (24/12/2026)
+
+**CI integral aprobada:** [ejecución 51671512270](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), código `75aaf3b63702e065ce4954a266ac84a737caa3f6`.
+
+| Etapa | Evidencia | Límite |
+|---|---|---|
+| Seguridad, Prisma, TypeScript y ESLint | Aprobados | No garantiza ausencia absoluta de vulnerabilidades; lint y tipos tienen alcance propio |
+| Suite principal | 7.072 aprobadas, cero fallos, 41 omitidas | No se certifican los casos omitidos |
+| Bloques especializados | 170 pruebas aprobadas | Bases descartables; no evalúa datos reales |
+| Compilación | Aprobada | Advertencias de trazado; no certifica instalador |
+| Aceptación de producto | Pendiente | Instalación limpia, envío real y recuperación de correo |
+
+Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de la CI. Para el desglose y las causas históricas, ver [acta de línea base](releases/2026-12-24-prisma7-baseline.md).
+
+## Quick path / Ejecución aislada
 
 Run `node scripts/ci-test-isolated.mjs --help` for the supported options.
 
@@ -15,7 +31,7 @@ The runner inspects its newly created container before schema operations. Cleanu
 
 Direct identity integration runs now require a fresh explicit owner proof and matching loopback mapping, not historical session markers or fixed ports. Prefer the runner instead of manually setting these variables. No production authentication rule or database constraint is relaxed.
 
-The initial CI evidence was run40044419714 attempt2:74 failed assertions and5 failed suite initializations, not proof of an operative database corruption. Direct test fixtures representing already authenticated users lacked `emailVerifiedAt`. Three component files needed an explicit browser environment. The admin component retains its shared setup; bank activity and reconciliation retain their own mocks without a conflicting shared setup import. Dedicated identity tests were being collected against the wrong database by the root configuration.
+Historical context from the pre-baseline CI: run40044419714 attempt2:74 failed assertions and5 failed suite initializations, not proof of an operative database corruption. Direct test fixtures representing already authenticated users lacked `emailVerifiedAt`. Three component files needed an explicit browser environment. The admin component retains its shared setup; bank activity and reconciliation retain their own mocks without a conflicting shared setup import. Dedicated identity tests were being collected against the wrong database by the root configuration.
 
 ## CI-test lint coverage
 
@@ -26,7 +42,7 @@ Run the configuration regressions and helper tests: `node node_modules/vitest/vi
 
 The regression checks ESLint's public API: CI tests are not ignored, a forbidden `require()` import produces a real error, and the application rules/other exclusions remain in effect. An ignored-file warning is not a passing lint check.
 
-## Verification limits
+## Historical verification limits (superseded evidence, not current CI)
 
 | Check | Observed evidence | What it does not prove |
 | --- | --- | --- |

@@ -1,40 +1,51 @@
 # Account Express New Gen
 
-Sistema de gestión contable y bancaria local para Windows, con asistencia de IA y control humano sobre las decisiones contables.
+Sistema de gestión contable y bancaria local para Windows. Importa extractos, ayuda a interpretar sus movimientos y prepara información contable para revisión humana. No sustituye al contador ni presenta declaraciones fiscales.
 
-**Estado al 24/12/2026:** base técnica Prisma 7 respaldada en GitHub privado. Versión de paquete 0.2.0. No es todavía una certificación de venta o de instalación definitiva.
+## 1. Estado de la versión
 
-## 1. Qué hace
+| Control | Resultado al 24/12/2026 |
+|---|---|
+| Base técnica | Paquete 0.2.0, Prisma 7.10.1 y PostgreSQL |
+| Código | Repositorio privado, rama principal `main` |
+| Seguridad, tipos y lint | Aprobados en GitHub |
+| Pruebas automatizadas | **7.242 aprobadas, 0 fallidas, 41 omitidas** |
+| Compilación de producción | Aprobada; advertencias de empaquetado por revisar |
+| Instalador, correo real y entrega comercial | Pendientes de aceptación de esta revisión |
 
-- Importa extractos y conserva sus movimientos, períodos y saldos.
-- Identifica entidades, interpreta descripciones y propone cuentas y reglas, sin inventar evidencia.
-- Permite revisar relaciones, jerarquías contables y movimientos pendientes.
-- Prepara asientos en borrador; el usuario decide cuándo contabilizarlos.
-- Concilia movimientos bancarios y distingue la conciliación de la contabilización.
-- Administra empresas, usuarios, roles, permisos, respaldos y reportes para revisión del profesional contable.
+Evidencia: [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), commit `75aaf3b63702e065ce4954a266ac84a737caa3f6`. El resultado corresponde al código comprobado en esa ejecución; no certifica todas las instalaciones ni los casos omitidos. Consultá el [acta de línea base](docs/releases/2026-12-24-prisma7-baseline.md) para los resultados y sus limitaciones.
 
-## 2. Tecnología
+## 2. Recorrido rápido del usuario
 
-- TypeScript, React 19, Next.js 16, Tailwind CSS 4 y Zustand.
-- PostgreSQL con Prisma 7.10.1 y adaptador PostgreSQL.
-- Node.js y npm. El archivo de bloqueo de npm es la referencia reproducible de dependencias.
-- Vitest, Playwright y controles de seguridad automatizados.
+1. Seleccioná la empresa, configurá su plan de cuentas e importá el extracto.
+2. Revisá las entidades y los movimientos; confirmá su propósito y aceptá la cuenta sugerida o elegí otra.
+3. Prepará la regla, revisá la vista previa y decidí si corresponde activarla o aplicarla.
+4. Revisá la conciliación y los asientos en borrador. Contabilizá desde el Registro de Movimientos sólo después de revisar y confirmar.
+5. Consultá los saldos y reportes correspondientes a la empresa y el período.
 
-## 3. Documentación vigente
+**Importar, asignar una cuenta, preparar un asiento, contabilizar y conciliar son estados diferentes.** Una sugerencia de IA no autoriza por sí sola ninguna escritura contable.
 
-- [Guía técnica y funcional completa](docs/ACCOUNT-EXPRESS-NEW-GEN.md): arquitectura, módulos, recorrido contable, instalación, seguridad, operación y desarrollo.
-- [Acta de línea base Prisma 7 (24/12/2026)](docs/releases/2026-12-24-prisma7-baseline.md): cambios, comprobaciones, límites y pendientes.
-- [Instalador Windows](installer/windows/README.md) y [estado de sus verificaciones](installer/windows/STATUS.md).
-- [Servicio de correo y activación](installer/mail-relay/README.md).
-- [Procedimiento de recuperación](docs/company-backup-recovery.md).
-- [Control bancario y saldos](docs/bank-reconciliation-control.md).
-- [Configuración de IA](docs/ai-provider-configuration.md).
+## 3. Por dónde empezar
 
-Los documentos de versiones anteriores, decisiones arquitectónicas y auditorías históricas conservan su valor como antecedentes. No deben interpretarse como una prueba de que el código actual fue certificado, ni como instrucciones vigentes cuando contradigan esta guía.
+| Necesidad | Documento |
+|---|---|
+| Entender el producto o su flujo contable | [Guía técnica y funcional](docs/ACCOUNT-EXPRESS-NEW-GEN.md) |
+| Conocer la arquitectura, módulos, datos y permisos | [Arquitectura, sección 2](docs/ACCOUNT-EXPRESS-NEW-GEN.md#2-arquitectura-y-componentes) |
+| Preparar un entorno de desarrollo | [Instalación de desarrollo](docs/ACCOUNT-EXPRESS-NEW-GEN.md#6-instalación-de-desarrollo-windows) |
+| Construir o instalar en Windows | [Instalador](installer/windows/README.md) · [estado de verificaciones históricas](installer/windows/STATUS.md) |
+| Configurar el correo de registro y recuperación | [Relay de correo](installer/mail-relay/README.md) |
+| Configurar una IA opcional | [Configuración de IA](docs/ai-provider-configuration.md) |
+| Conciliar o revisar saldos | [Control bancario y saldos](docs/bank-reconciliation-control.md) |
+| Recuperar datos | [Procedimiento de recuperación](docs/company-backup-recovery.md) |
+| Validar cambios antes de publicar | [Verificación CI](docs/ci-verification.md) · [acta de revisión](docs/releases/2026-12-24-prisma7-baseline.md) |
 
-## 4. Desarrollo local
+La guía técnica y el acta son las referencias de la versión actual. Los informes y decisiones anteriores son antecedentes, no una certificación vigente.
 
-Usá una instalación PostgreSQL de desarrollo independiente. Copiá .env.example a .env y configurá valores propios. No copies datos, credenciales ni secretos de otra instalación.
+## 4. Tecnología y desarrollo local
+
+Next.js 16, React 19, TypeScript, Tailwind CSS 4 y Zustand; PostgreSQL mediante Prisma 7 y su adaptador. Node.js y npm para instalación reproducible; Vitest, Playwright, TypeScript, ESLint y Gitleaks para verificación.
+
+**Antes de ejecutar comandos:** trabajar en la carpeta AccountExpress y con una base PostgreSQL de desarrollo independiente. Crear `.env` a partir de `.env.example` sólo si no existe y configurar secretos propios. Confirmar el destino de migración, tal como indica la [guía](docs/ACCOUNT-EXPRESS-NEW-GEN.md#6-instalación-de-desarrollo-windows).
 
 ```powershell
 npm ci
@@ -43,16 +54,14 @@ npm run typecheck
 npm run dev
 ```
 
-La aplicación de desarrollo se abre en http://127.0.0.1:3000. Antes de iniciar, hay que aplicar las migraciones en la base de desarrollo correcta. Prisma 7 requiere configurar explícitamente SISTEMA1_MIGRATION_DATABASE_URL para los comandos de migración; el runtime usa DATABASE_URL. El nombre histórico de esa variable no significa que se deba utilizar la base de Sistema1. La guía completa explica el procedimiento seguro.
+Desarrollo: http://127.0.0.1:3000. Las migraciones se aplican primero en el destino de desarrollo verificado; Prisma 7 usa `SISTEMA1_MIGRATION_DATABASE_URL` para migrar y `DATABASE_URL` para el runtime. El nombre histórico de la variable no autoriza usar la base de otro proyecto.
 
-## 5. Seguridad y entrega
+## 5. Reglas de seguridad y entrega
 
-- Repositorio privado: OmarMira/Account-Express-New-Gen. Rama principal: main.
-- Sistema1 con Prisma 6 es un proyecto separado y no se modifica.
-- El repositorio contiene código, configuración de ejemplo, migraciones, documentación y pruebas; no es un respaldo de datos contables.
-- No versionar .env, claves, copias de bases de datos, extractos reales, capturas de clientes, instaladores binarios ni dependencias generadas.
-- No presentar una prueba local, simulación o compilación como certificación de un instalador en una máquina limpia.
-- La suite automática utiliza PDF ficticios; el corpus bancario privado es opcional y exclusivamente local. Ver [fixtures locales](tests/fixtures/boa-statements/README.md).
-- Las decisiones contables y la publicación de asientos requieren la intervención autorizada del usuario.
+- GitHub respalda código, migraciones, pruebas y documentación; no respaldos de datos contables.
+- No versionar secretos, bases locales, extractos privados, capturas de clientes, binarios ni artefactos generados. Los PDF de CI son ficticios; el [corpus privado](tests/fixtures/boa-statements/README.md) es opcional y únicamente local.
+- No ejecutar pruebas sobre bases reales ni alterar otra instalación.
+- Conservar confirmaciones y permisos separados. No activar reglas, conciliar o publicar asientos por navegar.
+- No presentar una CI verde como certificación de venta o de instalación.
 
-**Próximo hito:** validar el circuito completo con datos ficticios, la entrega real de correo y el instalador actualizado en un Windows limpio.
+**Próximo hito:** validar el circuito de extremo a extremo de esta revisión, el empaquetado seguro, la instalación limpia, los envíos de correo reales y la recuperación. La entrega comercial requiere aceptación expresa del propietario.

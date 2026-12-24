@@ -2,6 +2,17 @@
 
 **Revisión:** 24 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Este es el documento de referencia actual. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
 
+## Cómo usar esta guía
+
+| Si necesitás… | Empezá por… |
+|---|---|
+| Operar el sistema sin conocimientos técnicos | [Recorrido del usuario](#4-recorrido-del-usuario-del-extracto-al-informe) y [estados](#41-estados-que-no-deben-confundirse) |
+| Desarrollar o mantener el código | [Arquitectura](#2-arquitectura-y-componentes), [modelo de datos](#3-modelo-de-datos-y-aislamiento) y [desarrollo](#6-instalación-de-desarrollo-windows) |
+| Distribuir una instalación nueva | [Instalación Windows](#7-instalación-windows-y-operación-del-cliente), [identidad y correo](#8-identidad-correo-y-privacidad) y [criterios de entrega](#10-verificación-y-criterios-de-entrega) |
+| Auditar una decisión o un cambio | [Seguridad y control de cambios](#9-seguridad-respaldo-y-control-de-cambios) y [acta de línea base](releases/2026-12-24-prisma7-baseline.md) |
+
+**Estado comprobado:** [CI de GitHub aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), 7.242 pruebas aprobadas, cero fallos y 41 casos omitidos. Compilación aprobada. No se certifica todavía el instalador actualizado ni su correo real.
+
 ## 1. Identidad, alcance y objetivo
 
 1.1. **Producto:** Account Express New Gen; paquete account-express-new-gen, versión 0.2.0.  
@@ -21,6 +32,8 @@
 | Calidad | Vitest 4.1.12, Playwright, TypeScript, ESLint, Gitleaks | [tests](../tests), [CI](../.github/workflows/ci.yml) |
 | Distribución | Instalador Windows x64, aplicación y PostgreSQL empaquetados | [installer/windows](../installer/windows) |
 
+**Por qué estas piezas se complementan:** TypeScript es JavaScript con tipos para detectar errores durante el desarrollo; React crea la interfaz por componentes; Next.js organiza la aplicación React, las rutas, API, renderizado y compilación. No son tres lenguajes distintos.
+
 Recorrido técnico: navegador → componentes React → API → validaciones y servicios → Prisma/driver PostgreSQL → base local. El motor de reglas y la IA participan en la interpretación, no sustituyen el control de autorización.
 
 ## 3. Modelo de datos y aislamiento
@@ -35,18 +48,32 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 
 ## 4. Recorrido del usuario: del extracto al informe
 
+### Preparar e importar
+
 1. Crear o seleccionar una empresa y su período fiscal.
 2. Configurar su plan de cuentas y cuenta bancaria.
 3. Importar y revisar extractos. El sistema conserva la fecha original, dirección del dinero, descripción y referencias; revisa duplicados y períodos. Importar no equivale a contabilizar.
+
+### Interpretar y definir el destino
+
 4. En Reglas Bancarias, abrir Analizar extracto. Los movimientos se agrupan por entidad y se distinguen los patrones ya cubiertos de las operaciones pendientes.
 5. Confirmar la relación de la entidad con la empresa. La estructura de empresa se alimenta de relaciones confirmadas y permite distinguir categorías, sin convertirlas por sí solas en una imputación.
 6. Seleccionar los movimientos que comparten un propósito; usar Sugerir cuentas. La interpretación debe partir de toda la descripción bancaria disponible, identificar origen, destinatario, dirección y concepto y conservar las respuestas ya dadas. Cuando falta un hecho que cambiaría el tratamiento, preguntar sólo ese hecho.
 7. Revisar la cuenta sugerida: utilizar una cuenta adecuada existente o elegir crear una subcuenta. El selector muestra el árbol por niveles, con líneas y sangría; sólo la madre seleccionada es el destino de la nueva subcuenta. Antes de confirmar, se muestra el código y nombre completo. Nunca seleccionar automáticamente la cuenta de otra persona ni anidar por accidente.
+
+### Preparar, aplicar y revisar reglas
+
 8. Preparar y guardar una regla. Guardarla inactiva no la aplica ni registra operaciones. Activarla es una decisión diferente; cuando se requiere revisión, la interfaz informa el paso necesario en el idioma seleccionado.
 9. Aplicar reglas al conjunto permitido y revisar su resultado. Las coincidencias que quedaron fuera de una regla siguen visibles dentro de la entidad. En el recorrido validado de diciembre, aplicar reglas produjo cuentas asignadas y asientos en borrador.
+
+### Conciliar y contabilizar
+
 10. Abrir Conciliación Bancaria y revisar la cuenta. El botón Conciliar automáticamente se destaca en rojo pulsante sólo cuando la vista previa encuentra coincidencias disponibles. Si no hay coincidencias, queda verde fijo y explica que no hay movimientos para conciliar automáticamente. La animación respeta la preferencia de movimiento reducido.
 11. Conciliar movimientos válidos después de una confirmación. No confundir conciliación con publicación de asientos. Si ya existe un asiento vinculado, se conserva; el sistema no debe duplicarlo.
 12. Cuando hay borradores, el botón naranja Revisar borradores lleva al Registro de Movimientos ya existente, filtrado por borrador de la empresa activa, sin preseleccionar ni publicar ninguno. El usuario revisa y confirma las filas que desea contabilizar en ese registro. No existe una segunda acción de contabilizar en conciliación.
+
+### Obtener información para revisión profesional
+
 13. Consultar saldos de libros, resumen de movimientos e informes. Las diferencias de saldo requieren entender los cortes y las operaciones pendientes; no crear ajustes sólo para hacer coincidir cifras. Entregar al contador información por empresa y período.
 
 ### 4.1. Estados que no deben confundirse
@@ -59,7 +86,21 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 | Conciliado | Movimiento bancario marcado como conciliado; puede conservar un borrador vinculado. |
 | Revisión interna pendiente | Operaciones que requieren una aprobación interna; no equivale a revisión del contador ni a un asiento en borrador. |
 
-Los indicadores pueden superponerse: no son cinco conjuntos excluyentes que se suman. Los contadores se calculan sobre toda la cuenta bancaria activa; los listados pueden estar filtrados. Los totales se expresan en lenguaje claro, por ejemplo «113 de 302», no mediante una barra ambigua.
+Los indicadores pueden superponerse: no son cinco conjuntos excluyentes que se suman. Los contadores se calculan sobre toda la cuenta bancaria activa; los listados pueden estar filtrados. Los totales se expresan en lenguaje claro, por ejemplo «12 de 30», no mediante una barra ambigua.
+
+### 4.2. Ejemplo ficticio: qué debe ocurrir
+
+Un extracto contiene varios pagos a un mismo proveedor, uno de los cuales tiene un concepto distinto. El usuario selecciona sólo los que comparten finalidad.
+
+| Acción | Qué debe mostrar | Qué no debe hacer |
+|---|---|---|
+| Sugerir cuenta | Explicación a partir del destinatario, concepto y plan real | Inventar una cuenta o confundir la contraparte con un socio |
+| Preparar regla | Coincidencias y excluidos visibles | Ocultar el movimiento diferente o aplicar sin confirmar |
+| Aplicar regla confirmada | Destinos y estados de asientos claramente identificados | Duplicar asientos o marcar como publicado un borrador |
+| Conciliar y revisar borradores | Próxima acción visible, con acceso al registro existente | Publicar asientos al abrir la revisión |
+| Contabilizar después de revisar | Confirmación y estado actualizado | Contabilizar operaciones no elegidas |
+
+El ejemplo es un criterio de aceptación, no un dato de cliente ni una recomendación de cuenta contable.
 
 ## 5. Motor de reglas, conocimiento e IA
 
@@ -123,18 +164,41 @@ npm run dev
 9.5. Desarrollo: comprobar rama, SHA y árbol de trabajo; realizar sólo lo pedido; incorporar pruebas de regresión del comportamiento observado; explicar resultados reales y pendientes; no mezclar cambios relacionados con sistemas distintos.  
 9.6. La documentación vigente debe actualizarse al cambiar comandos, arquitectura, comportamiento o evidencia. No presentar documentación histórica como certificación actual. La versión de Prisma y dependencias se verifica en package.json y package-lock.json; la estructura en schema.prisma y migraciones; las afirmaciones de prueba mediante los resultados de esa revisión.
 
+### 9.7. Cómo mantener documentación verificable
+
+- Empezar por el resultado y el camino normal; luego explicar excepciones y enlaces técnicos.
+- Desglosar decisiones en puntos, tablas y listas de comprobación; evitar duplicar la misma instrucción en varios documentos.
+- Contrastarla con el código, el esquema y los comandos reales; referenciar el commit y la ejecución para los resultados de pruebas.
+- Separar **verificado**, **pendiente** y **antecedente histórico**. Registrar también fallos, omisiones y límites.
+- Revisar enlaces, nombres, ejemplos y ausencia de datos privados antes de publicar. Toda nueva conducta debe actualizar el documento canónico afectado, no crear otra guía contradictoria.
+
+Este criterio de legibilidad adopta las ideas de cognitive-doc-design (Gentleman Programming, v1.0), complementadas por comprobación técnica y gobernanza propias del proyecto.
+
 ## 10. Verificación y criterios de entrega
 
 10.1. Comandos de comprobación local: npm run typecheck; npm run lint; node --test scripts/check-private-files.test.cjs; para esta interfaz, node node_modules/vitest/vitest.mjs run --config vitest.reconciliation-clarity.config.ts.  
 10.2. La suite integral usa scripts/ci-test-isolated.mjs --run y requiere un entorno PostgreSQL de pruebas aislado y variables explícitas. Consultar [CI](../.github/workflows/ci.yml) y [verificación](ci-verification.md). No ejecutarla usando la base real. Las pruebas automáticas emplean PDF ficticios generados en memoria. El corpus privado queda como una comprobación local opcional, no como dependencia de CI.
 10.3. Una pasada de pruebas dirigida no demuestra calidad global ni instalación real. Separar tipo/parseo, pruebas de unidad, integración, navegador, instalador, aceptación y envío de correo.  
-10.4. Antes de una entrega comercial:  
-- [ ] CI completa sobre el commit candidato, con control de secretos y fixtures ficticios.
+### 10.4. Evidencia actual y límites
+
+| Comprobación sobre el código 75aaf3b | Resultado |
+|---|---|
+| Control de archivos privados y secretos, dependencias, Prisma, tipos y ESLint | Aprobado |
+| Aplicación (Vitest) | 7.072 aprobadas / 41 omitidas / 0 fallidas |
+| Identidad, arranque, seguridad, recuperación, registro y borrado seguro | 170 pruebas específicas aprobadas |
+| Compilación de producción | Aprobada; quedan advertencias de trazado de archivos |
+| Fuente | [Ejecución integral de GitHub](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270) |
+
+No se ejecutaron los 41 casos omitidos. Un resultado verde no sustituye revisar una instalación real, la integridad de la distribución o el envío de correo.
+
+### 10.5. Lista de aceptación comercial
+
+- [x] CI integral del código de referencia 75aaf3b, con control de secretos y fixtures ficticios; repetirla si cambia ese código.
 - [ ] Circuito contable de extremo a extremo con datos ficticios: importar, clasificar, regla, aplicación, revisar, contabilizar, conciliar y reportar sin duplicación.
 - [ ] Verificar empresas y roles independientes, permisos, integridad, períodos y backups restaurables.
-- [ ] Construir instalador desde el commit exacto; identificar el SHA del ejecutable.
+- [ ] Revisar trazado de archivos y contenido del paquete; construir instalador desde el código aprobado e identificar el hash del ejecutable.
 - [ ] Instalación limpia en VirtualBox, arranque, correo real, recuperación, reinicio y desinstalación conservando datos.
 - [ ] Revisión de seguridad, licencia y firma de distribución; documentación y guía de cliente.
 - [ ] Aprobación del propietario antes de publicar una versión comercial.
 
-11. El [acta de línea base](releases/2026-12-24-prisma7-baseline.md) registra el progreso y las limitaciones concretas de esta fecha.
+El [acta de línea base](releases/2026-12-24-prisma7-baseline.md) registra el progreso y las limitaciones concretas de esta fecha.
