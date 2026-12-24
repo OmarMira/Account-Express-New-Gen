@@ -98,6 +98,8 @@ rules/learning-events-archive-*.jsonl
 
 # Temp
 tsc-errors.txt
+/ts-errors.txt
+/.zscripts/dev.pid
 
 # Agent session context (temporary)
 agent-ctx/
