@@ -53,7 +53,7 @@ jobs:
 
           # Anything that is not a plain document forces the full gate.
           if [ -z "$changed" ]; then mode=full
-          elif grep -qvE '^(docs/|odd/|design/|\.github/|[^/]*\.md$)' /tmp/changed.txt; then mode=full
+          elif grep -qvE '^(docs/|odd/|design/|[^/]*\.md$)' /tmp/changed.txt; then mode=full
           else mode=docs
           fi
 
@@ -169,4 +169,10 @@ jobs:
 
       - name: Build
         if: steps.scope.outputs.mode != 'docs'
+        # Prisma 7 initializes its client while Next.js collects route metadata.
+        # These values belong only to the disposable CI service, never an installation.
+        env:
+          DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/accountexpress_test?schema=public
+          HMAC_SECRET: ci-test-hmac-secret-not-production
+          SESSION_SECRET: ci-test-session-secret-not-production
         run: npm run build
