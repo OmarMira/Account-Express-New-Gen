@@ -1,5 +1,14 @@
 # Windows installer - current verification status
 
+## 2026-12-25 13:54 EST - native unattended acceptance passed (isolated Windows host)
+
+- Installer: 271,082,490 bytes; SHA-256 948d7762d210fa963ba370735fc38c41ec912cb35e98f178abc655155435c4ab. Compiled in 96 seconds from the verified reduced production payload; independently rehashed and promoted to the local .checks/output candidate. Executable not published.
+- 44/44 local installer helper tests passed. Native negative checks without code and with invalid code both failed closed, without creating program/data directories. Explicit local authorization file is validated before installation and revalidated before configuration. Interactive mode retains the existing validation.
+- Actual native installer completed in 209.503 seconds (3m 30s) in owned, separate folders on the physical Windows host, which already had the required VC++ runtime. The installed PostgreSQL applied all 38 migrations; fresh bootstrap, HTTP home/image, malformed verification rejection, restart, original instance configuration and sentinel retention all passed. Native uninstaller removed the program and preserved the synthetic data. Runtime stopped and uninstall registration removed. No operative installation or private financial data was touched.
+- Reference CI 51819982304 for the optimized packaging baseline passed security, Prisma, TypeScript, ESLint, full tests and build. The unattended-install change requires its separate final CI; no pending result is represented as passed.
+- This is native Windows host acceptance using a synthetic authorization and a preinstalled VC++ runtime, not certification in a fresh VM. Real authorized registration/recovery inbox delivery and commercial signing/redistribution clearance remain unverified.
+
+
 ## 2026-12-25 - reduced production payload candidate (local)
 
 - Reference CI for the unchanged application source: 51729206575, 7,330 passed / 0 failed / 29 optional skipped; documentation-only CI 51749269863 also passed. The packaging change below requires its own CI result.

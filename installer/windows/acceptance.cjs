@@ -6,8 +6,9 @@ const crypto = require('node:crypto');
 const { spawn, spawnSync } = require('node:child_process');
 const http = require('node:http');
 const { environment } = require('./runtime.cjs');
-async function acceptance(installer, withBrowser = false) {
+async function acceptance(installer, withBrowser = false, authorizationFile = null) {
   installer = path.resolve(installer);
+  if (authorizationFile) { authorizationFile = path.resolve(authorizationFile); require('./relay-code.cjs').readCode(authorizationFile); }
   if (!fs.existsSync(installer)) throw new Error('Installer does not exist');
   const base = path.join(__dirname, '.checks'); fs.mkdirSync(base, { recursive: true });
   const work = fs.mkdtempSync(path.join(base, 'installed-proof-'));
@@ -50,8 +51,12 @@ async function acceptance(installer, withBrowser = false) {
     execute(node, [launcher, '--stop']); await exited; running = undefined;
   };
   try {
-    console.log('Complete the installer wizard in the displayed lab directories with an individual lab mail authorization. Do not change either directory or launch the application at the end.');
-    execute(installer, ['/NORESTART', '/SP-', '/NOICONS', '/DIR=' + app, '/DATADIR=' + data, '/LOG=' + path.join(work, 'install.log')], true);
+    const installArgs = ['/NORESTART', '/SP-', '/NOICONS', '/DIR=' + app, '/DATADIR=' + data, '/LOG=' + path.join(work, 'install.log')];
+    if (authorizationFile) installArgs.push('/VERYSILENT', '/SUPPRESSMSGBOXES', '/LANG=es', '/MAILCODEFILE=' + authorizationFile);
+    else console.log('Complete the installer wizard in the displayed lab directories with an individual lab mail authorization. Do not change either directory or launch the application at the end.');
+    const installStarted = Date.now();
+    execute(installer, installArgs, !authorizationFile);
+    evidence.installationMs = Date.now() - installStarted;
     assert.ok(fs.existsSync(path.join(app, 'server.js'))); assert.ok(fs.existsSync(path.join(data, 'instance.json'))); evidence.installation = true;
     const originalConfig = fs.readFileSync(path.join(data, 'instance.json'));
     fs.writeFileSync(path.join(data, 'retention-proof.txt'), 'owned-acceptance-retain');
@@ -81,5 +86,10 @@ async function acceptance(installer, withBrowser = false) {
     fs.writeFileSync(path.join(work, 'evidence.json'), JSON.stringify(evidence, null, 2));
   }
 }
-if (![5, 6].includes(process.argv.length) || process.argv[2] !== '--installer' || process.argv[4] !== '--interactive' || process.argv.length === 6 && process.argv[5] !== '--browser') { console.error('Usage: node acceptance.cjs --installer <AccountExpress-Setup.exe> --interactive [--browser]\nRequires a separate individual lab authorization entered in the wizard. Checks only owned project paths; no real email is sent.'); process.exitCode = 2; }
-else acceptance(process.argv[3], process.argv[5] === '--browser').catch(error => { console.error(error.stack); process.exitCode = 1; });
+const args = process.argv.slice(2);
+const interactive = args[2] === '--interactive' && (args.length === 3 || args.length === 4 && args[3] === '--browser');
+const silent = args[2] === '--silent' && args[3] === '--authorization-file' && Boolean(args[4]) && (args.length === 5 || args.length === 6 && args[5] === '--browser');
+if (args[0] !== '--installer' || !args[1] || (!interactive && !silent)) {
+  console.error('Usage: node acceptance.cjs --installer <AccountExpress-Setup.exe> (--interactive | --silent --authorization-file <individual lab code file>) [--browser]');
+  console.error('Checks only owned project paths; requires a valid individual lab authorization and sends no real email.'); process.exitCode = 2;
+} else acceptance(args[1], args.includes('--browser'), silent ? args[4] : null).catch(error => { console.error(error.stack); process.exitCode = 1; });

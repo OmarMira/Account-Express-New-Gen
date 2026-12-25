@@ -83,3 +83,17 @@ test('production dependency copy omits only type declarations and source maps, p
     for (const name of excluded) assert.equal(fs.readFileSync(path.join(source, name), 'utf8'), name);
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 });
+
+test('unattended installation retains authorization and destination gates without exposing code in arguments', () => {
+  const setup = fs.readFileSync(path.resolve('installer/windows/setup.iss'), 'latin1');
+  const validation = setup.split('function ValidateMail(): Boolean;')[1].split('function NextButtonClick')[0];
+  assert.match(validation, /if WizardSilent\(\) then begin[\s\S]*?param:MAILCODEFILE\|[\s\S]*?if not ValidateRelayFile\(CodeFile\) then Exit;[\s\S]*?CopyFile\(CodeFile, RelayTemp, True\)[\s\S]*?Result := ValidateRelayFile\(RelayTemp\)/);
+  const prepare = setup.split('function PrepareToInstall')[1].split('procedure CurStepChanged')[0];
+  assert.match(prepare, /if not ValidateDestinations\(\) then begin[\s\S]*?if not ValidateMail\(\) then begin/);
+  const post = setup.split('procedure CurStepChanged')[1].split('procedure DeinitializeSetup')[0];
+  assert.match(post, /if not WizardSilent\(\) then begin[\s\S]*?SaveStringToFile[\s\S]*?if not ValidateRelayFile\(RelayTemp\)[\s\S]*?--relay-code-file[\s\S]*?finally[\s\S]*?DeleteFile\(RelayTemp\)/);
+  const invalid = invoke('acceptance.cjs', ['--installer', 'not-a-real-installer.exe', '--silent', '--authorization-file', __filename]);
+  assert.equal(invalid.status, 1); assert.match(invalid.stderr, /Invalid or expired mail authorization/);
+  const missing = invoke('acceptance.cjs', ['--installer', 'not-a-real-installer.exe', '--silent']);
+  assert.equal(missing.status, 2);
+});

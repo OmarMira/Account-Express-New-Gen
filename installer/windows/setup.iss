@@ -118,21 +118,42 @@ begin
   Result := Result and (ExitCode = 0);
 end;
 
-function ValidateMail(): Boolean;
+function ValidateRelayFile(const FileName: String): Boolean;
 var
   ExitCode: Integer;
 begin
+  Result := Exec(ExpandConstant('{tmp}\node.exe'), '"' + ExpandConstant('{tmp}\relay-code.cjs') + '" "' + FileName + '"', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ExitCode);
+  Result := Result and (ExitCode = 0);
+end;
+
+function ValidateMail(): Boolean;
+var
+  CodeFile: String;
+begin
   Result := False;
+  DeleteFile(RelayTemp);
+  if WizardSilent() then begin
+    { Explicit local file only: same validator and a temporary snapshot, never a token on the command line. }
+    CodeFile := ExpandConstant('{param:MAILCODEFILE|}');
+    if Length(CodeFile) < 3 then Exit;
+    if (CodeFile[2] <> ':') or (CodeFile[3] <> '\') or (Pos('"', CodeFile) <> 0) then Exit;
+    if not ValidateRelayFile(CodeFile) then Exit;
+    if not CopyFile(CodeFile, RelayTemp, True) then Exit;
+    Result := ValidateRelayFile(RelayTemp);
+    if not Result then DeleteFile(RelayTemp);
+    Exit;
+  end;
   if Length(MailPage.Values[0]) > 5500 then Exit;
   if not SaveStringToFile(RelayTemp, MailPage.Values[0], False) then Exit;
-  Result := Exec(ExpandConstant('{tmp}\node.exe'), '"' + ExpandConstant('{tmp}\relay-code.cjs') + '" "' + RelayTemp + '"', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, ExitCode);
-  Result := Result and (ExitCode = 0);
+  Result := ValidateRelayFile(RelayTemp);
   DeleteFile(RelayTemp);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
+  { Silent validation is centralized in PrepareToInstall, without interactive prompts. }
+  if WizardSilent() then Exit;
   if CurPageID = DataPage.ID then begin
     Result := ValidateDestinations();
     if not Result then MsgBox(CustomMessage('InvalidDestination'), mbError, MB_OK);
@@ -190,8 +211,12 @@ var
   ExitCode: Integer;
 begin
   if CurStep = ssPostInstall then begin
-    if not SaveStringToFile(RelayTemp, MailPage.Values[0], False) then RaiseException(CustomMessage('ConfigureFailed'));
+    { Silent mode uses only the validated snapshot from PrepareToInstall. }
+    if not WizardSilent() then begin
+      if not SaveStringToFile(RelayTemp, MailPage.Values[0], False) then RaiseException(CustomMessage('ConfigureFailed'));
+    end;
     try
+      if not ValidateRelayFile(RelayTemp) then RaiseException(CustomMessage('ConfigureFailed'));
       if not Exec(ExpandConstant('{app}\runtime\node\node.exe'), '"' + ExpandConstant('{app}\launcher.cjs') + '" --configure --data-dir "' + DataPage.Values[0] + '" --relay-code-file "' + RelayTemp + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) then
         RaiseException(CustomMessage('ConfigureFailed'));
       if ExitCode <> 0 then RaiseException(CustomMessage('ConfigureFailed'));
