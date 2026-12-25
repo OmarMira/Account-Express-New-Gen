@@ -1,6 +1,14 @@
 # Verificación de CI aislada / Isolated CI verification
 
-## Resultado vigente (24/12/2026)
+## Resultado vigente (25/12/2026, 02:40 EST)
+
+- **CI integral:** [51729206575](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51729206575), commit `97ce396195f84a272e539b41be80bebc5df74907`. Seguridad, Prisma, TypeScript, ESLint, pruebas y compilación aprobados. 7.160 pruebas principales + 170 especializadas = **7.330 aprobadas, 0 fallidas, 29 omitidas**. Las omitidas no se consideran aprobadas. Bloques 1 (excepto Sentry aplazado), 2, 3 y 4 verificados dentro del alcance de esa CI.
+- **Bloque 5.21:** instalador reconstruido desde ese commit, versión de producto 0.2.0, generado 25/12 a las 01:49 EST. El ejecutable local `installer/windows/.checks/output/AccountExpress-Setup.exe` pesa 322.599.168 bytes; SHA-256 `ec5d72c6a2cf135d7737452611ece01cc45c5b1a357fb733e46219a756ff83cd`, coincide con su manifiesto y una comprobación independiente. No firmado; el recurso Windows FileVersion está vacío y el ProductVersion es 0.2.0. No publicado ni distribuido.
+- Inventario del contenido: 56.097 archivos y 1.184.056.013 bytes, 38 migraciones con hashes coincidentes; sin enlaces ni archivos privados identificados. Las cuatro piezas de la ruta compilada uploads/logos coinciden con su código compilado, no son datos de clientes.
+- Prueba del contenido **actualizado**, 25/12 de 02:11 a 02:15 EST: copia aislada, arranque de PostgreSQL embebido y las 38 migraciones, inicio HTTP e imagen, verificación inválida rechazada, correo sin autorización rechazado sin crear usuario, reinicio y datos ficticios conservados, apagado y limpieza del laboratorio confirmados. No se ejecutó contra la base de trabajo ni se modificó Sistema1.
+- **Bloque 5.22 pendiente:** instalación nativa real en VM limpia y ciclo de correo real (registro y recuperación) requieren autorización individual de laboratorio y acceso a la VM. Firma digital y derechos de distribución comercial pendientes. El instalador no es una versión aceptada para distribución. El [estado histórico del instalador](../installer/windows/STATUS.md) conserva los resultados de candidatos anteriores; esta sección los sustituye para el candidato actual.
+
+## Estado histórico (24/12/2026; sustituido por el resultado vigente)
 
 - **Bloque 1:** [CI 51691002580](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51691002580), commit `675446ea1290fc05c3299ccd80ac95241df83c01`: seguridad, pruebas y compilación aprobadas. Sentry (punto 2) permanece postergado, sin cambios.
 - **Bloque 2:** verificación local por puntos 7–11; la CI integral del bloque todavía no está certificada. No se usaron datos bancarios ni credenciales reales.
