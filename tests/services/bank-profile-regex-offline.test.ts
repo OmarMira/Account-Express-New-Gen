@@ -71,6 +71,7 @@ async function probe(action: string, config = layout, mode = 'stored') {
     const mocks = {
       logger: { logger: { info(){}, warn(){}, error(){} } },
       db: { db: { auditLog: { create(){ writes++; } } } },
+      audit: { createAuditLogWithRetry: async () => { writes++; } },
       guardrails: { containsStatementInstruction: () => false },
       'llm-output-validator': { validateLlmOutput: () => [] },
       'bank-profile-service': { getAllActiveProfiles: async () => workerData.mode === 'learned' ? [] : [profile] },

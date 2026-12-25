@@ -712,8 +712,12 @@ describe('S7-09 Operational Policy Observation in Import', () => {
 
     const { company, bankAccount } = await setupImport()
 
-    const spy = vi.spyOn(db.auditLog, 'create')
-    spy.mockRejectedValue(new Error('Audit log write failed'))
+    const writer = vi.mocked(createAuditLogWithRetry)
+    const original = writer.getMockImplementation()!
+    writer.mockImplementation(async (...args) => {
+      if (args[0].action === 'OPERATIONAL_POLICY_OBSERVATION') throw new Error('Audit log write failed')
+      return original(...args)
+    })
 
     const result = await ImportService.importFile({
       companyId: company.id,
@@ -722,9 +726,7 @@ describe('S7-09 Operational Policy Observation in Import', () => {
       extension: 'pdf',
       buffer: syntheticBoaStatement('03-31'),
       content: '',
-    })
-
-    spy.mockRestore()
+    }).finally(() => writer.mockImplementation(original))
 
     expect(result).toHaveProperty('policyObservation')
     expect(result.policyObservation).toMatchObject({

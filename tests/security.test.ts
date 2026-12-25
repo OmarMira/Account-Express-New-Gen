@@ -299,6 +299,7 @@ describe('Security Layer - Unit & Integration Tests', () => {
 
     it('debe ejecutar todas las consultas de auto-reconciliación dentro de la misma transacción', async () => {
       const mockTx = {
+        $executeRaw: vi.fn().mockResolvedValue(0),
         bankStatement: { findMany: vi.fn().mockResolvedValue([{ id: 'bs-1' }]) },
         bankTransaction: {
           findMany: vi.fn().mockResolvedValue([]),
@@ -326,6 +327,7 @@ describe('Security Layer - Unit & Integration Tests', () => {
       });
 
       expect(transactionSpy).toHaveBeenCalled();
+      expect(mockTx.$executeRaw).toHaveBeenCalled();
       expect(mockTx.bankTransaction.findMany).toHaveBeenCalled();
     });
   });

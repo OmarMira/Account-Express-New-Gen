@@ -10,6 +10,10 @@
 - Additional isolated payload proof (23:03 EST): initial smoke assertion was stale (freshInstallation/retainedAudit were added to the bootstrap response). Corrected the harness; embedded PostgreSQL started, all 38 migrations confirmed in _prisma_migrations, home and image HTTP 200, invalid verification rejected, missing relay failed closed without creating a user, restart preserved synthetic data/config, and owned runtime stopped. This is not native installer acceptance. The native harness now requires explicit interactive mode and never attempts to send fictitious mail through an authorized relay.
 - Pending: an authorized individual lab mail code, interactive clean Windows VM acceptance (VM locked), actual registration and password-recovery inbox delivery, and code signing/commercial redistribution clearance. Do not bypass the authorization or use a real company's data. Full remote CI for blocks 2-4 had not run when the owner authorized the source-code backup on 24 December at 23:02 EST; it is still pending at preparation time. No executable distribution is authorized or claimed.
 
+## 23:39 EST - subsequent source correction
+
+The candidate above predates the regression correction after CI 51721801810. The focused application 130/130 and portable 118/118 tests passed with disposable PostgreSQL; both resources removed. A new executable must be rebuilt from the corrected source. The earlier executable remains historical local evidence, not an accepted release of the new source. Real installation and mail acceptance remain pending.
+
 ## Historical evidence (previous artifact; not certification of the candidate)
 # Windows installer — verified local artifact
 

@@ -13,8 +13,23 @@ export function clusterWithConfirmedIdentities(
   const unresolved: Parameters<typeof clusterCandidates>[0] = [];
   for (const transaction of transactions) {
     const extracted = clusterCandidates([transaction], config, { ...options, minOccurrences: 1 });
-    const known = groupConfirmedIdentities(extracted, identities, Number.POSITIVE_INFINITY)
-      .filter(candidate => candidate.identityStatus === 'KNOWN');
+    // A confirmed exact full-description alias is evidence too. Compare it
+    // alongside the extracted name, never dropping digits; conflicting owners
+    // remain unresolved instead of arbitrarily preferring one alias.
+    const known = extracted.flatMap(candidate => {
+      const keys = new Set([exactKey(candidate.canonicalName), exactKey(transaction.description)]);
+      const owners = new Map<string, ConfirmedIdentityRecord>();
+      for (const identity of identities) {
+        if (identity.id && !identity.mergedIntoId &&
+            [identity.canonicalName, ...(identity.aliases ?? [])].some(name => keys.has(exactKey(name)))) {
+          owners.set(identity.id, identity);
+        }
+      }
+      if (owners.size !== 1) return [];
+      const owner = owners.values().next().value!;
+      return groupConfirmedIdentities([{ ...candidate, canonicalName: owner.canonicalName }], [owner], Number.POSITIVE_INFINITY)
+        .filter(row => row.identityStatus === 'KNOWN');
+    });
     if (known.length) confirmed.push(...known.map(candidate => {
       const evidence = movementEvidence(candidate.resolvedEntityId!, transaction);
       evidence.complete = evidence.complete && candidate.occurrences === 1 && known.length === 1;

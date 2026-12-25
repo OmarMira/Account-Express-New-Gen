@@ -36,6 +36,12 @@ La revisión integral de CI y la aceptación de producto son controles distintos
 
 Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de CI.
 
+## Corrección de regresiones del respaldo (24/12/2026, 23:39 EST)
+
+La [CI 51721801810](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51721801810) aprobó seguridad, Prisma, TypeScript y ESLint, pero fallaron 12 pruebas principales y 4 portátiles; la compilación se omitió. Se corrigieron la resolución de alias completos confirmados (sin borrar números ni elegir entre identidades en conflicto), el orden determinista de muestras, el envío de errores de negocio al manejador central y las simulaciones de bloqueo/auditoría que no representaban el escritor actual. No se quitaron controles.
+
+La repetición local aislada aprobó 130 pruebas de seis archivos y las 118 pruebas de los 17 archivos portátiles, con 38 migraciones y eliminación de los dos contenedores propios. TypeScript, estilo de los archivos de aplicación modificados y escaneo de secretos aprobados. La siguiente CI remota continúa pendiente al preparar esta corrección. El instalador generado antes de esta corrección no es el ejecutable de la fuente nueva: requiere reconstrucción y aceptación con autorización individual de correo.
+
 ## Casos omitidos: clasificación comprobada
 
 La ejecución indicada registró 41 omisiones en la suite principal; no son 41 fallos. Su desglose:

@@ -89,6 +89,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       where: eligibleForClassificationWhere({
         statement: { companyId },
       }),
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         date: true,

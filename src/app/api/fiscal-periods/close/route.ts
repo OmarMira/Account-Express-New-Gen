@@ -24,7 +24,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     const result = await executeYearClose(companyId, year, validatedConfig);
     return NextResponse.json(result);
   } catch (error: unknown) {
-    if (error instanceof AppError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.statusCode });
+    if (error instanceof AppError) throw error;
     logger.error('[YEAR CLOSE API ERROR]', { errorName: error instanceof Error ? error.name : 'UnknownError' });
     return NextResponse.json(
       { error: 'Error al cerrar el período fiscal' },

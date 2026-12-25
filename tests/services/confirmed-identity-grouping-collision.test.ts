@@ -59,3 +59,20 @@ describe('significant numbers in entity names', () => {
     expect(rows[0].resolvedEntityId).toBeUndefined();
   });
 });
+
+describe('confirmed full-description aliases with significant digits', () => {
+  const first = { description: 'PAYMENT TO TOYOTA LOAN 101', amount: -450, date: '2025-03-10' };
+  const second = { description: 'PAYMENT TO TOYOTA LOAN 102', amount: -465, date: '2025-04-10' };
+  const toyota = { id: 'T', canonicalName: 'Toyota', aliases: ['TOYOTA LOAN', first.description, second.description], source: 'user', mergedIntoId: null };
+  it('uses explicitly confirmed full aliases without erasing the reference numbers', () => {
+    expect(project([first, second], [toyota])).toMatchObject([{ resolvedEntityId: 'T', occurrences: 2, totalAmount: 915 }]);
+    const unknown = { ...first, description: 'PAYMENT TO TOYOTA LOAN 103' };
+    expect(project([unknown, unknown], [toyota]).every(row => !row.resolvedEntityId)).toBe(true);
+  });
+  it('does not inherit a full alias if the exact extracted name has another owner', () => {
+    const row = { description: 'Zelle payment to MARKET 24', amount: -10, date: '2026-01-01' };
+    const a = { ...toyota, id: 'A', aliases: [row.description] };
+    const b = { ...toyota, id: 'B', canonicalName: 'MARKET 24', aliases: [] };
+    expect(project([row, row], [a,b]).every(candidate => !candidate.resolvedEntityId)).toBe(true);
+  });
+});
