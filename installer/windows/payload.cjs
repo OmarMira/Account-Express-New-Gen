@@ -6,13 +6,21 @@ function safeFile(file) {
   const parts = file.split(/[\\/]/);
   return !parts.some(part => /^\.env(?:\.|$)/i.test(part) || ['.git', '.data', '.cache', '.checks', '.operator', '.credentials', 'backups', 'test.db'].includes(part)) && !/(?:^|[\\/])public[\\/]uploads(?:[\\/]|$)/i.test(file);
 }
-function copy(source, destination, skipModules = false) {
+function copy(source, destination, skipModules = false, include = () => true) {
   if (!fs.existsSync(source)) return;
   const base = path.resolve(source);
   fs.cpSync(source, destination, { recursive: true, dereference: true, filter: file => {
     const relative = path.relative(base, file);
-    return safeFile(relative) && !(skipModules && relative.split(/[\\/]/).includes('node_modules'));
+    return safeFile(relative) && !(skipModules && relative.split(/[\\/]/).includes('node_modules')) && include(relative, file);
   } });
+}
+// Type declarations and source maps are build/debug artifacts, not executable dependencies.
+// Keep original dependencies and build artifacts intact, and retain licenses and runtime assets.
+function runtimeDependencyFile(relative) {
+  return !/\.(?:d\.(?:ts|mts|cts)(?:\.map)?|(?:js|mjs|cjs|jsx|css)\.map)$/i.test(relative);
+}
+function copyProductionModules(source, destination) {
+  copy(source, destination, false, (relative, file) => runtimeDependencyFile(relative) || fs.statSync(file).isDirectory());
 }
 function copyPostgres(source, destination) {
   // The EDB archive also contains pgAdmin/Python and StackBuilder, not app prerequisites.
@@ -46,5 +54,5 @@ function main(args) {
   try { console.log(JSON.stringify({ ok: true, destination: prepare(args[1], args[3]) })); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { prepare, copy, copyPostgres, safeFile, PUBLIC_FILES };
+module.exports = { prepare, copy, copyProductionModules, runtimeDependencyFile, copyPostgres, safeFile, PUBLIC_FILES };
 if (require.main === module) main(process.argv.slice(2));

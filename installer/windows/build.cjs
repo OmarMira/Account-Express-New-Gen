@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { prepare, copy, copyPostgres, PUBLIC_FILES } = require('./payload.cjs');
+const { prepare, copy, copyProductionModules, copyPostgres, PUBLIC_FILES } = require('./payload.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const CACHE = path.join(__dirname, '.cache');
 const NODE_HOME = path.join(CACHE, 'runtime/node-v24.22.2-win-x64');
@@ -27,7 +27,7 @@ function supplementPackage(name, destination, seen = new Set()) {
   const source = path.join(ROOT, 'node_modules', name);
   if (!fs.existsSync(path.join(source, 'package.json'))) return;
   const pkg = JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'));
-  copy(source, path.join(destination, 'node_modules', name));
+  copyProductionModules(source, path.join(destination, 'node_modules', name));
   for (const dependency of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) supplementPackage(dependency, destination, seen);
 }
 function build(resumeWork) {
@@ -64,7 +64,7 @@ function build(resumeWork) {
   const seenPackages = new Set();
   const dependencies = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).dependencies;
   for (const name of Object.keys(dependencies)) supplementPackage(name, payload, seenPackages);
-  for (const name of ['.prisma/client', '@napi-rs', '@img']) copy(path.join(ROOT, 'node_modules', name), path.join(payload, 'node_modules', name));
+  for (const name of ['.prisma/client', '@napi-rs', '@img']) copyProductionModules(path.join(ROOT, 'node_modules', name), path.join(payload, 'node_modules', name));
   copy(NODE_HOME, path.join(payload, 'runtime/node'));
   copyPostgres(POSTGRES, path.join(payload, 'runtime/postgres'));
   for (const name of ['launcher.cjs', 'runtime.cjs', 'preflight.cjs', 'relay-code.cjs', 'start.cmd', 'stop.cmd']) copy(path.join(__dirname, name), path.join(payload, name));

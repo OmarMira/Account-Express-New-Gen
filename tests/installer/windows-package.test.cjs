@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { copyPostgres } = require('../../installer/windows/payload.cjs');
+const { copyPostgres, copyProductionModules } = require('../../installer/windows/payload.cjs');
 const base = path.resolve('installer/windows/.checks');
 fs.mkdirSync(base, { recursive: true });
 const invoke = (file, args, cwd) => spawnSync(process.execPath, [path.resolve('installer/windows', file), ...args], { cwd, encoding: 'utf8', timeout: 15000 });
@@ -65,5 +65,21 @@ test('payload CLI copies production output and assets, excludes all credentials 
     const rejected = invoke('payload.cjs', ['--source', source, '--destination', destination]);
     assert.equal(rejected.status, 1); assert.equal(rejected.stdout, '');
     assert.deepEqual(fs.readFileSync(path.join(destination, 'server.js')), before);
+  } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+});
+
+test('production dependency copy omits only type declarations and source maps, preserves runtime and license files', () => {
+  const scratch = fs.mkdtempSync(path.join(base, 'runtime-dependency-test-'));
+  try {
+    const source = path.join(scratch, 'source'), destination = path.join(scratch, 'runtime');
+    const excluded = ['index.d.ts', 'index.d.mts', 'index.d.cts', 'index.d.ts.map', 'index.js.map', 'nested/worker.mjs.map', 'style.css.map'];
+    const retained = ['index.js', 'worker.mjs', 'dynamic.ts', 'native.node', 'engine.wasm', 'package.json', 'LICENSE', 'NOTICE', 'data.map', 'mapping.d.ts/index.js'];
+    for (const name of [...excluded, ...retained, '.env', '.credentials/key.json']) {
+      const file = path.join(source, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, name);
+    }
+    copyProductionModules(source, destination);
+    for (const name of [...excluded, '.env', '.credentials/key.json']) assert.equal(fs.existsSync(path.join(destination, name)), false, name);
+    for (const name of retained) assert.equal(fs.readFileSync(path.join(destination, name), 'utf8'), name);
+    for (const name of excluded) assert.equal(fs.readFileSync(path.join(source, name), 'utf8'), name);
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 });

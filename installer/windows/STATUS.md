@@ -1,5 +1,16 @@
 # Windows installer - current verification status
 
+## 2026-12-25 - reduced production payload candidate (local)
+
+- Reference CI for the unchanged application source: 51729206575, 7,330 passed / 0 failed / 29 optional skipped; documentation-only CI 51749269863 also passed. The packaging change below requires its own CI result.
+- The first native VM attempt reached 100% extraction but did not finish the wizard; the guest clock and I/O stopped progressing. Recovery was limited to the VM. This is a blocked native acceptance, not evidence of a completed installation or an installer defect.
+- Production dependency staging now excludes type declarations and JS/CSS source maps only. Runtime JS/TS, native binaries, WASM, assets, licenses, notices, application output, schema and migrations are retained. Source dependencies and build/debug artifacts stay unchanged.
+- Measured candidate derived from the verified build: 31,374 files / 912,574,705 bytes, versus 56,097 / 1,184,056,013. Removed 24,723 files (44.1%) and 271,481,308 bytes (22.9%). This is a size measurement, not a time benchmark of the installation.
+- An isolated Windows payload smoke test passed: 38 PostgreSQL migrations, startup, HTTP home/image, invalid verification rejection, mail failure closed without user creation, restart and data retention, owned stop. No native wizard, actual inbox delivery or commercial signature is claimed by this test.
+- All 43 local installer Node tests passed, including ACL separation and the new packaging regression. Windows PowerShell's native module path was supplied for the test process only; no permissions were relaxed.
+- Pending before release: native Windows wizard completion/uninstall and real authorized registration/recovery mail; signature and redistribution clearance. No executable or private data is published.
+
+
 ## 2026-12-24 - blocks 2-5 candidate (local, not released)
 
 - Production Next.js build completed in an isolated snapshot, including TypeScript and 119 static pages. Payload inventory: 56,096 files, 1,184,062,554 bytes; 38 migrations; no identified forbidden private paths or symlinks.
