@@ -1,6 +1,6 @@
 # Acta de línea base — Account Express New Gen / Prisma 7
 
-**Fecha:** 24/12/2026. **Estado:** respaldo de código confirmado, CI integral aprobada; aceptación comercial pendiente.
+**Fecha:** 24/12/2026. **Estado:** acta histórica de la línea base. Resultado vigente del 25/12: [CI, instalador y correo real](../ci-verification.md).
 
 ## Resultado ejecutivo
 

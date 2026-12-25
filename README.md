@@ -4,16 +4,18 @@ Sistema de gestión contable y bancaria local para Windows. Importa extractos, a
 
 ## 1. Estado de la versión
 
-| Control | Resultado al 24/12/2026 |
+| Control | Resultado al 25/12/2026 |
 |---|---|
 | Base técnica | Paquete 0.2.0, Prisma 7.10.1 y PostgreSQL |
 | Código | Repositorio privado, rama principal `main` |
 | Seguridad, tipos y lint | Aprobados en GitHub |
-| Pruebas automatizadas | **7.242 aprobadas, 0 fallidas, 41 omitidas** |
+| Pruebas automatizadas | **7.330 aprobadas, 0 fallidas, 29 omitidas** |
 | Compilación de producción | Aprobada; advertencias de empaquetado por revisar |
-| Instalador, correo real y entrega comercial | Pendientes de aceptación de esta revisión |
+| Instalación nativa aislada | Aprobada en 3 min 30 s |
+| Correo real: registro y recuperación | Aprobado de punta a punta |
+| Sentry | Opcional, postergado |
 
-Evidencia: [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), commit `75aaf3b63702e065ce4954a266ac84a737caa3f6`. El resultado corresponde al código comprobado en esa ejecución; no certifica todas las instalaciones ni los casos omitidos. Consultá el [acta de línea base](docs/releases/2026-12-24-prisma7-baseline.md) para los resultados y sus limitaciones.
+Evidencia: [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`. Ver [resultado vigente](docs/ci-verification.md), con pruebas omitidas y límites.
 
 ## 2. Recorrido rápido del usuario
 
@@ -64,4 +66,4 @@ Desarrollo: http://127.0.0.1:3000. Las migraciones se aplican primero en el dest
 - Conservar confirmaciones y permisos separados. No activar reglas, conciliar o publicar asientos por navegar.
 - No presentar una CI verde como certificación de venta o de instalación.
 
-**Próximo hito:** validar el circuito de extremo a extremo de esta revisión, el empaquetado seguro, la instalación limpia, los envíos de correo reales y la recuperación. La entrega comercial requiere aceptación expresa del propietario.
+**Estado:** los bloques de auditoría están verificados según el alcance acordado; Sentry queda postergado. Una instalación en Windows completamente limpio sigue sin demostrarse.

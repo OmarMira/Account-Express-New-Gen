@@ -2,7 +2,7 @@
 
 The installer includes its own Node.js and PostgreSQL. Customers do **not** need Inno Setup, Node.js, npm, Docker or a separate PostgreSQL installation. If the required Microsoft Visual C++ x64 runtime is missing or outdated, setup opens the official bundled Microsoft installer before writing AccountExpress files; Windows may request administrator consent. Cancellation or failure stops setup. Inno Setup is a developer build tool only. See [STATUS.md](STATUS.md) for observed verification; source code or a successful prerequisite check is not installed-product proof.
 
-**Acceptance:** see STATUS.md and the laboratory evidence. Prior isolated clean-Windows experiments verified initial start, individual email authorization, actual verification/recovery, and native uninstall with complete data retention. An unsigned executable is not a trusted-signed release; the unified candidate requires its own final acceptance.
+**Acceptance:** see [STATUS.md](STATUS.md). On 2026-12-25, the optimized executable passed native isolated Windows acceptance in 3 min 30 s; real registration and recovery mail, password reset, new login and consumed-token rejection passed in the installed laboratory. A completely clean Windows guest has not been certified.
 
 ## Customer installation
 

@@ -1,6 +1,6 @@
 # Guía técnica y funcional — Account Express New Gen
 
-**Revisión:** 24 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Este es el documento de referencia actual. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
+**Revisión:** 25 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Este es el documento de referencia actual. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
 
 ## Cómo usar esta guía
 
@@ -11,7 +11,7 @@
 | Distribuir una instalación nueva | [Instalación Windows](#7-instalación-windows-y-operación-del-cliente), [identidad y correo](#8-identidad-correo-y-privacidad) y [criterios de entrega](#10-verificación-y-criterios-de-entrega) |
 | Auditar una decisión o un cambio | [Seguridad y control de cambios](#9-seguridad-respaldo-y-control-de-cambios) y [acta de línea base](releases/2026-12-24-prisma7-baseline.md) |
 
-**Estado comprobado:** [CI de GitHub aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), 7.242 pruebas aprobadas, cero fallos y 41 casos omitidos. Compilación aprobada. No se certifica todavía el instalador actualizado ni su correo real.
+**Estado comprobado:** [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), 7.330 pruebas aprobadas, cero fallos, 29 omitidas; instalación nativa aislada y correo real aprobados. Ver [evidencia vigente](ci-verification.md).
 
 ## 1. Identidad, alcance y objetivo
 
@@ -43,7 +43,7 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 3.3. BankStatement conserva el período del extracto y sus saldos; BankTransaction conserva fecha, descripción, importe, cuenta asignada, regla y estado de conciliación.  
 3.4. BankRule representa las condiciones que reconocen movimientos y proponen su cuenta; la relación con una entidad y el propósito económico son datos diferentes. La memoria y el contexto se circunscriben a la empresa.  
 3.5. JournalEntry y JournalLine representan asientos y sus líneas. Un asiento en borrador no es un asiento contabilizado. La publicación es una acción separada; las líneas deben equilibrar débito y crédito.  
-3.6. El esquema PostgreSQL se encuentra en prisma/schema.prisma. Al cierre de esta revisión hay 37 carpetas de migración. Las migraciones pertenecen a este proyecto, se revisan y aplican con un destino explícito. No usar db push o db:reset para reparar una base con datos.  
+3.6. El esquema PostgreSQL se encuentra en prisma/schema.prisma. Al cierre de esta revisión hay 38 carpetas de migración. Las migraciones pertenecen a este proyecto, se revisan y aplican con un destino explícito. No usar db push o db:reset para reparar una base con datos.
 3.7. Identidad, auditoría, períodos bloqueados, respaldos y recuperación tienen contratos propios. Las verificaciones de aislamiento, permisos y restauración deben seguir formando parte de la prueba integral.
 
 ## 4. Recorrido del usuario: del extracto al informe
@@ -143,15 +143,15 @@ npm run dev
 7.2. La instalación separa directorio de programa y directorio durable de datos. Para una instalación nueva se eligen directorios vacíos. No utilizar el instalador de primera instalación para sobrescribir una base existente: recuperación/actualización requieren procedimiento explícito y respaldo restaurable.  
 7.3. El runtime arranca PostgreSQL y la aplicación en 127.0.0.1, crea secretos de instalación propios y aplica migraciones. La guía de empaquetado documenta el puerto instalado predeterminado 32180, distinto del puerto de desarrollo 3000; comprobar el puerto elegido en la aceptación final.  
 7.4. Arranque y detención mediante los accesos del instalador o start.cmd y stop.cmd. La desinstalación debe preservar el directorio de datos. No dar por demostrado el comportamiento del nuevo ejecutable hasta probarlo.  
-7.5. Guía oficial del proyecto: [instalador Windows](../installer/windows/README.md), [compilación aislada](../installer/windows/ISOLATED_BUILD.md), [runtime](../installer/windows/RUNTIME.md). El estado anterior del instalador es evidencia histórica, no certificación de la revisión actual.  
-7.6. Antes de distribuir: verificar dependencias y licencias de redistribución, licencia comercial de la herramienta de instalación, firma del ejecutable, hash, instalación y desinstalación real en una VM Windows limpia.
+7.5. Referencias: [instalador Windows](../installer/windows/README.md), [compilación aislada](../installer/windows/ISOLATED_BUILD.md), [runtime](../installer/windows/RUNTIME.md). La aceptación del ejecutable actual tardó 209,503 segundos.
+7.6. La prueba nativa se realizó en Windows físico con VC++ instalado y carpetas aisladas; no certifica un Windows completamente limpio.
 
 ## 8. Identidad, correo y privacidad
 
 8.1. El registro verifica acceso al buzón del destinatario mediante un código, y la recuperación de contraseña tiene su flujo propio. El correo no constituye por sí solo una prueba de humanidad.  
 8.2. El relay de correo usa autorización individual por instalación. No distribuir contraseñas de aplicación del propietario, claves de firma ni una autorización compartida. Se puede renovar autorización sin reinstalar ni alterar datos del cliente.  
 8.3. Si el proveedor rechaza, vence o no puede confirmar el envío, el programa tiene que informar el fallo real. No saltar la verificación ni afirmar que HTTP 200 prueba llegada al buzón.  
-8.4. El servicio externo está sujeto a disponibilidad y cuotas. Debe comprobarse un envío real, recepción del código, registro y recuperación desde una instalación nueva; no prometer disponibilidad absoluta.  
+8.4. El servicio externo depende de disponibilidad y cuotas. El 25/12 se validó entrega real, registro, sesión, recuperación, nuevo acceso y rechazo del token reutilizado.
 8.5. La operación contable principal y los datos permanecen locales. Las funciones opcionales de correo, IA o búsqueda externa no son equivalentes a almacenamiento contable en la nube.  
 8.6. El reporte de activación del relay es un recuento de instalaciones autorizadas reportadas, no licenciamiento infalible ni inventario físico. Documentar el alcance y la privacidad para clientes. Referencias: [relay de correo](../installer/mail-relay/README.md), [configuración de correo](email-confirmation-setup.md), [registro y recuperación](registration-confirmation.md).
 
@@ -181,24 +181,23 @@ Este criterio de legibilidad adopta las ideas de cognitive-doc-design (Gentleman
 10.3. Una pasada de pruebas dirigida no demuestra calidad global ni instalación real. Separar tipo/parseo, pruebas de unidad, integración, navegador, instalador, aceptación y envío de correo.  
 ### 10.4. Evidencia actual y límites
 
-| Comprobación sobre el código 75aaf3b | Resultado |
+| Comprobación sobre 12a8ee59 | Resultado |
 |---|---|
-| Control de archivos privados y secretos, dependencias, Prisma, tipos y ESLint | Aprobado |
-| Aplicación (Vitest) | 7.072 aprobadas / 41 omitidas / 0 fallidas |
-| Identidad, arranque, seguridad, recuperación, registro y borrado seguro | 170 pruebas específicas aprobadas |
-| Compilación de producción | Aprobada; quedan advertencias de trazado de archivos |
-| Fuente | [Ejecución integral de GitHub](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270) |
+| Seguridad, Prisma, tipos, ESLint, compilación | Aprobados |
+| Aplicación y pruebas especializadas | 7.330 aprobadas / 29 omitidas / 0 fallidas |
+| Instalador nativo aislado | 3 min 30 s, 38 migraciones, arranque, reinicio, desinstalación |
+| Correo real | Registro y recuperación aprobados; nuevo inicio de sesión y rechazo de token usado |
+| Evidencia | [CI integral](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075) · [verificación vigente](ci-verification.md) |
 
-No se ejecutaron los 41 casos omitidos. Un resultado verde no sustituye revisar una instalación real, la integridad de la distribución o el envío de correo.
+Los casos omitidos no se cuentan como aprobados. El laboratorio no usó datos contables reales.
 
-### 10.5. Lista de aceptación comercial
+### 10.5. Estado de la auditoría integral
 
-- [x] CI integral del código de referencia 75aaf3b, con control de secretos y fixtures ficticios; repetirla si cambia ese código.
-- [ ] Circuito contable de extremo a extremo con datos ficticios: importar, clasificar, regla, aplicación, revisar, contabilizar, conciliar y reportar sin duplicación.
-- [ ] Verificar empresas y roles independientes, permisos, integridad, períodos y backups restaurables.
-- [ ] Revisar trazado de archivos y contenido del paquete; construir instalador desde el código aprobado e identificar el hash del ejecutable.
-- [ ] Instalación limpia en VirtualBox, arranque, correo real, recuperación, reinicio y desinstalación conservando datos.
-- [ ] Revisión de seguridad, licencia y firma de distribución; documentación y guía de cliente.
-- [ ] Aprobación del propietario antes de publicar una versión comercial.
+- [x] Bloque 1: limpieza y protecciones aisladas; Sentry postergado.
+- [x] Bloque 2: formulario, aislamiento de sesión, privacidad de IA, memoria e identidad.
+- [x] Bloque 3: autenticación, recuperación, permisos y consumo de IA.
+- [x] Bloque 4: exactitud monetaria, operaciones atómicas, auditoría y rendimiento.
+- [x] Bloque 5: empaquetado, instalación nativa aislada, registro y recuperación por correo real.
+- [ ] Verificación adicional en Windows completamente limpio: no acreditada por la prueba nativa.
 
-El [acta de línea base](releases/2026-12-24-prisma7-baseline.md) registra el progreso y las limitaciones concretas de esta fecha.
+El [acta del 24/12](releases/2026-12-24-prisma7-baseline.md) es histórica. No se modificó Sistema1.

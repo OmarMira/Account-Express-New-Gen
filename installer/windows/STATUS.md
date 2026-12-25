@@ -1,5 +1,13 @@
 # Windows installer - current verification status
 
+## 2026-12-25 15:42 EST - final CI and actual mail acceptance passed
+
+- [CI 51832689075](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`: security, Prisma, typecheck, lint, 7,330 passed / 0 failed / 29 skipped and production build passed.
+- The optimized 271,082,490-byte executable passed native isolated acceptance in 209.503 seconds. Actual relay v2 readiness, registration mail/code/session, recovery mail/reset/new login and consumed-token rejection all passed. Only a fictitious account was used; laboratory stopped.
+- Physical Windows host had VC++; clean Windows guest installation remains unverified. See [current verification](../../docs/ci-verification.md).
+
+The entries below preserve historic candidate-specific observations.
+
 ## 2026-12-25 13:54 EST - native unattended acceptance passed (isolated Windows host)
 
 - Installer: 271,082,490 bytes; SHA-256 948d7762d210fa963ba370735fc38c41ec912cb35e98f178abc655155435c4ab. Compiled in 96 seconds from the verified reduced production payload; independently rehashed and promoted to the local .checks/output candidate. Executable not published.

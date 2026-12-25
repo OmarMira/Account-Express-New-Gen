@@ -1,6 +1,15 @@
 # Verificación de CI aislada / Isolated CI verification
 
-## Resultado vigente (25/12/2026, 02:40 EST)
+## Resultado vigente — 25/12/2026, 15:42 EST
+
+- **CI integral:** [51832689075](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`. Seguridad, Prisma, TypeScript, ESLint, compilación y 7.160 pruebas principales + 170 especializadas: **7.330 aprobadas, 0 fallidas, 29 omitidas** (no se consideran aprobadas).
+- **Bloques 1–4:** verificados dentro del alcance de la CI y pruebas aisladas por punto; Sentry (1.2) permanece postergado sin cambios.
+- **Bloque 5.21:** instalador optimizado de 271.082.490 bytes (~271 MB). SHA-256 `948d7762d210fa963ba370735fc38c41ec912cb35e98f178abc655155435c4ab`. De 56.097 a 31.374 archivos (44,1% menos); anterior 322.599.168 bytes. 44 pruebas del instalador aprobadas. Binario local, no publicado.
+- **Bloque 5.22, instalación:** ejecutable real en Windows físico aislado, autorización individual, 209,503 segundos (3 min 30 s), 38 migraciones, arranque, HTTP, reinicio, conservación de datos ficticios y desinstalación. Código ausente o inválido rechazado antes de instalar.
+- **Bloque 5.22, correo real:** relay Google v2 con disponibilidad `ready`. Ambos mensajes recibidos; registro con código válido HTTP 200 y sesión; recuperación HTTP 200, nuevo ingreso HTTP 200, reutilización rechazada HTTP 400. Laboratorio detenido, evidencia local sin credenciales.
+- **Límites:** Windows físico ya tenía VC++; la instalación en Windows completamente limpio no quedó demostrada. No se alteraron datos de trabajo ni Sistema1. Sentry opcional.
+
+## Histórico del 25/12/2026, 02:40 EST (sustituido por el resultado anterior)
 
 - **CI integral:** [51729206575](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51729206575), commit `97ce396195f84a272e539b41be80bebc5df74907`. Seguridad, Prisma, TypeScript, ESLint, pruebas y compilación aprobados. 7.160 pruebas principales + 170 especializadas = **7.330 aprobadas, 0 fallidas, 29 omitidas**. Las omitidas no se consideran aprobadas. Bloques 1 (excepto Sentry aplazado), 2, 3 y 4 verificados dentro del alcance de esa CI.
 - **Bloque 5.21:** instalador reconstruido desde ese commit, versión de producto 0.2.0, generado 25/12 a las 01:49 EST. El ejecutable local `installer/windows/.checks/output/AccountExpress-Setup.exe` pesa 322.599.168 bytes; SHA-256 `ec5d72c6a2cf135d7737452611ece01cc45c5b1a357fb733e46219a756ff83cd`, coincide con su manifiesto y una comprobación independiente. No firmado; el recurso Windows FileVersion está vacío y el ProductVersion es 0.2.0. No publicado ni distribuido.

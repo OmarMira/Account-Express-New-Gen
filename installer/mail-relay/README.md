@@ -1,4 +1,6 @@
-# Gmail verification relay — operator setup
+# Gmail verification relay - operator setup
+
+**Operational evidence (2026-12-25):** the existing owner-authorized Google deployment was updated to v2, retaining its endpoint and signing key. Readiness returned `ready`; actual registration and recovery messages were received and used successfully in an isolated installed laboratory. Reuse the existing deployment and protected key; do not create a duplicate or rotate the key without explicit owner decision. See [current verification](../../docs/ci-verification.md). Setup below applies only to a new deployment.
 
 This is the mail-only component of the Windows installer, **not the complete installer**. The installed application's identity transport is connected in explicit relay mode; operational delivery still requires the owner actions below. The accounting application and PostgreSQL remain on the customer's PC. This component sends only verification codes and recovery tokens through the owner's Gmail account.
 
