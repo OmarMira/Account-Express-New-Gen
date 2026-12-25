@@ -4,14 +4,13 @@ import readline from 'readline';
 import path from 'node:path';
 import { createMaintenanceGate, runtimeDirectory } from '../src/lib/backup-maintenance.mjs';
 
-const url = process.env.DATABASE_URL ?? '';
-const force = process.argv.includes('--force');
+import { requireTestDatabase } from './test-database-guard.mjs';
 
-if (!url.includes('test') && !force) {
-  console.error('❌ ABORTADO: DATABASE_URL no contiene "test".');
-  console.error('   Para borrar en producción, agregá --force:');
-  console.error('   node scripts/delete-company.mjs <company-id> --force');
-  console.error(`   URL actual: ${url.slice(0, 60)}...`);
+let url;
+try {
+  url = requireTestDatabase(process.env, process.argv);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
@@ -22,7 +21,7 @@ const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }
 
 const COMPANY_ID = process.argv[2];
 if (!COMPANY_ID) {
-  console.error('Uso: node scripts/delete-company.mjs <company-id> [--force]');
+  console.error('Uso: node scripts/delete-company.mjs <company-id>');
   process.exitCode = 1;
   return;
 }

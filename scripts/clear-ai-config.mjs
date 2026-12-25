@@ -2,14 +2,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import readline from 'readline';
 
-const url = process.env.DATABASE_URL ?? '';
-const force = process.argv.includes('--force');
+import { requireTestDatabase } from './test-database-guard.mjs';
 
-if (!url.includes('test') && !force) {
-  console.error('❌ ABORTADO: DATABASE_URL no contiene "test".');
-  console.error('   Para borrar en producción, agregá --force:');
-  console.error('   node scripts/clear-ai-config.mjs --force');
-  console.error(`   URL actual: ${url.slice(0, 60)}...`);
+let url;
+try {
+  url = requireTestDatabase(process.env, process.argv);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 

@@ -33,6 +33,7 @@ export default defineConfig({
       // Dedicated harnesses with their own config: they refuse to run unless the
       // disposable database is named exactly `accountexpress_bootstraptest`, and
       // that guard must never be weakened to fit this suite's database.
+      'tests/forensic/hdr1c-memory-backup.test.ts', // executed in the isolated bootstrap stage
       'tests/startup-migrations/**',
       'tests/portable-recovery-postgres/**',
       'tests/identity/challenge-concurrency.integration.test.ts',

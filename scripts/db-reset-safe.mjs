@@ -1,12 +1,13 @@
 import { execSync } from 'child_process';
+import { migrationTestEnvironment } from './test-database-guard.mjs';
 
-const url = process.env.DATABASE_URL ?? '';
-if (!url.includes('test')) {
-  console.error('❌ ABORTADO: DATABASE_URL no contiene "test".');
-  console.error('   prisma migrate reset solo puede ejecutarse contra una base de datos de prueba.');
-  console.error(`   URL actual: ${url.slice(0, 60)}...`);
+let env;
+try {
+  env = migrationTestEnvironment(process.env, process.argv);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
-console.log('⚠️  Ejecutando prisma migrate reset en base de TEST...');
-execSync('prisma migrate reset --force', { stdio: 'inherit' });
+console.log('Ejecutando prisma migrate reset en base de TEST...');
+execSync('prisma migrate reset --force', { stdio: 'inherit', env });

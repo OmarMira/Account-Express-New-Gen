@@ -253,13 +253,15 @@ it('standalone deletion script fences before Prisma construction using the same 
   const gateDir = path.join(root, '.data', 'backup-maintenance'); const gate = createMaintenanceGate(gateDir);
   const owner = gate.beginMaintenance(); await owner.drain({ timeoutMs: 0 });
   const moduleUrl = new URL('../../src/lib/backup-maintenance.mjs', import.meta.url).href;
+  const guardUrl = new URL('../../scripts/test-database-guard.mjs', import.meta.url).href;
   const source = fs.readFileSync('scripts/delete-company.mjs', 'utf8')
     .replace("import { PrismaClient } from '@prisma/client';", "class PrismaClient { constructor() { process.stdout.write('CONSTRUCTED\\n'); } }")
+    .replace("'./test-database-guard.mjs'", JSON.stringify(guardUrl))
     .replace(/(['"])\.\.\/src\/lib\/backup-maintenance\.mjs\1/g, JSON.stringify(moduleUrl));
   const copy = path.join(root, 'delete-copy.mjs'); fs.writeFileSync(copy, source);
-  const result = spawnSync(process.execPath, [copy, 'owned'], { cwd: root, env: { DATABASE_URL: 'synthetic_test' }, encoding: 'utf8', timeout: 3000, input: 'NO\n' });
+  const result = spawnSync(process.execPath, [copy, 'owned'], { cwd: root, env: { NODE_ENV: 'test', DATABASE_URL: 'postgresql://fixture@127.0.0.1:1/accountexpress_test' }, encoding: 'utf8', timeout: 3000, input: 'NO\n' });
   expect(result.status).toBe(1); expect(result.stdout).toBe(''); expect(result.stderr).toBe('Maintenance admission unavailable\n');
   expect(gate.status()).toEqual({ marked: true, leases: 0 }); owner.release();
-  const normal = spawnSync(process.execPath, [copy, 'owned'], { cwd: root, env: { DATABASE_URL: 'synthetic_test' }, encoding: 'utf8', timeout: 3000, input: 'NO\n' });
+  const normal = spawnSync(process.execPath, [copy, 'owned'], { cwd: root, env: { NODE_ENV: 'test', DATABASE_URL: 'postgresql://fixture@127.0.0.1:1/accountexpress_test' }, encoding: 'utf8', timeout: 3000, input: 'NO\n' });
   expect(normal.status).toBe(0); expect(normal.stderr).toBe(''); expect(normal.stdout).toBe('CONSTRUCTED\n⚠️  ¿Borrar TODA la empresa owned? (escribe "SI" para confirmar): Cancelado.\n'); expect(gate.status().leases).toBe(0);
 });

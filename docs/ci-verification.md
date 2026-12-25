@@ -2,17 +2,29 @@
 
 ## Resultado vigente (24/12/2026)
 
-**CI integral aprobada:** [ejecución 51671512270](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51671512270), código `75aaf3b63702e065ce4954a266ac84a737caa3f6`.
+**Última CI integral observada:** [ejecución 51685993104](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51685993104), código `6bf19540759370d77708f5a89628d41e10011310`. Los cambios de cierre del bloque 1 todavía requieren su CI.
 
 | Etapa | Evidencia | Límite |
 |---|---|---|
 | Seguridad, Prisma, TypeScript y ESLint | Aprobados | No garantiza ausencia absoluta de vulnerabilidades; lint y tipos tienen alcance propio |
-| Suite principal | 7.072 aprobadas, cero fallos, 41 omitidas | No se certifican los casos omitidos |
+| Suite principal | 7.076 aprobadas, cero fallos, 41 omitidas en la suite principal | No se certifican los casos omitidos |
 | Bloques especializados | 170 pruebas aprobadas | Bases descartables; no evalúa datos reales |
 | Compilación | Aprobada | Advertencias de trazado; no certifica instalador |
 | Aceptación de producto | Pendiente | Instalación limpia, envío real y recuperación de correo |
 
 Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de la CI. Para el desglose y las causas históricas, ver [acta de línea base](releases/2026-12-24-prisma7-baseline.md).
+
+## Casos omitidos: clasificación comprobada
+
+La ejecución indicada registró 41 omisiones en la suite principal; no son 41 fallos. Su desglose:
+
+| Pruebas | Motivo | Decisión |
+| --- | --- | --- |
+| 12: memoria y restauración (HDR1C) | Requieren la base descartable de bootstrap | Las 12 aprobaron en la etapa aislada de esa misma CI. Se excluye de la colección principal para no contabilizar dos veces; el runner especializado permanece intacto. |
+| 17: paridad de reglas con muestra local (BRE010) | Requieren un fixture autorizado y depurado, no distribuido | Se conservan como medición opcional para cambios del motor; no se inventa evidencia ni se distribuyen datos privados. |
+| 12: corpus PDF histórico | Requieren extractos locales privados | Se conservan para diagnóstico opt-in. El control distribuible usa documentos ficticios; no se requieren ni publican extractos reales. |
+
+Por tanto, quedan 29 casos opcionales no ejecutados en esa CI. Las 12 pruebas de memoria se verificaron por separado; no se elimina su cobertura. No se atribuye precisión sobre muestras reales a los casos opcionales. En el bloque 1, las regresiones de PDF y aprobación/importación se verificaron en local con 79 pruebas ficticias y servicios simulados, sin leer extractos privados; la validación visual de una instalación limpia queda para aceptación.
 
 ## Quick path / Ejecución aislada
 
