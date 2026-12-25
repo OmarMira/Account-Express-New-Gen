@@ -36,6 +36,10 @@ La revisión integral de CI y la aceptación de producto son controles distintos
 
 Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de CI.
 
+## Revisión de CI 51726564159 (25/12/2026, 00:05 EST)
+
+La CI aprobó seguridad, Prisma, TypeScript y ESLint; la suite principal terminó con 7.159 aprobadas, 1 fallida y 29 omitidas. Las 170 pruebas especializadas aprobaron. La única falla (smart-classify-pending) simulaba dos alias extraídos para un único movimiento, incompatible con el detector exacto. Se corrigió solo ese fixture: dos movimientos distintos, con IDs, importes en centavos, direcciones y muestras originales verificadas; la ausencia de moneda continúa impidiendo su agrupación conceptual. No se cambió código de aplicación ni se omitió ninguna prueba. Las 15 pruebas de la cola y del detector real aprobaron en PostgreSQL aislado, con 38 migraciones y limpieza del contenedor confirmada. Sigue pendiente la validación integral de GitHub, incluida compilación.
+
 ## Corrección de regresiones del respaldo (24/12/2026, 23:39 EST)
 
 La [CI 51721801810](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51721801810) aprobó seguridad, Prisma, TypeScript y ESLint, pero fallaron 12 pruebas principales y 4 portátiles; la compilación se omitió. Se corrigieron la resolución de alias completos confirmados (sin borrar números ni elegir entre identidades en conflicto), el orden determinista de muestras, el envío de errores de negocio al manejador central y las simulaciones de bloqueo/auditoría que no representaban el escritor actual. No se quitaron controles.

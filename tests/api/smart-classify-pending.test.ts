@@ -80,10 +80,26 @@ describe('smart-classify eligible accounting queue', () => {
   it('groups confirmed alias singletons before cutoff while preserving tenant authority and original samples', async () => {
     mocks.contexts.mockResolvedValue([]);
     mocks.knowledge.mockResolvedValue([{ id: 'confirmed-1', canonicalName: 'Confirmed Example', aliases: ['NUBE FICTICIA', 'OTRA FICTICIA'], source: 'company_knowledge', relationship: 'CLIENTE', mergedIntoId: null }]);
-    mocks.cluster.mockReturnValue([{ ...candidate, occurrences: 1 }, { ...unknown, occurrences: 1 }]);
+    // The exact detector returns one singleton per input movement, not two
+    // candidates for the same transaction. Both confirmed aliases must retain
+    // their own transaction IDs, direction, original description and cents.
+    mocks.transactions.mockResolvedValue([
+      { id: 'transaction-1', statement: { bankAccountId: 'bank-1' }, description: 'Security deposit', amount: 50, date: new Date('2026-01-01') },
+      { id: 'transaction-2', statement: { bankAccountId: 'bank-1' }, description: 'Repair reimbursement', amount: -30, date: new Date('2026-01-02') },
+    ]);
+    mocks.cluster.mockImplementation((rows: Array<{ id: string }>) => rows.map(row =>
+      row.id === 'transaction-1'
+        ? { ...candidate, occurrences: 1, directionProfile: { creditPct: 1, debitPct: 0 }, sampleDescriptions: ['Security deposit'] }
+        : { ...unknown, occurrences: 1, directionProfile: { creditPct: 0, debitPct: 1 }, sampleDescriptions: ['Repair reimbursement'] },
+    ));
+    const creditId = JSON.stringify(['confirmed-1','bank-1','credit','Security deposit']);
+    const debitId = JSON.stringify(['confirmed-1','bank-1','debit','Repair reimbursement']);
     const res = await request();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: [{ ...candidate, id: 'confirmed-1', resolvedEntityId: 'confirmed-1', identityStatus: 'KNOWN', canonicalName: 'Confirmed Example', existingRelationship: { role: 'CLIENTE', source: 'company_knowledge' }, movementGroups: [{ id: JSON.stringify(['confirmed-1','bank-1','credit','Security deposit']), bankAccountId: 'bank-1', direction: 'credit', description: 'Security deposit', concept: null, occurrences: 1, amountCents: 5000, complete: false, members: [{ transactionId: 'transaction-1', description: 'Security deposit', date: '2026-01-01T00:00:00.000Z', amountCents: 5000 }] }],
+    expect(await res.json()).toEqual({ data: [{ ...candidate, id: 'confirmed-1', resolvedEntityId: 'confirmed-1', identityStatus: 'KNOWN', canonicalName: 'Confirmed Example', existingRelationship: { role: 'CLIENTE', source: 'company_knowledge' }, movementGroups: [
+      { id: creditId, bankAccountId: 'bank-1', direction: 'credit', description: 'Security deposit', concept: null, occurrences: 1, amountCents: 5000, complete: true, members: [{ transactionId: 'transaction-1', description: 'Security deposit', date: '2026-01-01T00:00:00.000Z', amountCents: 5000 }] },
+      { id: debitId, bankAccountId: 'bank-1', direction: 'debit', description: 'Repair reimbursement', concept: null, occurrences: 1, amountCents: -3000, complete: true, members: [{ transactionId: 'transaction-2', description: 'Repair reimbursement', date: '2026-01-02T00:00:00.000Z', amountCents: -3000 }] },
+    ],
       // Confirmed identity reads its meaning envelope. The treatment read fails
       // closed (no MemoryItem store in this mock) and is reported as
       // CONTRADICTORY, never guessed: "Ambiguous treatment is a human decision,
@@ -94,19 +110,20 @@ describe('smart-classify eligible accounting queue', () => {
       },
       behaviorMeaning: NO_BEHAVIOR_MEANING,
       behaviorMeaningByGroupId: {
-        [JSON.stringify(['confirmed-1','bank-1','credit','Security deposit'])]: NO_BEHAVIOR_MEANING,
+        [creditId]: NO_BEHAVIOR_MEANING,
+        [debitId]: NO_BEHAVIOR_MEANING,
       },
       // The group cannot be bound to a currency (unknown here), so it is kept
       // separate instead of being silently unified: "Keep accounts separate
       // because currency equivalence not established; no invented currency".
       movementPatterns: {
         patterns: [],
-        unmatchedGroups: [{
-          groupId: JSON.stringify(['confirmed-1','bank-1','credit','Security deposit']),
+        unmatchedGroups: [creditId, debitId].map(groupId => ({
+          groupId,
           reason: 'missing_boundary_metadata',
           detail: 'Cannot verify entityId, bankAccountId, and currency boundary; kept separate.',
           hasConfirmedMeaning: false,
-        }],
+        })),
       },
     }] });
     expect(mocks.write).not.toHaveBeenCalled();

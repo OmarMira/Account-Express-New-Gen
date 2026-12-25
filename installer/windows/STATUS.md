@@ -14,6 +14,10 @@
 
 The candidate above predates the regression correction after CI 51721801810. The focused application 130/130 and portable 118/118 tests passed with disposable PostgreSQL; both resources removed. A new executable must be rebuilt from the corrected source. The earlier executable remains historical local evidence, not an accepted release of the new source. Real installation and mail acceptance remain pending.
 
+## 2026-12-25 00:05 EST - CI verification update
+
+CI 51726564159 passed the security and static checks plus 170 dedicated tests, but one application fixture failed (7,159 passed, 29 skipped). The fixture now represents two distinct transactions and verifies their amounts and identities; 15 focused tests passed in disposable PostgreSQL. Application source is unchanged by this fixture correction. Build remains unverified on the remote runner; rebuild the installer after the full CI succeeds. The previous local executable is not the new release.
+
 ## Historical evidence (previous artifact; not certification of the candidate)
 # Windows installer — verified local artifact
 
