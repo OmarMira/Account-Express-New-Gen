@@ -87,6 +87,9 @@ async function resend(
 async function dropRateLimitRows() {
   await db.rateLimit.deleteMany({ where: { key: { startsWith: 'ip:203.0.113.' } } }).catch(() => {});
   await db.rateLimit.deleteMany({ where: { key: { startsWith: 'email:wave5-s8' } } }).catch(() => {});
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: 'email:registration:wave5-s8' } } }).catch(() => {});
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: 'email:verification-resend:wave5-s8' } } }).catch(() => {});
+  await db.rateLimit.deleteMany({ where: { key: { startsWith: 'ip:verification-resend:' } } }).catch(() => {});
   await db.systemConfig
     .deleteMany({ where: { key: { startsWith: 'auth:first-admin-bootstrap:wave5-s8' } } })
     .catch(() => {});
@@ -210,13 +213,11 @@ describe('S8 (1) — a successful resend-verification never clears the IP failur
     expect(blocked.body.code).toBe('RATE_LIMIT_EXCEEDED');
   });
 
-  it('PRESERVE: a successful resend still clears the per-email bucket', async () => {
-    for (let i = 0; i < 9; i++) authRateLimiter.increment(null, EMAIL);
-
+  it('a neutral resend never clears the password failure bucket', async () => {
+    for (let i = 0; i < 10; i++) authRateLimiter.increment(null, EMAIL);
+    expect(authRateLimiter.check(null, EMAIL).success).toBe(false);
     expect((await resend('198.51.100.70', EMAIL)).status).toBe(200);
-
-    // The email bucket is empty again: nine more failures still fit under 10.
-    expect(authRateLimiter.check(null, EMAIL).success).toBe(true);
+    expect(authRateLimiter.check(null, EMAIL).success).toBe(false);
   });
 });
 

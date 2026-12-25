@@ -1,4 +1,5 @@
 import { db } from '@/lib/db';
+import { fromCents, sumCents, toCents } from '@/lib/money';
 
 /**
  * IDs de los asientos de cierre anual de una empresa, resueltos estructuralmente:
@@ -54,8 +55,8 @@ export async function aggregateFinancialData(
       code: string;
       name: string;
       accountType: string;
-      debitTotal: number;
-      creditTotal: number;
+      debitCents: number;
+      creditCents: number;
       normalBalance: string;
     }
   >();
@@ -69,14 +70,14 @@ export async function aggregateFinancialData(
         code: acc.code,
         name: acc.name,
         accountType: acc.accountType,
-        debitTotal: 0,
-        creditTotal: 0,
+        debitCents: 0,
+        creditCents: 0,
         normalBalance: acc.normalBalance,
       });
     }
     const entry = accountBalances.get(key)!;
-    entry.debitTotal += Number(line.debit) || 0;
-    entry.creditTotal += Number(line.credit) || 0;
+    entry.debitCents = sumCents(entry.debitCents, toCents(line.debit));
+    entry.creditCents = sumCents(entry.creditCents, toCents(line.credit));
   }
 
   const accountsList: {
@@ -89,27 +90,29 @@ export async function aggregateFinancialData(
     normalBalance: string;
   }[] = [];
 
+  const netBalancesCents = new Map<string, number>();
   let totalDebits = 0;
   let totalCredits = 0;
 
   for (const entry of accountBalances.values()) {
     const netBalance =
       entry.normalBalance === 'debit'
-        ? entry.debitTotal - entry.creditTotal
-        : entry.creditTotal - entry.debitTotal;
+        ? sumCents(entry.debitCents, -entry.creditCents)
+        : sumCents(entry.creditCents, -entry.debitCents);
 
+    netBalancesCents.set(entry.code, netBalance);
     accountsList.push({
       code: entry.code,
       name: entry.name,
       accountType: entry.accountType,
-      debit: Math.round(entry.debitTotal * 100) / 100,
-      credit: Math.round(entry.creditTotal * 100) / 100,
-      balance: Math.round(netBalance * 100) / 100,
+      debit: fromCents(entry.debitCents),
+      credit: fromCents(entry.creditCents),
+      balance: fromCents(netBalance),
       normalBalance: entry.normalBalance,
     });
 
-    totalDebits += entry.debitTotal;
-    totalCredits += entry.creditTotal;
+    totalDebits = sumCents(totalDebits, entry.debitCents);
+    totalCredits = sumCents(totalCredits, entry.creditCents);
   }
 
   // Ordenar cuentas por código
@@ -119,9 +122,9 @@ export async function aggregateFinancialData(
     return {
       type: 'trial_balance',
       accounts: accountsList,
-      totalDebits: Math.round(totalDebits * 100) / 100,
-      totalCredits: Math.round(totalCredits * 100) / 100,
-      balanced: Math.abs(totalDebits - totalCredits) < 0.01,
+      totalDebits: fromCents(totalDebits),
+      totalCredits: fromCents(totalCredits),
+      balanced: totalDebits === totalCredits,
     };
   }
 
@@ -129,56 +132,49 @@ export async function aggregateFinancialData(
     const revenues = accountsList.filter((a) => a.accountType === 'revenue');
     const expenses = accountsList.filter((a) => a.accountType === 'expense');
 
-    const totalRevenue = revenues.reduce((sum, r) => sum + r.balance, 0);
-    const totalExpense = expenses.reduce((sum, e) => sum + e.balance, 0);
-    const netIncome = totalRevenue - totalExpense;
+    const totalRevenue = revenues.reduce((sum, r) => sumCents(sum, netBalancesCents.get(r.code)!), 0);
+    const totalExpense = expenses.reduce((sum, e) => sumCents(sum, netBalancesCents.get(e.code)!), 0);
+    const netIncome = sumCents(totalRevenue, -totalExpense);
 
     return {
       type: 'income_statement',
       revenues,
       expenses,
-      totalRevenue: Math.round(totalRevenue * 100) / 100,
-      totalExpense: Math.round(totalExpense * 100) / 100,
-      netIncome: Math.round(netIncome * 100) / 100,
+      totalRevenue: fromCents(totalRevenue),
+      totalExpense: fromCents(totalExpense),
+      netIncome: fromCents(netIncome),
     };
   }
 
   if (type === 'balance_sheet') {
     // Para Balance Sheet, necesitamos también calcular la Utilidad Neta del Ejercicio histórica (hasta endDate)
     // para integrarla en el patrimonio.
-    const allHistoricalLines = await db.journalLine.findMany({
-      where: {
-        entry: {
-          companyId,
-          status: 'posted',
-          date: { lte: endDate },
-        },
-      },
-      include: { glAccount: true },
-    });
+    // The balance sheet already loaded exactly this historical scope. Reuse
+    // the same rows for net income (including inactive historical accounts).
+    const allHistoricalLines = journalLines;
 
     let historicalRevenue = 0;
     let historicalExpense = 0;
 
     for (const l of allHistoricalLines) {
-      const net = (l.debit || 0) - (l.credit || 0);
+      const net = sumCents(toCents(l.debit), -toCents(l.credit));
       if (l.glAccount.accountType === 'revenue') {
-        historicalRevenue -= net; // normal balance is credit
+        historicalRevenue = sumCents(historicalRevenue, -net); // normal balance is credit
       } else if (l.glAccount.accountType === 'expense') {
-        historicalExpense += net; // normal balance is debit
+        historicalExpense = sumCents(historicalExpense, net); // normal balance is debit
       }
     }
 
-    const netIncome = historicalRevenue - historicalExpense;
+    const netIncome = sumCents(historicalRevenue, -historicalExpense);
 
     const assets = accountsList.filter((a) => a.accountType === 'asset');
     const liabilities = accountsList.filter((a) => a.accountType === 'liability');
     const equities = accountsList.filter((a) => a.accountType === 'equity');
 
-    const totalAssets = assets.reduce((sum, a) => sum + a.balance, 0);
-    const totalLiabilities = liabilities.reduce((sum, l) => sum + l.balance, 0);
-    const totalEquitiesWithoutIncome = equities.reduce((sum, e) => sum + e.balance, 0);
-    const totalEquity = totalEquitiesWithoutIncome + netIncome;
+    const totalAssets = assets.reduce((sum, a) => sumCents(sum, netBalancesCents.get(a.code)!), 0);
+    const totalLiabilities = liabilities.reduce((sum, l) => sumCents(sum, netBalancesCents.get(l.code)!), 0);
+    const totalEquitiesWithoutIncome = equities.reduce((sum, e) => sumCents(sum, netBalancesCents.get(e.code)!), 0);
+    const totalEquity = sumCents(totalEquitiesWithoutIncome, netIncome);
 
     return {
       type: 'balance_sheet',
@@ -191,15 +187,15 @@ export async function aggregateFinancialData(
           name: 'Utilidad del Ejercicio',
           accountType: 'equity',
           debit: 0,
-          credit: netIncome,
-          balance: netIncome,
+          credit: fromCents(netIncome),
+          balance: fromCents(netIncome),
           normalBalance: 'credit',
         },
       ],
-      totalAssets: Math.round(totalAssets * 100) / 100,
-      totalLiabilities: Math.round(totalLiabilities * 100) / 100,
-      totalEquity: Math.round(totalEquity * 100) / 100,
-      balanced: Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.01,
+      totalAssets: fromCents(totalAssets),
+      totalLiabilities: fromCents(totalLiabilities),
+      totalEquity: fromCents(totalEquity),
+      balanced: totalAssets === sumCents(totalLiabilities, totalEquity),
     };
   }
 

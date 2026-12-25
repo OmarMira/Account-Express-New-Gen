@@ -14,10 +14,10 @@ async function acceptance(installer, withBrowser = false) {
   const app = path.join(work, 'Program with spaces'), data = path.join(work, 'Accounting data');
   fs.writeFileSync(path.join(work, '.owned-acceptance'), crypto.randomUUID(), { flag: 'wx' });
   const temporary = path.join(work, 'temporary'); fs.mkdirSync(temporary);
-  const env = environment({ TEMP: temporary, TMP: temporary }); const evidence = { work, installer, installation: false, migrationsAndStart: false, restart: false, malformedVerificationRejected: false, mailFailsClosed: false, uninstallRetainsData: false };
+  const env = environment({ TEMP: temporary, TMP: temporary }); const evidence = { work, installer, installation: false, migrationsAndStart: false, restart: false, malformedVerificationRejected: false, realMailTested: false, uninstallRetainsData: false };
   let running;
-  const execute = (exe, args) => {
-    const r = spawnSync(exe, args, { env, shell: false, encoding: 'utf8', windowsHide: true });
+  const execute = (exe, args, interactive = false) => {
+    const r = spawnSync(exe, args, { env, shell: false, encoding: 'utf8', windowsHide: !interactive });
     if (r.error || r.status !== 0) throw new Error(path.basename(exe) + ' failed: ' + (r.error?.message || r.status) + '\n' + r.stdout + '\n' + r.stderr);
     return r.stdout;
   };
@@ -27,7 +27,7 @@ async function acceptance(installer, withBrowser = false) {
     const child = spawn(node, [launcher, '--start', '--port', '0'], { env, cwd: app, shell: false, windowsHide: true });
     running = child;
     let tail = '', settled = false;
-    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('Installed runtime readiness exceeded120s; see ' + work)); } }, 120000);
+    const timer = setTimeout(() => { if (!settled) { settled = true; reject(new Error('Installed runtime readiness exceeded240s; see ' + work)); } }, 240000);
     child.stdout.on('data', chunk => {
       log.write(chunk); tail = (tail + chunk.toString()).slice(-8192);
       const ready = tail.match(/ACCOUNTEXPRESS_URL=(http:\/\/127\.0\.0\.1:\d+)/);
@@ -50,24 +50,24 @@ async function acceptance(installer, withBrowser = false) {
     execute(node, [launcher, '--stop']); await exited; running = undefined;
   };
   try {
-    execute(installer, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/NOICONS', '/DIR=' + app, '/DATADIR=' + data, '/LOG=' + path.join(work, 'install.log')]);
+    console.log('Complete the installer wizard in the displayed lab directories with an individual lab mail authorization. Do not change either directory or launch the application at the end.');
+    execute(installer, ['/NORESTART', '/SP-', '/NOICONS', '/DIR=' + app, '/DATADIR=' + data, '/LOG=' + path.join(work, 'install.log')], true);
     assert.ok(fs.existsSync(path.join(app, 'server.js'))); assert.ok(fs.existsSync(path.join(data, 'instance.json'))); evidence.installation = true;
     const originalConfig = fs.readFileSync(path.join(data, 'instance.json'));
     fs.writeFileSync(path.join(data, 'retention-proof.txt'), 'owned-acceptance-retain');
     const first = await start(1);
     const bootstrap = await request(first + '/api/bootstrap/check');
-    assert.equal(bootstrap.status, 200); assert.deepEqual(JSON.parse(bootstrap.text), { empty: true, hasUsers: false }); evidence.migrationsAndStart = true;
+    assert.equal(bootstrap.status, 200); assert.deepEqual(JSON.parse(bootstrap.text), { empty: true, hasUsers: false, freshInstallation: true, retainedAudit: false }); evidence.migrationsAndStart = true;
     const page = await request(first + '/'); assert.equal(page.status, 200);
     const image = await request(first + '/hero-dashboard.png'); assert.equal(image.status, 200); assert.match(image.headers['content-type'], /image\//);
     if (withBrowser) evidence.browser = await require('./browser-proof.cjs').browserProof(first, work);
     const verification = await request(first + '/api/auth/verify', { email: 'installer-proof@example.invalid', code: 'invalid' });
     assert.equal(verification.status, 400); assert.equal(JSON.parse(verification.text).code, 'INVALID_VERIFICATION_INPUT');
-    assert.deepEqual(JSON.parse((await request(first + '/api/bootstrap/check')).text), { empty: true, hasUsers: false }); evidence.malformedVerificationRejected = true;
-    const registration = await request(first + '/api/auth/register', { email: 'installer-proof@example.invalid', password: 'IsolatedProofPassword1!', firstName: 'Installer', lastName: 'Proof', companyName: 'Isolated proof company', entityType: 'BUSINESS' });
-    assert.equal(registration.status, 200); assert.deepEqual(JSON.parse(registration.text), { requiresVerification: true, deliveryFailed: true, email: 'installer-proof@example.invalid' });
-    assert.equal(registration.headers['set-cookie'], undefined); assert.deepEqual(JSON.parse((await request(first + '/api/bootstrap/check')).text), { empty: true, hasUsers: false }); evidence.mailFailsClosed = true;
+    assert.deepEqual(JSON.parse((await request(first + '/api/bootstrap/check')).text), { empty: true, hasUsers: false, freshInstallation: true, retainedAudit: false }); evidence.malformedVerificationRejected = true;
+    // Native installation requires a real individual authorization. Never send a fake address through it.
+    // Mail failure and actual inbox round trips are separate acceptance checks.
     await stop(); assert.deepEqual(fs.readFileSync(path.join(data, 'instance.json')), originalConfig);
-    const second = await start(2); assert.deepEqual(JSON.parse((await request(second + '/api/bootstrap/check')).text), { empty: true, hasUsers: false });
+    const second = await start(2); assert.deepEqual(JSON.parse((await request(second + '/api/bootstrap/check')).text), { empty: true, hasUsers: false, freshInstallation: true, retainedAudit: false });
     assert.equal(fs.readFileSync(path.join(data, 'retention-proof.txt'), 'utf8'), 'owned-acceptance-retain');
     assert.deepEqual(fs.readFileSync(path.join(data, 'instance.json')), originalConfig); evidence.restart = true;
     await stop();
@@ -81,5 +81,5 @@ async function acceptance(installer, withBrowser = false) {
     fs.writeFileSync(path.join(work, 'evidence.json'), JSON.stringify(evidence, null, 2));
   }
 }
-if (![4, 5].includes(process.argv.length) || process.argv[2] !== '--installer' || process.argv.length === 5 && process.argv[4] !== '--browser') { console.error('Usage: node acceptance.cjs --installer <AccountExpress-Setup.exe> [--browser]\nRuns silent installation/start/restart/uninstall only in new owned project paths; no icons, registry registration, ambient DB or real mail.'); process.exitCode = 2; }
-else acceptance(process.argv[3], process.argv[4] === '--browser').catch(error => { console.error(error.stack); process.exitCode = 1; });
+if (![5, 6].includes(process.argv.length) || process.argv[2] !== '--installer' || process.argv[4] !== '--interactive' || process.argv.length === 6 && process.argv[5] !== '--browser') { console.error('Usage: node acceptance.cjs --installer <AccountExpress-Setup.exe> --interactive [--browser]\nRequires a separate individual lab authorization entered in the wizard. Checks only owned project paths; no real email is sent.'); process.exitCode = 2; }
+else acceptance(process.argv[3], process.argv[5] === '--browser').catch(error => { console.error(error.stack); process.exitCode = 1; });

@@ -77,47 +77,50 @@ export const POST = apiHandler(
       avatarPath = await saveLogo(avatarFile);
     }
 
-    const newUser = await db.user.create({
-      data: {
-        email: email.toLowerCase().trim(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        passwordHash,
-        platformRole: role,
-        isActive: true,
-        phone: phone || '',
-        streetLine1: streetLine1 || '',
-        streetLine2: streetLine2 || '',
-        city: city || '',
-        state: state || '',
-        zipCode: zipCode || '',
-        avatar: avatarPath,
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        platformRole: true,
-        isActive: true,
-        phone: true,
-        streetLine1: true,
-        streetLine2: true,
-        city: true,
-        state: true,
-        zipCode: true,
-        avatar: true,
-      },
-    });
+    const newUser = await db.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          email: email.toLowerCase().trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          passwordHash,
+          platformRole: role,
+          isActive: true,
+          phone: phone || '',
+          streetLine1: streetLine1 || '',
+          streetLine2: streetLine2 || '',
+          city: city || '',
+          state: state || '',
+          zipCode: zipCode || '',
+          avatar: avatarPath,
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          platformRole: true,
+          isActive: true,
+          phone: true,
+          streetLine1: true,
+          streetLine2: true,
+          city: true,
+          state: true,
+          zipCode: true,
+          avatar: true,
+        },
+      });
 
-    // S17b: routed through the chained writer so this row is sealed into the
-    // audit hash chain instead of being persisted unhashed.
-    await createAuditLogWithRetry({
-      userId,
-      action: 'create_user',
-      entity: 'User',
-      entityId: newUser.id,
-      details: `Created user ${newUser.email}`,
+      // S17b: routed through the chained writer so this row is sealed into the
+      // audit hash chain instead of being persisted unhashed.
+      await createAuditLogWithRetry({
+        userId,
+        action: 'create_user',
+        entity: 'User',
+        entityId: newUser.id,
+        details: `Created user ${newUser.email}`,
+      }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+      return newUser;
     });
 
     const { platformRole, ...userPayload } = newUser;

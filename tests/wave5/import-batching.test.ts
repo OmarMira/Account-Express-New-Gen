@@ -361,6 +361,18 @@ describe('S2 — configurable import statement timeout', () => {
     }
   });
 
+  it('imports 1,000 distinct movements atomically with no timeout override', async () => {
+    const s = await setup();
+    const extraRows = Array.from({ length: 998 }, (_, i) => ({
+      date: '20250315000000', amount: i % 2 === 0 ? '1.00' : '-1.00',
+      fitid: 'LARGE-' + i, name: 'SYNTHETIC LARGE IMPORT ' + i,
+    }));
+    const res = await postImport(s, [importableFile('large-import.ofx', extraRows)], 'file');
+    expect(res.status).toBe(200);
+    expect(await db.bankStatement.count({ where: { companyId: s.company.id } })).toBe(1);
+    expect(await db.bankTransaction.count({ where: { companyId: s.company.id } })).toBe(1000);
+  }, 90_000);
+
   it('PRESERVE — the timeout is transaction-local: the pooled connection keeps the default', async () => {
     const s = await setup();
 

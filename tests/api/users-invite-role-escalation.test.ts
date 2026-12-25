@@ -101,6 +101,8 @@ describe('F-1 — company_admin cannot invite a global super_admin user (remedia
     expect(res.status).toBe(201);
     expect(created?.platformRole).toBe('user');
     expect(created?.companyMemberships[0]?.role).toBe('employee');
+    const audit = await db.auditLog.findFirstOrThrow({ where: { companyId: company.id, action: 'create_user' } });
+    expect(audit.hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('Q3: super_admin POST /api/admin/users with role=super_admin is accepted (201) — global admin flow intact', async () => {

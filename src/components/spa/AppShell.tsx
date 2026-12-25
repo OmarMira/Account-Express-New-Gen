@@ -44,6 +44,8 @@ import { navItems, settingsItem } from '@/lib/constants/app-navigation';
 export function AppShell({ children }: { children?: React.ReactNode }) {
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [leavingWorkspace, setLeavingWorkspace] = useState(false);
+  const [logoutFailed, setLogoutFailed] = useState(false);
   const t = useLanguageStore((s) => s.t);
   const pathname = usePathname();
   const { user, activeCompany, logout, sidebarOpen, setSidebarOpen, setCurrentView } =
@@ -55,15 +57,23 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
     : '??';
 
   const handleLogout = useCallback(() => {
-    fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    // Hide server-rendered workspace content before the session request finishes.
+    if (pathname !== '/') { setLeavingWorkspace(true); setLogoutFailed(false); }
     logout();
-  }, [logout]);
+    void fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
+      .then(response => {
+        if (!response.ok) throw new Error('logout failed');
+        if (pathname !== '/') router.push('/');
+      })
+      .catch(() => { if (pathname !== '/') setLogoutFailed(true); });
+  }, [logout, pathname, router]);
 
   const handleChangeCompany = useCallback(() => {
+    if (pathname !== '/') setLeavingWorkspace(true);
     useAuthStore.getState().setActiveCompany(null);
     useAuthStore.getState().setCurrentView('select-company');
     router.push('/');
-  }, [router]);
+  }, [pathname, router]);
 
   const handleOpenCompanyStructure = useCallback(() => {
     setCurrentView('company-structure');
@@ -85,6 +95,13 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
   const pageTitle = t(
     `${navItems.find((i) => i.view === currentView)?.labelKey ?? settingsItem.labelKey}`,
   );
+
+  if (leavingWorkspace) {
+    return logoutFailed ? <div className="p-6 space-y-2" role="alert">
+      <p>{t('common.error')}</p>
+      <Button onClick={handleLogout}>{t('auth.logout')}</Button>
+    </div> : null;
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">

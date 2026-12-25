@@ -85,12 +85,14 @@ export async function createAuditLogWithRetry(
   maxAttempts = 3,
   delayMs = 100,
 ) {
+  // A failed PostgreSQL statement may abort a caller-owned transaction.
+  // Only the caller can safely retry the entire business operation.
+  if (tx) return createChainedAuditLog(tx, data);
   let attempt = 0;
 
   while (true) {
     attempt++;
     try {
-      if (tx) return await createChainedAuditLog(tx, data);
       // Prisma's dynamically extended client keeps its own delegate type; the
       // chained writer only uses the plain model + raw-query surface.
       return await db.$transaction(

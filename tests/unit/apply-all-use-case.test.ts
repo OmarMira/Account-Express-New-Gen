@@ -36,6 +36,7 @@ const mockEvaluateEnforcement = vi.hoisted(() => vi.fn().mockResolvedValue({
 }));
 
 vi.mock('@/lib/db', () => ({ db: mockDb }));
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => mockDb.auditLog.create({ data }) }));
 
 vi.mock('@/lib/services/apply-all-engine', async () => {
   const actual = await vi.importActual<typeof import('@/lib/services/apply-all-engine')>('@/lib/services/apply-all-engine');

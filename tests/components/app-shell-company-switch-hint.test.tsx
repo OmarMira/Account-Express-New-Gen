@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 /**
  * The company badge lets the installation owner leave the active company and pick
@@ -17,6 +17,7 @@ vi.mock('@/store/language-store', () => ({
 const setActiveCompany = vi.fn();
 const setCurrentView = vi.fn();
 const push = vi.fn();
+let pathname = '/';
 
 const authState = {
   user: { id: 'u1', email: 'owner@example.test', role: 'super_admin' as 'super_admin' | 'user' },
@@ -41,7 +42,7 @@ vi.mock('@/components/providers/theme-provider', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => pathname,
   useRouter: () => ({ push }),
 }));
 
@@ -70,10 +71,11 @@ function renderShell() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pathname = '/';
   authState.user = { id: 'u1', email: 'owner@example.test', role: 'super_admin' };
 });
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('company badge change affordance', () => {
   it('describes the switch for the installation owner', () => {
@@ -96,4 +98,28 @@ describe('company badge change affordance', () => {
     expect(screen.getByLabelText('common.userMenu: common.accountMenuHint')).toBeInTheDocument();
     expect(screen.getByLabelText('LQ & OM LLC: common.viewCompanyStructureDetail')).toBeInTheDocument();
   });
+});
+
+it('hides server-rendered old company content immediately during a company switch', () => {
+  pathname = '/accounts';
+  renderShell();
+  expect(screen.getByText('contenido')).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText('common.change: common.changeCompanyHint'));
+  expect(screen.queryByText('contenido')).not.toBeInTheDocument();
+  expect(setActiveCompany).toHaveBeenCalledWith(null);
+  expect(push).toHaveBeenCalledWith('/');
+});
+it('keeps server-rendered data hidden if logout fails and allows a retry', async () => {
+  pathname = '/accounts';
+  const request = vi.fn().mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
+  vi.stubGlobal('fetch', request);
+  renderShell();
+  fireEvent.keyDown(screen.getByLabelText('common.userMenu: common.accountMenuHint'), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'auth.logout' }));
+  await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+  expect(screen.queryByText('contenido')).not.toBeInTheDocument();
+  expect(push).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'auth.logout' }));
+  await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
+  expect(screen.queryByText('contenido')).not.toBeInTheDocument();
 });

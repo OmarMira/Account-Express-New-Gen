@@ -580,3 +580,32 @@ export function proposeMovementGroupPatterns(
 
   return { patterns, unmatchedGroups };
 }
+
+// Use the existing structural template only to prioritize distinct evidence.
+// Return the actual descriptions unchanged; no accounting treatment is inferred.
+export function representativeMovementSamples(
+  samples: readonly string[],
+  groups: readonly Pick<EntityMovementGroup, 'direction' | 'description'>[],
+  limit = 5,
+): string[] {
+  const selected: string[] = [];
+  const signatures = new Set<string>();
+  const candidates = [
+    ...groups.map(group => ({ description: group.description, direction: group.direction })),
+    ...samples.map(description => ({ description, direction: 'unknown' as const })),
+  ].filter(item => typeof item.description === 'string' && item.description.trim());
+  const add = (item: typeof candidates[number]) => {
+    if (selected.length >= limit) return;
+    const key = extractStructuralTemplate(item.description).template;
+    if (signatures.has(key)) return;
+    signatures.add(key);
+    selected.push(item.description);
+  };
+  // A group records its movement direction; plain text alone does not.
+  for (const direction of ['credit', 'debit'] as const) {
+    const sample = candidates.find(item => item.direction === direction);
+    if (sample) add(sample);
+  }
+  for (const candidate of candidates) add(candidate);
+  return selected;
+}

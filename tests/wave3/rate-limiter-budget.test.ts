@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 
 const auditCreate = vi.hoisted(() => vi.fn().mockResolvedValue({ id: 'audit-1' }));
 
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => auditCreate({ data }) }));
 vi.mock('@/lib/db', () => ({
   db: {
     auditLog: { create: auditCreate },

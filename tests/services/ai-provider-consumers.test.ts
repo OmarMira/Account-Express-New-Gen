@@ -3,7 +3,7 @@ vi.mock('@/lib/db', () => ({ db: {} }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: vi.fn() }));
 vi.mock('@/lib/guardrails', () => ({ checkPromptInjection: () => ({ passed: true }), addSystemDelimiter: (text: string) => text }));
-vi.mock('@/lib/ai-quota', () => ({ assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), extractTotalTokens: (data: any) => data.usage?.total_tokens ?? 0 }));
+vi.mock('@/lib/ai-quota', () => ({ assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), reserveAiCall: vi.fn(async () => ({ key: null })), settleAiCall: vi.fn(), extractTotalTokens: (data: any) => data.usage?.total_tokens ?? 0 }));
 import { parseWithAI } from '@/lib/services/conversational-service';
 import { AI_PROVIDERS } from '@/lib/constants/ai-config';
 it.each(AI_PROVIDERS)('the real conversational parser uses the documented $id payload', async provider => {
@@ -22,6 +22,7 @@ it.each(AI_PROVIDERS)('the real conversational parser uses the documented $id pa
     }) } }], usage: { total_tokens: 17 } }));
   });
   const result = await parseWithAI('FICTITIOUS ENTITY', 'Synthetic supplier payments', {
+    companyId: 'synthetic-company',
     apiKey: 'synthetic-test-key', model: provider.defaultModel, baseUrl: provider.baseUrl,
     fetch: fetchMock as typeof fetch,
     readAssistantConfig: () => ({ temperature: 0.1, maxTokens: 400, systemInstruction: 'Return JSON only.' }),

@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
     sessionUserId: vi.fn(), writes: [] as boolean[], inTransaction: false,
     find: vi.fn(), count: vi.fn(), company: vi.fn(), remove: vi.fn(), audit: vi.fn(), sessions: vi.fn(), lock: vi.fn(), transaction: vi.fn(), identity: vi.fn(),
 }));
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => state.audit({ data }) }));
 vi.mock('@/lib/db', () => ({ db: {
         user: { findUnique: state.find, count: state.count, delete: state.remove },
         company: { findFirst: state.company }, auditLog: { create: state.audit },

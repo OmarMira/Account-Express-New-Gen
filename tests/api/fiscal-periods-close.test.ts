@@ -94,7 +94,7 @@ describe('H5 — POST /api/fiscal-periods/close', () => {
 
     const { POST } = await import('../../src/app/api/fiscal-periods/close/route');
 
-    const res = await POST(
+    const closeRequest = () => POST(
       new NextRequest(
         `http://localhost/api/fiscal-periods/close?companyId=${company.id}`,
         {
@@ -114,6 +114,10 @@ describe('H5 — POST /api/fiscal-periods/close', () => {
       ),
       { params: Promise.resolve({}) },
     );
+
+    const concurrentResults = await Promise.all([closeRequest(), closeRequest()]);
+    expect(concurrentResults.map(response => response.status).sort()).toEqual([200, 409]);
+    const res = concurrentResults.find(response => response.status === 200)!;
 
     expect(res.status).toBe(200);
     const body = await res.json();

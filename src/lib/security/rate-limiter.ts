@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { db } from '@/lib/db';
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { logger } from '../logger';
 
 type Budget = { requestsPerMinute: number; burstMultiplier: number };
@@ -171,9 +171,7 @@ export function checkRateLimit(
       if (auditSubject?.userId && auditSubject.companyId) {
         if (!window.audited) {
           window.audited = true;
-          db.auditLog
-            .create({
-              data: {
+          createAuditLogWithRetry({
                 companyId: auditSubject.companyId,
                 userId: auditSubject.userId,
                 action: 'RATE_LIMIT_VIOLATION',
@@ -187,7 +185,6 @@ export function checkRateLimit(
                   attempts: window.count,
                   userAttempts: userWindow.count,
                 }),
-              },
             })
             .catch((e) => logger.warn('[RATE LIMIT] Audit write failed', { error: String(e) }));
         }

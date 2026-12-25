@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler } from '@/lib/api-handler';
@@ -76,8 +77,7 @@ export const PATCH = apiHandler(async (request: NextRequest) => {
       },
     });
 
-    await tx.auditLog.create({
-      data: {
+    await createAuditLogWithRetry({
         companyId,
         userId,
         action: 'COMPANY_PROFILE_UPDATED',
@@ -97,8 +97,7 @@ export const PATCH = apiHandler(async (request: NextRequest) => {
           ],
           timestamp: new Date().toISOString(),
         }),
-      },
-    });
+      }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
   });
 
   return NextResponse.json({ success: true, logo: newLogoPath || company?.logo });

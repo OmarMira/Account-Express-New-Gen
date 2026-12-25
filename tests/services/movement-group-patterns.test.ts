@@ -1,3 +1,4 @@
+import { representativeMovementSamples } from '@/lib/services/movement-group-patterns';
 import { describe, expect, it } from 'vitest';
 import type { EntityMovementGroup } from '@/lib/services/entity-movement-groups';
 import {
@@ -672,5 +673,25 @@ describe('proposeMovementGroupPatterns (solo lectura)', () => {
       'g-bank-hash-2',
       'g-bank-hash-3',
     ]);
+  });
+});
+
+
+// Prioritize one sample per observed direction and then distinct descriptions.
+// Use structural comparison only for sampling, not for classification.
+describe('representative movement samples', () => {
+  it('includes both directions and a distinct late concept despite repeated references', () => {
+    const groups = [
+      { direction: 'debit' as const, description: 'Monthly fee CONF#AAAA1' },
+      { direction: 'debit' as const, description: 'Monthly fee CONF#AAAA2' },
+      { direction: 'debit' as const, description: 'Monthly fee CONF#AAAA3' },
+      { direction: 'credit' as const, description: 'Refund CONF#BBBB1' },
+      { direction: 'debit' as const, description: 'Insurance policy 123' },
+    ];
+    expect(representativeMovementSamples([], groups)).toEqual([groups[3].description, groups[0].description, groups[4].description]);
+  });
+  it('does not erase account-identifying numbers or invent a description', () => {
+    const samples = ['Payment contract 123', 'Payment contract 234', 'Payment contract 345'];
+    expect(representativeMovementSamples(samples, [])).toEqual(samples);
   });
 });

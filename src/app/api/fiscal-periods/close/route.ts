@@ -6,6 +6,7 @@ import { requireCompanyRole } from '@/lib/rbac';
 import { executeYearClose } from '@/lib/services/closing-engine';
 import { fiscalConfigSchema } from '@/lib/fiscal-period/types';
 import { logger } from '@/lib/logger';
+import { AppError } from '@/lib/api-error';
 
 export const POST = apiHandler(async (req: NextRequest) => {
   const { companyId } = requireCompanyContext();
@@ -23,6 +24,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     const result = await executeYearClose(companyId, year, validatedConfig);
     return NextResponse.json(result);
   } catch (error: unknown) {
+    if (error instanceof AppError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.statusCode });
     logger.error('[YEAR CLOSE API ERROR]', { errorName: error instanceof Error ? error.name : 'UnknownError' });
     return NextResponse.json(
       { error: 'Error al cerrar el período fiscal' },

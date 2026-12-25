@@ -27,6 +27,7 @@ vi.mock('@/lib/db', () => ({ db: {
   },
 } }));
 import { recordAiTokenUsage, reserveAiCall, settleAiCall } from '@/lib/ai-quota';
+import { fetchWithAiQuota, reportedAiTokens } from '@/lib/ai-quota-fetch';
 
 beforeEach(() => { fake.value = null; fake.tail = Promise.resolve(); fake.failWrite = false; vi.stubEnv('AI_DISABLED', '0'); vi.stubEnv('AI_DAILY_TOKEN_BUDGET', '100'); });
 afterEach(() => vi.unstubAllEnvs());
@@ -90,5 +91,44 @@ describe('quota usage accounting with concurrent requests', () => {
     const now = new Date('2026-01-01T12:00:00Z');
     await Promise.all([recordAiTokenUsage('synthetic', 4, now), recordAiTokenUsage('synthetic', 7, now)]);
     expect(JSON.parse(fake.value!).tokens).toBe(11);
+  });
+});
+
+describe('provider transport quota', () => {
+  it('accounts for a usage report on an error response and allows only the unspent remainder', async () => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ usage: { total_tokens: 12 }, error: 'Synthetic provider error' }), { status: 429 }));
+    const response = await fetchWithAiQuota('synthetic', send, 'https://example.invalid');
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({ error: 'Synthetic provider error' });
+    expect(JSON.parse(fake.value!).tokens).toBe(12);
+    expect(await reserveAiCall('synthetic')).toMatchObject({ reserved: 88 });
+  });
+  it('releases only when the provider explicitly reports zero usage', async () => {
+    const send = vi.fn(async () => new Response(JSON.stringify({ usage: { total_tokens: 0 } }), { status: 400 }));
+    await fetchWithAiQuota('synthetic', send, 'https://example.invalid');
+    expect(JSON.parse(fake.value!).tokens).toBe(0);
+    expect(await reserveAiCall('synthetic')).toMatchObject({ reserved: 100 });
+  });
+  it('unknown or partial usage conservatively retains the reservation', async () => {
+    expect(reportedAiTokens({ usage: { prompt_tokens: 0 } })).toBeNull();
+    const send = vi.fn(async () => new Response(JSON.stringify({ error: 'Unknown usage' }), { status: 502 }));
+    await fetchWithAiQuota('synthetic', send, 'https://example.invalid');
+    await expect(fetchWithAiQuota('synthetic', send, 'https://example.invalid')).rejects.toMatchObject({ code: 'AI_DAILY_BUDGET_EXCEEDED' });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('blocks all calls when disabled and conservatively handles transport failure', async () => {
+    const send = vi.fn(async () => { throw new Error('Synthetic timeout'); });
+    vi.stubEnv('AI_DISABLED', '1');
+    await expect(fetchWithAiQuota('synthetic', send, 'https://example.invalid')).rejects.toMatchObject({ code: 'AI_DISABLED' });
+    expect(send).not.toHaveBeenCalled();
+    vi.stubEnv('AI_DISABLED', '0');
+    await expect(fetchWithAiQuota('synthetic', send, 'https://example.invalid')).rejects.toThrow('Synthetic timeout');
+    expect(JSON.parse(fake.value!).tokens).toBe(100);
+  });
+  it('supports both complete OpenAI and Anthropic usage reports without inventing missing counts', () => {
+    expect(reportedAiTokens({ usage: { prompt_tokens: 5, completion_tokens: 7 } })).toBe(12);
+    expect(reportedAiTokens({ usage: { input_tokens: 12, output_tokens: 8 } })).toBe(20);
+    expect(reportedAiTokens({ usage: { total_tokens: -1 } })).toBeNull();
+    expect(reportedAiTokens({ usage: { total_tokens: '12' } })).toBeNull();
   });
 });

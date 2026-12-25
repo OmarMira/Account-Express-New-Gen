@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { sumCents, toCents } from '@/lib/money';
 import { apiHandler } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
 import { requireCompanyRole } from '@/lib/rbac';
 import { assertActiveFiscalPeriod } from '@/lib/fiscal-period-guard';
+import { lockReconciliationBank } from '@/lib/accounting-operation-locks';
 import { createAuditLogWithRetry } from '@/lib/audit';
 import { JournalEntryService } from '@/lib/services/journal-entry.service';
 import { appendEntryToJournalChain } from '@/lib/journal-chain';
@@ -62,6 +64,11 @@ export const POST = apiHandler(async (request: NextRequest) => {
   });
 
   const result = await db.$transaction(async (tx) => {
+    await lockReconciliationBank(tx, companyId, bankAccountId);
+    if (periodId && !await tx.reconciliationPeriod.findFirst({
+      where: { id: periodId, companyId, bankAccountId, status: 'open' },
+      select: { id: true },
+    })) return { isValidationError: true, message: 'Open reconciliation period not found' };
     // Get unreconciled transactions
     const statements = await tx.bankStatement.findMany({
       where: { bankAccountId },
@@ -203,19 +210,19 @@ export const POST = apiHandler(async (request: NextRequest) => {
       // Build a map of journal entry amounts (net per entry on bank account)
       const journalEntryMap = new Map<
         string,
-        { amount: number; date: string; description: string; counterGlAccountId: string }
+        { amountCents: number; date: string; description: string; counterGlAccountId: string }
       >();
 
       for (const jl of journalLines) {
         const existing = journalEntryMap.get(jl.entryId);
-        const net = jl.debit - Number(jl.credit);
+        const netCents = sumCents(toCents(jl.debit), -toCents(jl.credit));
         if (existing) {
-          existing.amount += net;
+          existing.amountCents = sumCents(existing.amountCents, netCents);
         } else {
           // Find the counter GL account
           const counterLine = jl.entry.lines.find((l) => l.glAccountId !== bankAccount.glAccountId);
           journalEntryMap.set(jl.entryId, {
-            amount: net,
+            amountCents: netCents,
             date: jl.entry.date.toISOString().split('T')[0] ?? '',
             description: jl.entry.description,
             counterGlAccountId: counterLine?.glAccountId || '',
@@ -236,7 +243,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
         const txAmount = t.amount;
 
         for (const [entryId, jeInfo] of journalEntryMap) {
-          if (Math.abs(jeInfo.amount - txAmount) < 0.01 && jeInfo.date === txDate) {
+          if (jeInfo.amountCents === toCents(txAmount) && jeInfo.date === txDate) {
             matchedTxIds.add(t.id);
             matchMap.set(t.id, {
               ruleId: '',

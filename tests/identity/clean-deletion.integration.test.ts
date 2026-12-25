@@ -21,7 +21,7 @@ const state = vi.hoisted(() => {
 vi.mock('@/lib/db', () => ({ get db() { return state.db; } }));
 vi.mock('@/lib/identity/runtime', () => ({ createIdentityService: () => state.identity }));
 vi.mock('@/lib/security/rate-limiter', () => ({ checkRateLimit: () => ({ allowed: true, limit: 100, remaining: 99, resetAt: new Date(0) }) }));
-vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
+vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { reserveLogin: () => () => {}, check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
 vi.mock('@/lib/security/client-ip', () => ({ getClientIp: () => null }));
 vi.mock('@/lib/uploads/logo-service', () => ({ saveLogo: vi.fn(), deleteLogo: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));

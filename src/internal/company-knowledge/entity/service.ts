@@ -51,7 +51,7 @@ export interface ProposeUpdateInput {
   updates: {
     canonicalName?: string;
     aliases?: string[];
-    relationship?: string;
+    relationship?: string | null;
     metadata?: Record<string, unknown>;
     /** Merge only this optional link into the freshest metadata at approval. */
     companyLink?: Record<string, unknown>;
@@ -510,7 +510,7 @@ export async function proposeUpdate(
   const afterSnapshot: Record<string, unknown> = {
     canonicalName: input.updates.canonicalName ?? existing.canonicalName,
     aliases: input.updates.aliases ?? existing.aliases,
-    relationship: input.updates.relationship ?? existing.relationship,
+    relationship: input.updates.relationship !== undefined ? input.updates.relationship : existing.relationship,
     metadata: linkMetadata ?? input.updates.metadata ?? existing.metadata,
     version: existing.version + 1,
   };

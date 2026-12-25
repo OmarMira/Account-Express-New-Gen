@@ -1,14 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-const mocks = vi.hoisted(() => ({ context: vi.fn(), role: vi.fn(), confirm: vi.fn() }));
+const mocks = vi.hoisted(() => ({ context: vi.fn(), role: vi.fn(), confirm: vi.fn(), findIdentity: vi.fn() }));
 vi.mock('@/lib/api-handler', () => ({ apiHandler: (handler: unknown) => handler }));
 vi.mock('@/lib/context-storage', () => ({ requireCompanyContext: mocks.context }));
 vi.mock('@/lib/rbac', () => ({ requireCompanyRole: mocks.role }));
+vi.mock('@/lib/db', () => ({ db: { companyKnowledge: { findFirst: mocks.findIdentity } } }));
 vi.mock('@/internal/company-knowledge/entity/service', () => ({ confirmEntityIdentity: mocks.confirm }));
 import { POST } from '@/app/api/company-knowledge/confirm-identity/route';
 const body = { canonicalName: 'Example Company', observedAlias: 'Example Alias', entityType: 'company', targetEntityId: 'stable-1' };
 const request = (payload: unknown = body) => POST(new NextRequest('http://localhost/api/company-knowledge/confirm-identity?companyId=foreign', { method: 'POST', body: JSON.stringify(payload) }), { params: Promise.resolve({}) });
-beforeEach(() => { vi.resetAllMocks(); mocks.context.mockReturnValue({ companyId: 'active-company' }); mocks.confirm.mockResolvedValue({ id: 'stable-1', canonicalName: 'Example Company' }); });
+beforeEach(() => { vi.resetAllMocks(); mocks.context.mockReturnValue({ companyId: 'active-company' }); mocks.findIdentity.mockResolvedValue(null); mocks.confirm.mockResolvedValue({ id: 'stable-1', canonicalName: 'Example Company' }); });
 describe('explicit identity confirmation route', () => {
   it('uses active tenant and administrative permission, delegates only identity data', async () => {
     const response = await request();
@@ -28,6 +29,7 @@ describe('explicit identity confirmation route', () => {
         },
       },
     });
+    expect(mocks.findIdentity).toHaveBeenCalledExactlyOnceWith({ where: { id: 'stable-1', companyId: 'active-company', status: 'active', mergedIntoId: null }, select: { id: true, source: true } });
     expect(mocks.role).toHaveBeenCalledExactlyOnceWith('active-company', ['company_admin']);
     expect(mocks.confirm).toHaveBeenCalledExactlyOnceWith({ ...body, companyId: 'active-company', rejectUnconfirmedExisting: true });
   });

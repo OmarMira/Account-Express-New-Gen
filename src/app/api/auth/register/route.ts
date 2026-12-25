@@ -11,7 +11,8 @@ export const POST = apiHandler(
   async (request: NextRequest) => {
     const ip = getClientIp(request);
     const raw = await request.clone().json();
-    const email = typeof raw?.email === 'string' ? raw.email : undefined;
+    // Requesting registration is not password authentication.
+    const email = typeof raw?.email === 'string' ? `registration:${raw.email.trim().toLowerCase()}` : undefined;
 
     const rateCheck = authRateLimiter.check(ip, email);
     if (!rateCheck.success) {

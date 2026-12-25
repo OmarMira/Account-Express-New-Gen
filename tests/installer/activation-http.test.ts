@@ -8,7 +8,7 @@ vi.mock('@/lib/identity/runtime', () => ({ createIdentityService: () => ({ verif
 vi.mock('@/lib/services/auth.service', () => ({ AuthService: { finalizeRegistration: marks.finalize, login: marks.login } }));
 vi.mock('@/lib/sessions', () => ({ createSession: marks.session }));
 vi.mock('@/lib/security/client-ip', () => ({ getClientIp: () => null }));
-vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
+vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { reserveLogin: () => () => {}, check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
 vi.mock('@/lib/identity/relay-transport', () => ({ reportInstalledActivation: marks.report }));
 import { POST as verify } from '@/app/api/auth/verify/route';
 import { POST as login } from '@/app/api/auth/login/route';

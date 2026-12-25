@@ -36,7 +36,7 @@ vi.mock('@/lib/db',()=>({db:{
  bankAccount:{findFirst:m.bankRead},bankStatement:{findMany:m.statementRead},
  bankTransaction:{findMany:m.transactionRead,update:m.write},entityContext:{findMany:vi.fn(async()=>[])},
  journalLine:{findMany:m.journalLines},
- $transaction:m.transaction,
+ $executeRaw:vi.fn(async()=>1),$transaction:m.transaction,
 }}));
 import { db } from '@/lib/db';
 import { transactionMatchesRule } from '@/lib/services/rule-matching-engine';
@@ -190,4 +190,25 @@ describe('reconciliation auto and preview report rule conflicts instead of picki
    }));
   });
  }
+});
+
+describe('preview and automatic reconciliation use exactly the same signed cents', () => {
+  for (const [name, handler] of [['auto', auto], ['preview', preview]] as const) {
+    it.each([[10.01, 0], [10, 1]])('%s bank amount match', async (bankAmount, matched) => {
+      vi.mocked(db.bankRule.findMany).mockResolvedValue([] as never);
+      m.bankId = 'Bank-A';
+      m.statements = [{ id: 's-current' }];
+      m.rows = [{ ...movement('t-current', 's-current'), amount: bankAmount, description: 'Unruled' }];
+      m.journalLines.mockResolvedValue([{
+        entryId: 'je-cent', debit: 10, credit: 0, glAccountId: 'bank-gl',
+        entry: { id: 'je-cent', date: new Date('2026-01-01'), description: 'Existing',
+          lines: [{ glAccountId: 'bank-gl' }, { glAccountId: 'gl-existing' }] },
+      }]);
+      const res = await handler(request({ bankAccountId: 'Bank-A', matchByAmount: true, createJournalEntries: false }), context);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ matched, matchedByAmount: matched });
+      if (name === 'auto' && matched) expect(m.write).toHaveBeenCalledTimes(1);
+      else expect(m.write).not.toHaveBeenCalled();
+    });
+  }
 });

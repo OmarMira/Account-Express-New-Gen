@@ -24,7 +24,7 @@ vi.mock('@/lib/services/audit-service', () => ({
 
 vi.mock('@/lib/services/entity-context-service', () => ({ findContext: vi.fn().mockResolvedValue(null) }));
 vi.mock('@/lib/ai-config', () => ({ getAiConfig: vi.fn().mockResolvedValue({}) }));
-vi.mock('@/lib/ai-quota', () => ({ assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), extractTotalTokens: () => 0 }));
+vi.mock('@/lib/ai-quota', () => ({ assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), reserveAiCall: vi.fn(async () => ({ key: null })), settleAiCall: vi.fn(), extractTotalTokens: () => 0 }));
 
 vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -138,6 +138,7 @@ describe('parseWithAI', () => {
     }) as unknown as typeof globalThis.fetch;
 
     const result = await parseWithAI('test pattern', 'test input', {
+      companyId: 'synthetic-company',
       apiKey: 'test-key',
       baseUrl: 'https://test.ai',
       model: 'test-model',
@@ -159,6 +160,7 @@ describe('parseWithAI', () => {
 
     await expect(
       parseWithAI('test', 'test', {
+        companyId: 'synthetic-company',
         apiKey: 'key',
         baseUrl: 'https://test.ai',
         model: 'model',
@@ -179,6 +181,7 @@ describe('parseWithAI', () => {
 
     await expect(
       parseWithAI('test', 'test', {
+        companyId: 'synthetic-company',
         apiKey: 'key',
         baseUrl: 'https://test.ai',
         model: 'model',
@@ -195,6 +198,7 @@ describe('parseWithAI', () => {
 
     await expect(
       parseWithAI('test', 'test', {
+        companyId: 'synthetic-company',
         apiKey: 'key',
         baseUrl: 'https://test.ai',
         model: 'model',
@@ -228,6 +232,7 @@ describe('parseWithAI', () => {
     }) as Response;
 
     const result = await parseWithAI('AMAZON MKTP US', 'compra en amazon', {
+      companyId: 'synthetic-company',
       apiKey: 'test-key',
       baseUrl: 'https://test.ai',
       model: 'test-model',
@@ -262,6 +267,7 @@ describe('parseWithAI', () => {
     }) as Response;
 
     const result = await parseWithAI('gasto random', 'compra random', {
+      companyId: 'synthetic-company',
       apiKey: 'test-key',
       baseUrl: 'https://test.ai',
       model: 'test-model',
@@ -296,6 +302,7 @@ describe('parseWithAI', () => {
     }) as Response;
 
     const result = await parseWithAI('AMAZON MKTP US', 'compra en amazon', {
+      companyId: 'synthetic-company',
       apiKey: 'test-key',
       baseUrl: 'https://test.ai',
       model: 'test-model',
@@ -309,6 +316,7 @@ describe('parseWithAI', () => {
   it('should throw on missing configuration (empty env vars)', async () => {
     await expect(
       parseWithAI('test', 'test', {
+        companyId: 'synthetic-company',
         apiKey: '',
         baseUrl: '',
         model: '',

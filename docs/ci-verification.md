@@ -2,17 +2,39 @@
 
 ## Resultado vigente (24/12/2026)
 
-**Última CI integral observada:** [ejecución 51685993104](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51685993104), código `6bf19540759370d77708f5a89628d41e10011310`. Los cambios de cierre del bloque 1 todavía requieren su CI.
+- **Bloque 1:** [CI 51691002580](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51691002580), commit `675446ea1290fc05c3299ccd80ac95241df83c01`: seguridad, pruebas y compilación aprobadas. Sentry (punto 2) permanece postergado, sin cambios.
+- **Bloque 2:** verificación local por puntos 7–11; la CI integral del bloque todavía no está certificada. No se usaron datos bancarios ni credenciales reales.
+- **Bloque 3:** puntos 12–15 verificados en local; la CI integral de los bloques 2–3 queda pendiente al preparar el respaldo autorizado el 24/12 a las 23:02 EST; aceptación real pendiente.
+- **Bloque 4:** puntos 16-20 verificados en local y cerrados. No se aplicó la migración del índice a la base de trabajo. La CI integral de los bloques 2-4 queda pendiente al preparar el respaldo autorizado.
+- La [ejecución anterior 51685993104](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51685993104) registró 7.076 pruebas principales aprobadas, 41 omitidas y 170 pruebas especializadas aprobadas. Las cifras corresponden a esa ejecución, no a las posteriores.
 
-| Etapa | Evidencia | Límite |
-|---|---|---|
-| Seguridad, Prisma, TypeScript y ESLint | Aprobados | No garantiza ausencia absoluta de vulnerabilidades; lint y tipos tienen alcance propio |
-| Suite principal | 7.076 aprobadas, cero fallos, 41 omitidas en la suite principal | No se certifican los casos omitidos |
-| Bloques especializados | 170 pruebas aprobadas | Bases descartables; no evalúa datos reales |
-| Compilación | Aprobada | Advertencias de trazado; no certifica instalador |
-| Aceptación de producto | Pendiente | Instalación limpia, envío real y recuperación de correo |
+| Punto | Cambio verificado en local |
+|---|---|
+| 7 | Edición de entidad: propuesta JSON con aprobación existente, cambios explícitos, sin escritura directa. |
+| 8 | Aislamiento de caché y pantalla al cambiar usuario, empresa o rol; las respuestas tardías no restauran la sesión previa. |
+| 9 | Redirecciones externas no reenvían claves ni consultas privadas a otro origen; se conserva el transporte autorizado. |
+| 10 | Memoria contable compatible con la dirección; muestras representativas de conceptos y direcciones. |
+| 11 | Identidades con números significativos conservados y aliases ambiguos sin resolución automática. Verificadas las reglas revisadas y la progresión por lotes con 337 pruebas ficticias (incluye regresiones de sugerencia). |
+| 12 | Presupuesto de intentos de contraseña reservado antes de verificar; registro y reenvío separados del contador de contraseña. 55 pruebas dirigidas. |
+| 13 | Código de recuperación comprobado antes de calcular el hash; consumo atómico del mismo código aun si se reemplaza durante el flujo. 32 pruebas dirigidas. |
+| 14 | Creación de usuario sin revelar ni incorporar una identidad preexistente; asignación explícita por el administrador general. Usuarios nuevos requieren verificación. 34 pruebas dirigidas. |
+| 15 | Reserva y liquidación de consumo IA en cada solicitud, incluso reintentos; ausencia de reporte conserva la reserva. 340 pruebas dirigidas, proveedores simulados. |
+| 16 | Conciliación, divisiones y cierre anual en centavos exactos; sin ajustes automáticos. 55 pruebas aisladas y 38 integraciones PostgreSQL aprobadas. |
+| 17 | Bloqueos transaccionales de períodos y conciliación; cierre anual concurrente y reversión atómica. 96 pruebas aisladas y 87 integraciones PostgreSQL aprobadas. |
+| 18 | Nuevas escrituras críticas de auditoría encadenadas mediante el escritor existente; historial intacto. 119 pruebas aisladas y 77 integraciones PostgreSQL aprobadas. Los registros especiales de restauración conservan su contrato de evidencia y no se reescriben. |
+| 19 | Índice B-tree de hash para la búsqueda de cola existente, sin cambiar el algoritmo ni los sellos. PostgreSQL 16 aislado, 100.000 registros sintéticos: mediana 38,773 → 3,337 ms; con 100.000 registros históricos adicionales sin hash: 188,426 → 3,409 ms. 38 migraciones aplicadas y 17 pruebas de cadena/guardas aprobadas. Migración aún no aplicada a la base de trabajo. |
+| 20 | Rendimiento medido en PostgreSQL 16 aislado: importación de 1.000 movimientos fallaba con el límite de transacción de 5 s; presupuesto predeterminado de 60 s exclusivo de importación, sin alterar SET LOCAL ni atomicidad. Repetición sin override: 16,55 s. Aplicación real de 200 movimientos: 3,64 s. Página de 25 sobre 10.000 asientos: mediana 32 ms. Balance de 20.000 líneas: mediana de 1.035 a 467 ms al reutilizar la consulta histórica, resultados idénticos. Cadena de 10.000 sellos válidos: 216 ms. Prueba de carga y 59 regresiones aprobadas. Sin refactor global ni nuevos índices adicionales. |
 
-Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de la CI. Para el desglose y las causas históricas, ver [acta de línea base](releases/2026-12-24-prisma7-baseline.md).
+La revisión integral de CI y la aceptación de producto son controles distintos. Quedan pendientes la validación del instalador actualizado, el ciclo de correo real y la aceptación en instalación limpia. Para el historial de la base, ver [acta de línea base](releases/2026-12-24-prisma7-baseline.md).
+
+### Bloque 5: candidato local (24/12/2026, 22:27 EST)
+
+- Punto 21: compilación de producción, inventario del contenido (38 migraciones), comprobación de runtimes, pruebas del empaquetador y 56 pruebas PostgreSQL de contabilidad/reportes/respaldo/restauración aprobadas. Inno generó el ejecutable de 322.599.857 bytes, SHA-256 3d873ae34441f577de7df992152bd6fe46e410df54256fb97163763900b5f1fc, verificado; sin firma digital.
+- Punto 22: aceptación instalada bloqueada por el código individual de autorización de correo. El ejecutable rechazó correctamente la ausencia del código; no se instalaron los archivos del programa y la prueba se cerró. No se certifican el arranque, reinicio, desinstalación, VM limpia ni correo real de esta versión. No se publicó el ejecutable ni se modificó la base de trabajo. Ver [estado del instalador](../installer/windows/STATUS.md).
+
+- Prueba adicional del contenido compilado (23:03 EST): PostgreSQL embebido, 38 migraciones comprobadas en la tabla de migraciones, inicio HTTP, rechazo de verificación inválida, correo sin autorización rechazado sin crear usuario y reinicio con conservación de datos ficticios; apagado confirmado. No equivale a instalación desde el ejecutable. Se corrigió el harness de aceptación para exigir el modo interactivo y respetar la respuesta actual de bootstrap; no se envían correos ficticios desde un relay autorizado.
+
+Los cambios al workflow requieren prueba integral. El paso de compilación tiene variables ficticias exclusivas de CI.
 
 ## Casos omitidos: clasificación comprobada
 

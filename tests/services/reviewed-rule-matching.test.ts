@@ -1,3 +1,4 @@
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockFiscalCalendar: vi.fn() }));
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 const m=vi.hoisted(()=>({
  resolve:vi.fn(),root:{company:{findUnique:vi.fn()},bankRule:{findMany:vi.fn()},

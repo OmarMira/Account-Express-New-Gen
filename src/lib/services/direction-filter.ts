@@ -72,3 +72,16 @@ export function roleIsValidForDirection(
 
   return { valid: true };
 }
+
+// Persisted EntityContext directions are scopes, not guesses about the role.
+// A direction-specific memory requires an observed matching direction.
+export function memoryDirectionCompatible(stored: string | null | undefined, observed: 'debit' | 'credit' | undefined): boolean {
+  const scope = stored?.trim().toLowerCase();
+  return !scope || scope === 'any' || scope === observed;
+}
+
+export function exactMovementDirection(profile?: { creditPct: number; debitPct: number }): 'debit' | 'credit' | undefined {
+  if (profile?.creditPct === 1 && profile.debitPct === 0) return 'credit';
+  if (profile?.debitPct === 1 && profile.creditPct === 0) return 'debit';
+  return undefined;
+}

@@ -36,6 +36,7 @@ const mockPersist = vi.hoisted(() => vi.fn().mockImplementation(async (...a: any
 // Must be at module level, before any imports
 
 vi.mock('@/lib/db', () => ({ db: mockDb }));
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => mockDb.auditLog.create({ data }) }));
 
 vi.mock('@/lib/services/apply-all-engine', async () => {
   const actual = await vi.importActual<typeof import('@/lib/services/apply-all-engine')>('@/lib/services/apply-all-engine');

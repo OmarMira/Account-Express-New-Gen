@@ -1916,3 +1916,38 @@ it('removes private names and identifiers from the account preview sent to the p
   expect(sent.messages[1].content).not.toMatch(/contraparte reservada|active company|123456789|9876-5432|contacto@example\.invalid|private-id/i);
   expect(mocks.safeFetch).toHaveBeenCalledTimes(1);
 });
+
+
+// Direction-scoped memory never decides a movement in the opposite direction.
+describe('movement-scoped local memory', () => {
+  it.each([
+    { creditPct: 1, debitPct: 0 },
+    { creditPct: 0.5, debitPct: 0.5 },
+  ])('leaves a debit memory pending for an incompatible or mixed selection', async directionProfile => {
+    mocks.contexts.mockResolvedValue([{ pattern: 'EXAMPLE ENTITY', role: 'PROVEEDOR', transactionDirection: 'debit' }]);
+    const response = await request({ directionProfile });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.suggestedRole).toBe('SOCIO');
+    expect(result.autoAssign).not.toBe(true);
+    expect(mocks.safeFetch).toHaveBeenCalled();
+  });
+
+  it('keeps an exact direction-compatible memory usable without another AI call', async () => {
+    mocks.contexts.mockResolvedValue([{ pattern: 'EXAMPLE ENTITY', role: 'PROVEEDOR', transactionDirection: 'debit' }]);
+    const response = await request({ directionProfile: { creditPct: 0, debitPct: 1 } });
+    expect(await response.json()).toMatchObject({ suggestedRole: 'PROVEEDOR', autoAssign: true });
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+
+  it('uses a distinct late concept, rather than three repetitions of the same bank reference pattern', async () => {
+    const samples = ['Monthly rent for Unit A CONF#ABCD1', 'Monthly rent for Unit A CONF#ABCD2', 'Monthly rent for Unit A CONF#ABCD3', 'Security deposit for Unit A'];
+    const response = await request({ manualRequest: true, sampleDescriptions: samples, directionProfile: { creditPct: 1, debitPct: 0 } });
+    expect(response.status).toBe(200);
+    const prompt = JSON.parse(String(mocks.safeFetch.mock.calls[0][1].body));
+    const text = JSON.stringify(prompt.messages);
+    expect(text).toContain(samples[0]);
+    expect(text).toContain(samples[3]);
+    expect(text).not.toContain(samples[1]);
+  });
+});

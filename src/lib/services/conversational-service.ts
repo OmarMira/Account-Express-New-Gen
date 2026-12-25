@@ -10,7 +10,8 @@ import { ROLE_ACCOUNT_MAP } from '@/lib/constants/role-account-map';
 import type { EntityRole } from '@/lib/constants/entity-roles';
 import { serverT } from '@/lib/server-i18n';
 import { getAiConfig } from '@/lib/ai-config';
-import { assertAiCallAllowed, extractTotalTokens, recordAiTokenUsage } from '@/lib/ai-quota';
+import { assertAiCallAllowed, extractTotalTokens } from '@/lib/ai-quota';
+import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
 import { AppError } from '@/lib/api-error';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { prepareAiRequestBody } from '@/lib/ai-provider-request';
@@ -122,6 +123,7 @@ export async function parseWithAI(
   pattern: string,
   userInput: string,
   deps: {
+    companyId: string;
     apiKey: string;
     baseUrl: string;
     model: string;
@@ -179,7 +181,7 @@ export async function parseWithAI(
     const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout per model
 
     try {
-      const response = await fetchFn(`${baseUrl}/chat/completions`, {
+      const response = await fetchWithAiQuota(deps.companyId, fetchFn, `${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -477,7 +479,7 @@ export async function parseConversationalContext(
           : { code: '', name: serverT(locale, 'accounts.unclassified') };
 
         // Resolve role from EntityContext for display
-        const existingContext = await findContext(companyId, pattern).catch(() => null);
+        const existingContext = await findContext(companyId, pattern, direction).catch(() => null);
         const role = existingContext?.role?.toUpperCase() ?? '';
 
         const suggestSubAccount = role === 'SOCIO';
@@ -581,7 +583,7 @@ export async function parseConversationalContext(
           : { code: '', name: serverT(locale, 'accounts.unclassified') };
 
         // Resolve role from EntityContext for display only
-        const existingContextForDisplay = await findContext(companyId, pattern).catch(() => null);
+        const existingContextForDisplay = await findContext(companyId, pattern, direction).catch(() => null);
         const structuralRole = existingContextForDisplay?.role?.toUpperCase() ?? '';
         const suggestSubAccount = structuralRole === 'SOCIO';
         const subAccountName = suggestSubAccount
@@ -661,7 +663,7 @@ export async function parseConversationalContext(
   const directionVal = direction ?? 'mixed';
 
   // Get EntityContext for role context (GL no longer used)
-  const existingContext = await findContext(companyId, pattern).catch(() => null);
+  const existingContext = await findContext(companyId, pattern, direction).catch(() => null);
 
   // Try AI
   let apiKey: string | undefined;
@@ -685,17 +687,16 @@ export async function parseConversationalContext(
   if (apiKey && baseUrl && model) {
     try {
       // S21d: kill switch + per-company daily token budget gate every call.
-      await assertAiCallAllowed(companyId);
+      await assertAiCallAllowed(companyId, undefined, { failClosedOnStorageError: true });
 
       const parsed = await parseWithAI(pattern, userInput, {
+        companyId,
         apiKey,
         baseUrl,
         model,
         fetch: fetchFn,
       });
 
-      // S21d: capture provider-reported usage for the daily budget.
-      await recordAiTokenUsage(companyId, parsed.tokenUsage);
 
       if (userId) {
         safeAuditLog({

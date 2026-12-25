@@ -87,7 +87,7 @@ export async function consumeResetToken(
     });
     if (!row) return null;
     const claimed = await tx.passwordResetToken.updateMany({
-      where: { id: row.id, usedAt: null, expiresAt: { gt: new Date() } },
+      where: { id: row.id, tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
     if (claimed.count !== 1) return null;

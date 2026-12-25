@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler } from '@/lib/api-handler';
 import { requireCompanyContext } from '@/lib/context-storage';
@@ -40,11 +41,18 @@ export const POST = apiHandler(async (req: NextRequest) => {
     );
     if (conflict) return null;
 
-    return Promise.all(
+    const periods = await Promise.all(
       calculated.map(({ isShort, ...p }) =>
         tx.fiscalPeriod.create({ data: { companyId, ...p } }),
       ),
     );
+    await createAuditLogWithRetry({
+        companyId,
+        action: 'PERIODS_GENERATED',
+        entity: 'FiscalPeriod',
+        details: JSON.stringify({ year, count: periods.length }),
+      }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+    return periods;
   });
 
   if (!created)
@@ -53,13 +61,6 @@ export const POST = apiHandler(async (req: NextRequest) => {
       { status: 409 },
     );
 
-  await db.auditLog.create({
-    data: {
-      companyId,
-      action: 'PERIODS_GENERATED',
-      entity: 'FiscalPeriod',
-      details: JSON.stringify({ year, count: created.length }),
-    },
-  });
+
   return NextResponse.json({ periods: created });
 });

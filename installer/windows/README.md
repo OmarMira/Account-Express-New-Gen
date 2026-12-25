@@ -72,10 +72,10 @@ The sizes above are examples. The actual installer supplies measured payload/sta
 node --test tests/installer/windows-package.test.cjs tests/installer/windows-runtime.test.cjs tests/installer/windows-preflight.test.cjs tests/installer/mail-relay.test.cjs tests/installer/migration-proof-ownership.test.cjs tests/installer/migration-slice-verifier.test.cjs tests/installer/route-export-surface.test.cjs
 node node_modules/vitest/vitest.mjs run --config vitest.packaging.config.mts
 node node_modules/vitest/vitest.mjs run --config vitest.installer.config.mts
-node installer/windows/acceptance.cjs --installer "C:\absolute\AccountExpress-Setup.exe" --browser
+node installer/windows/acceptance.cjs --installer "C:\absolute\AccountExpress-Setup.exe" --interactive --browser
 ```
 
-Acceptance invokes the actual installer in new owned project paths, with no icons or registry registration, and checks new PostgreSQL migration/startup, HTTP/bootstrap/background assets, failed-mail behavior, malformed verification rejection, restart/config retention and uninstall/data retention. Browser proof checks the installed application at five approved desktop sizes in both languages/themes. Only its code-form geometry uses a mocked mail receipt; it sends no real email and is not inbox/role-provisioning proof. Evidence, logs and screenshots remain under the specific `.checks/installed-proof-*` directory.
+Acceptance invokes the real interactive installer in new owned project paths. The operator must enter a separate valid individual laboratory authorization without changing the proposed paths. It checks PostgreSQL migration/startup, HTTP/bootstrap/background assets, malformed verification rejection, restart/config retention and uninstall/data retention; it does not request real mail. Mail failure with an unconfigured isolated payload and registration/recovery inbox delivery must be checked separately. Browser proof checks the installed application at five approved desktop sizes in both languages/themes. Only its code-form geometry uses a mocked mail receipt; it sends no real email and is not inbox/role-provisioning proof. Evidence, logs and screenshots remain under the specific `.checks/installed-proof-*` directory.
 
 The application's default Vitest setup is **not** an isolated installer test runner: do not use it against an ambient database. Existing `check-migrations.cjs --run` remains a separate opt-in Docker/tmpfs historical-migration proof, with cached image/pull-never, owned resources and no customer upgrade claim.
 

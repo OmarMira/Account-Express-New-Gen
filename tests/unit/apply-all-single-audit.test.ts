@@ -1,3 +1,4 @@
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockFiscalCalendar: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({

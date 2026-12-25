@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler } from '@/lib/api-handler';
@@ -82,8 +83,7 @@ export const PATCH = apiHandler(
         },
       });
 
-      await tx.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           userId,
           action: 'USER_PROFILE_UPDATED',
           entity: 'User',
@@ -103,8 +103,7 @@ export const PATCH = apiHandler(
             ],
             timestamp: new Date().toISOString(),
           }),
-        },
-      });
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
       return updated;
     });

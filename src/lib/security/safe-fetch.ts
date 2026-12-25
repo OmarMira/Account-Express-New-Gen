@@ -291,6 +291,11 @@ export async function safeFetch(
 ): Promise<Response> {
   const timeoutMs = options.timeoutMs ?? 30000;
   const maxRedirects = options.maxRedirects ?? 5;
+  // A redirect is not authorization to send a credential or prompt elsewhere.
+  // Treat custom headers as confidential rather than guessing provider key names.
+  const method = (options.method ?? 'GET').toUpperCase();
+  const carriesPrivateData = options.body != null || new Headers(options.headers).keys().next().done === false ||
+    !['GET', 'HEAD'].includes(method);
 
   let currentUrl = urlStr;
   let redirectCount = 0;
@@ -338,7 +343,11 @@ export async function safeFetch(
         throw new Error('Too many redirects');
       }
 
-      currentUrl = new URL(location, currentUrl).toString();
+      const nextUrl = new URL(location, currentUrl);
+      if ((carriesPrivateData || new URL(currentUrl).search) && nextUrl.origin !== new URL(currentUrl).origin) {
+        throw new Error('Redirección externa bloqueada para proteger credenciales y datos.');
+      }
+      currentUrl = nextUrl.toString();
       continue;
     }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { sumCents, toCents } from '@/lib/money';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
@@ -145,16 +146,16 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       orderBy: { entry: { date: 'asc' } },
     });
 
-    const journalEntryMap = new Map<string, { amount: number; date: string }>();
+    const journalEntryMap = new Map<string, { amountCents: number; date: string }>();
 
     for (const jl of journalLines) {
       const existing = journalEntryMap.get(jl.entryId);
-      const net = jl.debit - Number(jl.credit);
+      const netCents = sumCents(toCents(jl.debit), -toCents(jl.credit));
       if (existing) {
-        existing.amount += net;
+        existing.amountCents = sumCents(existing.amountCents, netCents);
       } else {
         journalEntryMap.set(jl.entryId, {
-          amount: net,
+          amountCents: netCents,
           date: jl.entry.date.toISOString().split('T')[0] ?? '',
         });
       }
@@ -168,7 +169,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       const txAmount = tx.amount;
 
       for (const [entryId, jeInfo] of journalEntryMap) {
-        if (Math.abs(jeInfo.amount - txAmount) < 0.01 && jeInfo.date === txDate) {
+        if (jeInfo.amountCents === toCents(txAmount) && jeInfo.date === txDate) {
           matchedTxIds.add(tx.id);
           matchedByAmount++;
           journalEntryMap.delete(entryId);

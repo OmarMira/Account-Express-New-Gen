@@ -124,7 +124,7 @@ describe('smart-classify eligible accounting queue', () => {
     });
     expect(mocks.contexts).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: 'active-company' } }));
     expect(mocks.knowledge).toHaveBeenCalledWith(expect.objectContaining({ where: { companyId: 'active-company', status: 'active' } }));
-    expect(mocks.cluster).toHaveBeenCalledWith([{ id: 'transaction-1', bankAccountId: 'bank-1', amountCents: 5000, description: 'Security deposit', amount: 50, date: '2026-01-01T00:00:00.000Z' }], { validation: { minOccurrences: 2 } }, { mode: 'exact', extraNumberStrip: true, smartFrequency: true, minOccurrences: 1 });
+    expect(mocks.cluster).toHaveBeenCalledWith([{ id: 'transaction-1', bankAccountId: 'bank-1', amountCents: 5000, description: 'Security deposit', amount: 50, date: '2026-01-01T00:00:00.000Z' }], { validation: { minOccurrences: 2 } }, { mode: 'exact', preserveIdentityName: true, smartFrequency: true, minOccurrences: 1 });
     expect(mocks.write).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe('smart-classify eligible accounting queue', () => {
     const res = await request();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: [] });
-    expect(mocks.cluster).toHaveBeenCalledWith([], { validation: { minOccurrences: 2 } }, { mode: 'exact', extraNumberStrip: true, smartFrequency: true });
+    expect(mocks.cluster).toHaveBeenCalledWith([], { validation: { minOccurrences: 2 } }, { mode: 'exact', preserveIdentityName: true, smartFrequency: true });
     expect(mocks.write).not.toHaveBeenCalled();
   });
 

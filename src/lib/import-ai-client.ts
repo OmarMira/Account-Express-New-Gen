@@ -2,7 +2,8 @@ import { getAiConfig } from '@/lib/ai-config';
 import { prepareAiRequestBody } from '@/lib/ai-provider-request';
 import { AiConfigMissingError, ImportAiError } from '@/lib/ai-import-error';
 import { AppError } from '@/lib/api-error';
-import { assertAiCallAllowed, extractTotalTokens, reserveAiCall, settleAiCall } from '@/lib/ai-quota';
+import { assertAiCallAllowed } from '@/lib/ai-quota';
+import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
 import {
   AiProviderReconfigurationError,
   providerIdForCanonicalBaseUrl,
@@ -49,9 +50,9 @@ export async function requestImportProfile(
       : { messages: [{ role: 'system', content: systemPrompt }, ...messages] }),
   };
 
-  const reservation = await reserveAiCall(companyId);
+
   try {
-    const response = await fetch(`${config.baseUrl}/${anthropic ? 'messages' : 'chat/completions'}`, {
+    const response = await fetchWithAiQuota(companyId, fetch, `${config.baseUrl}/${anthropic ? 'messages' : 'chat/completions'}`, {
       method: 'POST',
       headers: anthropic
         ? { 'Content-Type': 'application/json', 'x-api-key': config.apiKey, 'anthropic-version': '2023-06-01' }
@@ -67,10 +68,7 @@ export async function requestImportProfile(
       throw new ImportAiError('AI_PROVIDER_UNAVAILABLE', { reason, providerStatus: response.status });
     }
     const data = await response.json();
-    const tokens = extractTotalTokens(data) || (anthropic
-      ? Math.max(0, Number(data.usage?.input_tokens) || 0) + Math.max(0, Number(data.usage?.output_tokens) || 0)
-      : 0);
-    await settleAiCall(reservation, tokens);
+
     if (data.choices?.[0]?.finish_reason === 'length' || data.stop_reason === 'max_tokens') {
       throw new ImportAiError('AI_PROFILE_GENERATION_FAILED', { reason: 'response_truncated' });
     }

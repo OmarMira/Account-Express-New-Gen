@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, RouteContext } from '@/lib/api-handler';
@@ -109,15 +110,13 @@ export const PATCH = apiHandler(
         await deleteAllUserSessions(id, tx);
       }
 
-      await tx.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           userId,
           action: 'update_user',
           entity: 'User',
           entityId: user.id,
           details: `Updated user ${user.email}`,
-        },
-      });
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
       return user;
     });
@@ -194,15 +193,13 @@ export const DELETE = apiHandler(
       // Guard, access cleanup, revocation, audit and deletion share one commit.
       await deleteIdentityAccess(tx, id, identityEmail);
       await deleteAllUserSessions(id, tx);
-      await tx.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           userId,
           action: 'delete_user',
           entity: 'User',
           entityId: id,
           details: 'Permanently deleted user and authentication state',
-        },
-      });
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
       await tx.user.delete({ where: { id } });
 
       const response = NextResponse.json({

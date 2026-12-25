@@ -1,3 +1,4 @@
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockFiscalCalendar: vi.fn() }));
 // ─── Door consistency (differential suite) ──────────────────────────────
 //
 // The SAME scenarios driven through BOTH rule-creation/apply doors:

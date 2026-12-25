@@ -1,3 +1,4 @@
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockFiscalCalendar: vi.fn() }));
 import { computeReviewedSnapshot } from '@/lib/services/reviewed-activation-service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';

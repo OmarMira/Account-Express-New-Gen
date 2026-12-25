@@ -39,7 +39,7 @@ const UnauthView = ({ view }: { view: string }) => {
 
 /* ── Main SPA Router ── */
 function AppContent() {
-  const { isAuthenticated, activeCompany, currentView, hydrate } = useAuthStore();
+  const { user, isAuthenticated, activeCompany, currentView, hydrate } = useAuthStore();
   const [hydrating, setHydrating] = useState(true);
   const [mounted, setMounted] = useState(false);
   const [dbEmpty, setDbEmpty] = useState<boolean | null>(null);
@@ -100,6 +100,8 @@ function AppContent() {
     return <UnauthView view={currentView} />;
   }
 
+  // Reset view-local data as well as the query cache when the authority changes.
+  const dataScope = JSON.stringify([user?.id, user?.role, activeCompany?.id, activeCompany?.role]);
   // Authenticated but no company selected, or switching companies
   const isAdminView = [
     'admin-companies',
@@ -111,20 +113,20 @@ function AppContent() {
   ].includes(currentView);
 
   if (isAdminView) {
-    return <SuperAdminDashboardPage />;
+    return <SuperAdminDashboardPage key={dataScope} />;
   }
 
   if ((currentView === 'select-company' || !activeCompany) && !isAdminView) {
-    return <SelectCompanyPage />;
+    return <SelectCompanyPage key={user?.id} />;
   }
 
   // Intercept if onboarding is incomplete
   if (activeCompany && !activeCompany.isOnboardingComplete && !isAdminView) {
-    return <OnboardingWizard />;
+    return <OnboardingWizard key={dataScope} />;
   }
 
   // Fully authenticated → show app shell
-  return <AppShell />;
+  return <AppShell key={dataScope} />;
 }
 
 const MemoizedAppContent = (props: { children?: ReactNode }) => {

@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler } from '@/lib/api-handler';
 import { generateInsights } from '@/lib/assistant/insight-engine';
@@ -41,8 +42,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
     'assistant-config.json',
   );
 
-  await db.auditLog.create({
-    data: {
+  await createAuditLogWithRetry({
       companyId,
       userId,
       action: config.auditActions.insightGenerated,
@@ -52,8 +52,7 @@ export const GET = apiHandler(async (req: NextRequest) => {
         accessPath,
         generatedAt: new Date().toISOString(),
       }),
-    },
-  });
+    });
 
   return NextResponse.json({ insights, generatedAt: new Date().toISOString() });
 }, { requireMembership: false });

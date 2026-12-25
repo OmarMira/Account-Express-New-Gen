@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
     auditLog: { create: vi.fn() },
   },
 }));
-vi.mock('@/lib/db', () => ({ db: mocks.db }));
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => mocks.db.auditLog.create({ data }) }));
+vi.mock('@/lib/db', () => ({ db: { ...mocks.db, $transaction: async (fn: Function) => fn(mocks.db) } }));
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockReconciliationBank: vi.fn() }));
 vi.mock('@/lib/api-handler', () => ({
   apiHandler: (handler: (request: NextRequest, context: RouteContext) => Promise<NextResponse>) =>
     async (request: NextRequest, context: RouteContext) => {

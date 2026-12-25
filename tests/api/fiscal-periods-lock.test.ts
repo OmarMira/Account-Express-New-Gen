@@ -53,6 +53,7 @@ describe('POST /api/fiscal-periods/[id]/lock', () => {
     });
     expect(auditLogs).toHaveLength(1);
     expect(auditLogs[0].entityId).toBe(period.id);
+    expect(auditLogs[0].hash).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('debe devolver 400 si el periodo ya esta bloqueado', async () => {

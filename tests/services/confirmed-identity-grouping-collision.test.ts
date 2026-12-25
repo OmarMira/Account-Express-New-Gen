@@ -28,3 +28,34 @@ describe('identity ownership before lossy normalized clustering', () => {
     expect(rows[0]).toMatchObject({ resolvedEntityId: 'A', occurrences: 1, totalAmount: 10, sampleDescriptions: [transactions[0].description] });
   });
 });
+
+describe('significant numbers in entity names', () => {
+  const base = { date: '2026-01-01', amount: -10 };
+  const numbered = [
+    { ...base, description: 'Zelle payment to MARKET 24 Ref# ABC' },
+    { ...base, description: 'Zelle payment to MARKET 25 Ref# DEF' },
+  ];
+  const owners = [
+    { id: 'plain', canonicalName: 'MARKET', aliases: [], source: 'user', mergedIntoId: null },
+    { id: '24', canonicalName: 'MARKET 24', aliases: [], source: 'user', mergedIntoId: null },
+    { id: '25', canonicalName: 'MARKET 25', aliases: [], source: 'user', mergedIntoId: null },
+  ];
+  it('resolves the full numbered name, never the unnumbered owner', () => {
+    const rows = project(numbered, owners);
+    expect(rows.map(row => row.resolvedEntityId)).toEqual(['24', '25']);
+    expect(rows.map(row => row.occurrences)).toEqual([1, 1]);
+  });
+  it('keeps repeated unknown numbered names separate and does not inherit a similar owner', () => {
+    const rows = project([...numbered, ...numbered], [owners[0]]);
+    expect(rows.map(row => row.canonicalName)).toEqual(['MARKET 24', 'MARKET 25']);
+    expect(rows.map(row => row.occurrences)).toEqual([2, 2]);
+    expect(rows.every(row => !row.resolvedEntityId)).toBe(true);
+  });
+  it('does not resolve a numbered alias claimed by two owners', () => {
+    const conflict = { ...owners[2], aliases: ['MARKET 24'] };
+    const rows = project([numbered[0], numbered[0]], [owners[1], conflict]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ canonicalName: 'MARKET 24', occurrences: 2 });
+    expect(rows[0].resolvedEntityId).toBeUndefined();
+  });
+});

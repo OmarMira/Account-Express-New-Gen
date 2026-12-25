@@ -32,7 +32,7 @@ vi.mock('@/lib/api-handler', () => ({ apiHandler: (handler: (request: NextReques
     return NextResponse.json({ error: failure.statusCode ? failure.message : 'Error interno del servidor', code: failure.code || 'INTERNAL_ERROR', details: failure.details }, { status: failure.statusCode || 500 });
   }
 } }));
-vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
+vi.mock('@/lib/rate-limiter', () => ({ authRateLimiter: { reserveLogin: () => () => {}, check: () => ({ success: true }), reset: vi.fn(), increment: vi.fn() } }));
 vi.mock('@/lib/security/client-ip', () => ({ getClientIp: () => null }));
 vi.mock('@/lib/sessions', () => ({ createSession: (...args: unknown[]) => state.sessions(...args) }));
 vi.mock('@/lib/chart-of-accounts', async (original) => {

@@ -1,4 +1,5 @@
 import { db } from './db';
+import { lockFiscalCalendar } from './accounting-operation-locks';
 import { AppError, ForbiddenError, ValidationError } from './api-error';
 import type { PrismaClient } from '@prisma/client';
 
@@ -38,9 +39,8 @@ function withFiscalCode<T extends AppError>(error: T, code: FiscalErrorCode): T 
 export async function assertActiveFiscalPeriod(
   companyId: string,
   date: Date | string | number,
-  tx?:
-    | PrismaClient
-    | Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>,
+  tx?: Pick<PrismaClient, '$executeRaw' | 'fiscalPeriod'>
+    | Pick<typeof db, '$executeRaw' | 'fiscalPeriod'>,
 ): Promise<void> {
   const checkDate = new Date(date);
   if (isNaN(checkDate.getTime())) {
@@ -53,6 +53,8 @@ export async function assertActiveFiscalPeriod(
   }
 
   const client = tx || db;
+  // Transactional posting and exclusive calendar changes use the same lock.
+  if (tx) await lockFiscalCalendar(tx, companyId, 'read');
 
   // 1. Período bloqueado que cubre la fecha → rechazo (contrato sin cambios).
   const lockedPeriod = await (client as typeof db).fiscalPeriod.findFirst({

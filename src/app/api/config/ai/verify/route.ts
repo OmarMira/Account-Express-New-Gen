@@ -6,6 +6,8 @@ import { requireGlobalAdminRole } from '@/lib/rbac';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { getSavedAiProvider, isMaskedKeyPayload } from '@/lib/ai-config';
 import { prepareAiRequestBody } from '@/lib/ai-provider-request';
+import { AppError } from '@/lib/api-error';
+import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
 
 const failure = (status: number, code: string, error: string) =>
   NextResponse.json({ success: false, code, error }, { status });
@@ -42,7 +44,8 @@ export const POST = apiHandler(
       }
       const selectedModel = typeof model === 'string' && model.trim() ? model.trim()
         : resolveProviderDefaultModel(selectedProvider) || AI_CONFIG.DEFAULT_MODEL;
-      const response = await safeFetch(destination + '/chat/completions', {
+      // Installation diagnostics use their own quota; never attribute them to a company.
+      const response = await fetchWithAiQuota('installation-diagnostic', safeFetch, destination + '/chat/completions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json',
           'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000' },
@@ -71,6 +74,7 @@ export const POST = apiHandler(
       }
       return NextResponse.json({ success: true, model: selectedModel });
     } catch (error) {
+      if (error instanceof AppError) return failure(error.statusCode, error.code ?? 'AI_QUOTA_UNAVAILABLE', error.message);
       if (error instanceof AiProviderReconfigurationError) {
         return failure(400, error.code, 'Elegí uno de los proveedores soportados.');
       }

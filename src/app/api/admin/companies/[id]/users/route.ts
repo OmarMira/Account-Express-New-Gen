@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
@@ -81,53 +82,53 @@ export const POST = apiHandler(
       );
     }
 
-    // Check if already a member
-    const existing = await db.companyMember.findUnique({
-      where: {
-        userId_companyId: {
-          userId: targetUserId,
-          companyId,
-        },
-      },
-    });
-
-    if (existing) {
-      return NextResponse.json(
-        { error: 'User is already a member of this company' },
-        { status: 400 },
-      );
-    }
-
-    const member = await db.companyMember.create({
-      data: {
-        companyId,
-        userId: targetUserId,
-        role,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            email: true,
-            firstName: true,
-            lastName: true,
+    return db.$transaction(async (tx) => {
+      // Check if already a member
+      const existing = await tx.companyMember.findUnique({
+        where: {
+          userId_companyId: {
+            userId: targetUserId,
+            companyId,
           },
         },
-      },
-    });
+      });
 
-    await db.auditLog.create({
-      data: {
-        companyId,
-        userId,
-        action: 'assign_user_company',
-        entity: 'CompanyMember',
-        entityId: member.id,
-        details: `Assigned user ${(member as any).user.email} to company`,
-      },
-    });
+      if (existing) {
+        return NextResponse.json(
+          { error: 'User is already a member of this company' },
+          { status: 400 },
+        );
+      }
 
-    return NextResponse.json({ member }, { status: 201 });
+      const member = await tx.companyMember.create({
+        data: {
+          companyId,
+          userId: targetUserId,
+          role,
+        },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      });
+
+      await createAuditLogWithRetry({
+          companyId,
+          userId,
+          action: 'assign_user_company',
+          entity: 'CompanyMember',
+          entityId: member.id,
+          details: `Assigned user ${(member as any).user.email} to company`,
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+
+      return NextResponse.json({ member }, { status: 201 });
+    });
   },
   { requireSuperAdmin: true, requireMembership: false },
 );

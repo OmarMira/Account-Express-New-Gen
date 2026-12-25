@@ -1,8 +1,8 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { logger } from '@/lib/logger';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { db } from './db';
 import { civilDateFromParts } from './accounting/civil-date';
 import { containsStatementInstruction } from './guardrails';
 import { BankProfileRegexError } from './security/bank-profile-regex';
@@ -979,8 +979,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
   // Create db audit log if mismatch is detected
   if (!requiresProfileApproval && !mathValid && options?.companyId && options?.userId) {
     try {
-      await db.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           companyId: options.companyId,
           userId: options.userId,
           action: 'PDF_PARSE_MATH_MISMATCH',
@@ -993,8 +992,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
               closingBalance,
             },
           }),
-        },
-      });
+        });
       logger.info('AuditLog created for math mismatch', { mismatch });
     } catch (auditErr) {
       logger.error('Failed to create audit log for math mismatch', { error: auditErr });

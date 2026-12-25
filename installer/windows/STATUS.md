@@ -1,3 +1,16 @@
+# Windows installer - current verification status
+
+## 2026-12-24 - blocks 2-5 candidate (local, not released)
+
+- Production Next.js build completed in an isolated snapshot, including TypeScript and 119 static pages. Payload inventory: 56,096 files, 1,184,062,554 bytes; 38 migrations; no identified forbidden private paths or symlinks.
+- Node 24.22.2 official SHA-256 matched; PostgreSQL 16.15 EDB archive digest was checked locally (not an independently published vendor checksum). Microsoft VC++ x64 14.52.37025 signature and pinned SHA-256 matched.
+- Packaging helpers: 42 Node tests; final rerun of the seven documented Node files: 33/33 passed; targeted Vitest suites of 26 and 34 tests (overlap, not additive). 56 separate PostgreSQL tests for accounting, reporting, backup and restore passed using disposable synthetic data.
+- Inno compilation succeeded at 22:05 EST on 24 December after an interrupted attempt; generated candidate: `.checks/output/AccountExpress-Setup.exe` (322,599,857 bytes). SHA-256: `3d873ae34441f577de7df992152bd6fe46e410df54256fb97163763900b5f1fc`. Manifest and independent rehash matched. Authenticode: NotSigned. Not copied to dist or published.
+- Native acceptance: `.checks/installed-proof-03dZkB/install.log` confirms the installer rejects the missing individual mail authorization before installation. The silent harness cannot supply the mandatory code through the interactive wizard and remained at the error dialog until closed at 22:27 EST. Acceptance exited 1; installation/start/restart/browser/uninstall were NOT verified for this executable. This is an observed blocked acceptance, not a passing installation test.
+- Additional isolated payload proof (23:03 EST): initial smoke assertion was stale (freshInstallation/retainedAudit were added to the bootstrap response). Corrected the harness; embedded PostgreSQL started, all 38 migrations confirmed in _prisma_migrations, home and image HTTP 200, invalid verification rejected, missing relay failed closed without creating a user, restart preserved synthetic data/config, and owned runtime stopped. This is not native installer acceptance. The native harness now requires explicit interactive mode and never attempts to send fictitious mail through an authorized relay.
+- Pending: an authorized individual lab mail code, interactive clean Windows VM acceptance (VM locked), actual registration and password-recovery inbox delivery, and code signing/commercial redistribution clearance. Do not bypass the authorization or use a real company's data. Full remote CI for blocks 2-4 had not run when the owner authorized the source-code backup on 24 December at 23:02 EST; it is still pending at preparation time. No executable distribution is authorized or claimed.
+
+## Historical evidence (previous artifact; not certification of the candidate)
 # Windows installer — verified local artifact
 
 **Delivery:** `installer/windows/dist/AccountExpress-Setup.exe` (288,273,293 bytes).

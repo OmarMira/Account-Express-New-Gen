@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler } from '@/lib/api-handler';
@@ -44,68 +45,69 @@ export const PATCH = apiHandler(async (request: NextRequest) => {
     // Verify access delegated to apiHandler tenant gate (requireActiveTenantAccess)
 
     // If ignoring, ensure transactions are not already reconciled
-    if (ignore) {
-      const reconciledTxs = await db.bankTransaction.findMany({
+    return db.$transaction(async (tx) => {
+      if (ignore) {
+        const reconciledTxs = await tx.bankTransaction.findMany({
+          where: {
+            id: { in: transactionIds },
+            statement: { companyId },
+            isReconciled: true,
+          },
+          select: { id: true },
+        });
+
+        if (reconciledTxs.length > 0) {
+          return NextResponse.json(
+            {
+              error: `Cannot ignore already reconciled transactions (${reconciledTxs.length} found)`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
+      // If un-ignoring, ensure transactions exist
+      const existingTxs = await tx.bankTransaction.findMany({
         where: {
           id: { in: transactionIds },
-          isReconciled: true,
+          statement: { companyId },
         },
         select: { id: true },
       });
 
-      if (reconciledTxs.length > 0) {
+      if (existingTxs.length === 0) {
         return NextResponse.json(
-          {
-            error: `Cannot ignore already reconciled transactions (${reconciledTxs.length} found)`,
-          },
-          { status: 400 }
+          { error: 'No valid transactions found for the given IDs' },
+          { status: 404 }
         );
       }
-    }
 
-    // If un-ignoring, ensure transactions exist
-    const existingTxs = await db.bankTransaction.findMany({
-      where: {
-        id: { in: transactionIds },
-        statement: { companyId },
-      },
-      select: { id: true },
-    });
+      const validIds = existingTxs.map((t) => t.id);
 
-    if (existingTxs.length === 0) {
-      return NextResponse.json(
-        { error: 'No valid transactions found for the given IDs' },
-        { status: 404 }
-      );
-    }
+      // Update transactions
+      const result = await tx.bankTransaction.updateMany({
+        where: { id: { in: validIds }, statement: { companyId }, ...(ignore ? { isReconciled: false } : {}) },
+        data: { isIgnored: ignore },
+      });
 
-    const validIds = existingTxs.map((t) => t.id);
+      // Audit log
+      await createAuditLogWithRetry({
+          companyId,
+          userId,
+          action: ignore ? 'ignore_transactions' : 'unignore_transactions',
+          entity: 'BankTransaction',
+          details: JSON.stringify({
+            transactionIds: validIds,
+            count: result.count,
+            ignore,
+          }),
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
-    // Update transactions
-    const result = await db.bankTransaction.updateMany({
-      where: { id: { in: validIds } },
-      data: { isIgnored: ignore },
-    });
-
-    // Audit log
-    await db.auditLog.create({
-      data: {
-        companyId,
-        userId,
-        action: ignore ? 'ignore_transactions' : 'unignore_transactions',
-        entity: 'BankTransaction',
-        details: JSON.stringify({
-          transactionIds: validIds,
-          count: result.count,
-          ignore,
-        }),
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      updated: result.count,
-      ignore,
+      return NextResponse.json({
+        success: true,
+        updated: result.count,
+        ignore,
+      });
     });
   } catch (error) {
     if (error instanceof AppError) {

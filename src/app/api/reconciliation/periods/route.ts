@@ -1,6 +1,8 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
+import { lockReconciliationBank } from '@/lib/accounting-operation-locks';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
@@ -42,249 +44,246 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     return NextResponse.json({ error: 'Bank account not found' }, { status: 404 });
   }
 
-  switch (action) {
-    case 'start': {
-      // Check if there's already an open period
-      const existing = await db.reconciliationPeriod.findFirst({
-        where: { bankAccountId, companyId, status: 'open' },
-      });
-      if (existing) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: 'An open reconciliation period already exists for this account.',
-            period: existing,
-          },
-          { status: 409 },
-        );
-      }
-
-      // Calculate statement balance
-      const latestStatement = await db.bankStatement.findFirst({
-        where: { bankAccountId },
-        orderBy: { endDate: 'desc' },
-        select: { closingBalance: true },
-      });
-
-      // Calculate book balance
-      const journalLines = await db.journalLine.findMany({
-        where: {
-          glAccountId: bankAccount.glAccountId,
-          entry: { companyId, status: 'posted' },
-        },
-      });
-
-      let bookBalance = 0;
-      const isDebitNormal = bankAccount.glAccount.normalBalance === 'debit';
-      for (const line of journalLines) {
-        if (isDebitNormal) {
-          bookBalance += Number(line.debit) - Number(line.credit);
-        } else {
-          bookBalance += Number(line.credit) - Number(line.debit);
+  return db.$transaction(async (tx) => {
+    await lockReconciliationBank(tx, companyId, bankAccountId);
+    switch (action) {
+      case 'start': {
+        // Check if there's already an open period
+        const existing = await tx.reconciliationPeriod.findFirst({
+          where: { bankAccountId, companyId, status: 'open' },
+        });
+        if (existing) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: 'An open reconciliation period already exists for this account.',
+              period: existing,
+            },
+            { status: 409 },
+          );
         }
-      }
 
-      const stmtBalance = latestStatement?.closingBalance ?? bankAccount.balance;
+        // Calculate statement balance
+        const latestStatement = await tx.bankStatement.findFirst({
+          where: { bankAccountId },
+          orderBy: { endDate: 'desc' },
+          select: { closingBalance: true },
+        });
 
-      const period = await db.reconciliationPeriod.create({
-        data: {
-          companyId,
-          bankAccountId,
-          userId,
-          statementBalance: stmtBalance,
-          bookBalance,
-          difference: stmtBalance - bookBalance,
-          status: 'open',
-          notes,
-        },
-      });
+        // Calculate book balance
+        const journalLines = await tx.journalLine.findMany({
+          where: {
+            glAccountId: bankAccount.glAccountId,
+            entry: { companyId, status: 'posted' },
+          },
+        });
 
-      await db.auditLog.create({
-        data: {
-          companyId,
-          userId,
-          action: 'start_reconciliation_period',
-          entity: 'ReconciliationPeriod',
-          entityId: period.id,
-          details: JSON.stringify({
+        let bookBalance = 0;
+        const isDebitNormal = bankAccount.glAccount.normalBalance === 'debit';
+        for (const line of journalLines) {
+          if (isDebitNormal) {
+            bookBalance += Number(line.debit) - Number(line.credit);
+          } else {
+            bookBalance += Number(line.credit) - Number(line.debit);
+          }
+        }
+
+        const stmtBalance = latestStatement?.closingBalance ?? bankAccount.balance;
+
+        const period = await tx.reconciliationPeriod.create({
+          data: {
+            companyId,
             bankAccountId,
+            userId,
             statementBalance: stmtBalance,
             bookBalance,
             difference: stmtBalance - bookBalance,
-          }),
-        },
-      });
+            status: 'open',
+            notes,
+          },
+        });
 
-      return NextResponse.json({ success: true, period });
-    }
+        await createAuditLogWithRetry({
+            companyId,
+            userId,
+            action: 'start_reconciliation_period',
+            entity: 'ReconciliationPeriod',
+            entityId: period.id,
+            details: JSON.stringify({
+              bankAccountId,
+              statementBalance: stmtBalance,
+              bookBalance,
+              difference: stmtBalance - bookBalance,
+            }),
+          }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
-    case 'complete': {
-      if (!periodId) {
-        return NextResponse.json(
-          { error: 'periodId is required for complete action' },
-          { status: 400 },
-        );
+        return NextResponse.json({ success: true, period });
       }
 
-      const period = await db.reconciliationPeriod.findFirst({
-        where: { id: periodId, bankAccountId, companyId, status: 'open' },
-      });
-      if (!period) {
-        return NextResponse.json(
-          { error: 'Open reconciliation period not found' },
-          { status: 404 },
-        );
-      }
-
-      // Recalculate balances
-      const latestStatement = await db.bankStatement.findFirst({
-        where: { bankAccountId },
-        orderBy: { endDate: 'desc' },
-        select: { closingBalance: true },
-      });
-
-      const journalLines = await db.journalLine.findMany({
-        where: {
-          glAccountId: bankAccount.glAccountId,
-          entry: { companyId, status: 'posted' },
-        },
-      });
-
-      let bookBalance = 0;
-      const isDebitNormal = bankAccount.glAccount.normalBalance === 'debit';
-      for (const line of journalLines) {
-        if (isDebitNormal) {
-          bookBalance += Number(line.debit) - Number(line.credit);
-        } else {
-          bookBalance += Number(line.credit) - Number(line.debit);
+      case 'complete': {
+        if (!periodId) {
+          return NextResponse.json(
+            { error: 'periodId is required for complete action' },
+            { status: 400 },
+          );
         }
-      }
 
-      const stmtBalance = latestStatement?.closingBalance ?? bankAccount.balance;
-      const stmtBalanceNum = Number(stmtBalance);
-      const difference = Number((stmtBalanceNum - bookBalance).toFixed(2));
+        const period = await tx.reconciliationPeriod.findFirst({
+          where: { id: periodId, bankAccountId, companyId, status: 'open' },
+        });
+        if (!period) {
+          return NextResponse.json(
+            { error: 'Open reconciliation period not found' },
+            { status: 404 },
+          );
+        }
 
-      // Collect pending items for audit/report; they do not block completion.
-      const [unmatchedCount, unmatchedTransactions] = await Promise.all([
-        db.bankTransaction.count({
+        // Recalculate balances
+        const latestStatement = await tx.bankStatement.findFirst({
+          where: { bankAccountId },
+          orderBy: { endDate: 'desc' },
+          select: { closingBalance: true },
+        });
+
+        const journalLines = await tx.journalLine.findMany({
           where: {
-            statement: { bankAccountId },
-            isReconciled: false,
-            isIgnored: false,
+            glAccountId: bankAccount.glAccountId,
+            entry: { companyId, status: 'posted' },
           },
-        }),
-        db.bankTransaction.findMany({
-          where: {
-            statement: { bankAccountId },
-            isReconciled: false,
-            isIgnored: false,
-          },
-          select: { id: true },
-          orderBy: [{ date: 'asc' }, { id: 'asc' }],
-          take: 100,
-        }),
-      ]);
+        });
 
-      const differenceInCents = Math.round(difference * 100);
+        let bookBalance = 0;
+        const isDebitNormal = bankAccount.glAccount.normalBalance === 'debit';
+        for (const line of journalLines) {
+          if (isDebitNormal) {
+            bookBalance += Number(line.debit) - Number(line.credit);
+          } else {
+            bookBalance += Number(line.credit) - Number(line.debit);
+          }
+        }
 
-      // S22e — allow period completion with pending items, but without letting
-      // unmatched transactions or a difference block the close. The period may
-      // be completed "con pendientes"; the blockers are recorded for audit/report
-      // but do not prevent the period from being closed. This matches the
-      // requirement: "Cierre de período conciliado con pendientes (sin conteo
-      // de no-conciliadas)" — the period closes, pending items are noted but
-      // do not block closure.
-      const blockers = {
-        difference: difference.toFixed(2),
-        differenceInCents,
-        unmatchedCount,
-        unmatchedTransactionIds: unmatchedTransactions.map((t) => t.id),
-        unmatchedTransactionIdsTruncated: unmatchedCount > unmatchedTransactions.length,
-        periodCanClose: true, // always allow close; pending are recorded not blocked
-      };
+        const stmtBalance = latestStatement?.closingBalance ?? bankAccount.balance;
+        const stmtBalanceNum = Number(stmtBalance);
+        const difference = Number((stmtBalanceNum - bookBalance).toFixed(2));
 
-      // Continue to complete the period regardless of difference or unmatched count.
-      // The pending items are recorded in the audit details below.
+        // Collect pending items for audit/report; they do not block completion.
+        const [unmatchedCount, unmatchedTransactions] = await Promise.all([
+          tx.bankTransaction.count({
+            where: {
+              statement: { bankAccountId },
+              isReconciled: false,
+              isIgnored: false,
+            },
+          }),
+          tx.bankTransaction.findMany({
+            where: {
+              statement: { bankAccountId },
+              isReconciled: false,
+              isIgnored: false,
+            },
+            select: { id: true },
+            orderBy: [{ date: 'asc' }, { id: 'asc' }],
+            take: 100,
+          }),
+        ]);
 
-      const updated = await db.reconciliationPeriod.update({
-        where: { id: periodId },
-        data: {
-          status: 'completed',
-          completedAt: new Date(),
-          statementBalance: stmtBalance,
-          bookBalance,
-          difference,
-          notes: notes || period.notes,
-        },
-      });
+        const differenceInCents = Math.round(difference * 100);
 
-      await db.auditLog.create({
-        data: {
-          companyId,
-          userId,
-          action: 'complete_reconciliation_period',
-          entity: 'ReconciliationPeriod',
-          entityId: periodId,
-          details: JSON.stringify({
+        // S22e — allow period completion with pending items, but without letting
+        // unmatched transactions or a difference block the close. The period may
+        // be completed "con pendientes"; the blockers are recorded for audit/report
+        // but do not prevent the period from being closed. This matches the
+        // requirement: "Cierre de período conciliado con pendientes (sin conteo
+        // de no-conciliadas)" — the period closes, pending items are noted but
+        // do not block closure.
+        const blockers = {
+          difference: difference.toFixed(2),
+          differenceInCents,
+          unmatchedCount,
+          unmatchedTransactionIds: unmatchedTransactions.map((t) => t.id),
+          unmatchedTransactionIdsTruncated: unmatchedCount > unmatchedTransactions.length,
+          periodCanClose: true, // always allow close; pending are recorded not blocked
+        };
+
+        // Continue to complete the period regardless of difference or unmatched count.
+        // The pending items are recorded in the audit details below.
+
+        const updated = await tx.reconciliationPeriod.update({
+          where: { id: periodId },
+          data: {
+            status: 'completed',
+            completedAt: new Date(),
             statementBalance: stmtBalance,
             bookBalance,
             difference,
-            blockers,
-          }),
-        },
-      });
+            notes: notes || period.notes,
+          },
+        });
 
-      return NextResponse.json({ success: true, period: updated });
-    }
+        await createAuditLogWithRetry({
+            companyId,
+            userId,
+            action: 'complete_reconciliation_period',
+            entity: 'ReconciliationPeriod',
+            entityId: periodId,
+            details: JSON.stringify({
+              statementBalance: stmtBalance,
+              bookBalance,
+              difference,
+              blockers,
+            }),
+          }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
-    case 'cancel': {
-      if (!periodId) {
+        return NextResponse.json({ success: true, period: updated });
+      }
+
+      case 'cancel': {
+        if (!periodId) {
+          return NextResponse.json(
+            { error: 'periodId is required for cancel action' },
+            { status: 400 },
+          );
+        }
+
+        const period = await tx.reconciliationPeriod.findFirst({
+          where: { id: periodId, bankAccountId, companyId, status: 'open' },
+        });
+        if (!period) {
+          return NextResponse.json(
+            { error: 'Open reconciliation period not found' },
+            { status: 404 },
+          );
+        }
+
+        // Unlink transactions from this period
+        await tx.bankTransaction.updateMany({
+          where: { reconciliationPeriodId: periodId },
+          data: { reconciliationPeriodId: null },
+        });
+
+        const updated = await tx.reconciliationPeriod.update({
+          where: { id: periodId },
+          data: { status: 'cancelled', completedAt: new Date() },
+        });
+
+        await createAuditLogWithRetry({
+            companyId,
+            userId,
+            action: 'cancel_reconciliation_period',
+            entity: 'ReconciliationPeriod',
+            entityId: periodId,
+          }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+
+        return NextResponse.json({ success: true, period: updated });
+      }
+
+      default:
         return NextResponse.json(
-          { error: 'periodId is required for cancel action' },
+          { error: 'Invalid action. Use: start, complete, or cancel' },
           { status: 400 },
         );
-      }
-
-      const period = await db.reconciliationPeriod.findFirst({
-        where: { id: periodId, bankAccountId, companyId, status: 'open' },
-      });
-      if (!period) {
-        return NextResponse.json(
-          { error: 'Open reconciliation period not found' },
-          { status: 404 },
-        );
-      }
-
-      // Unlink transactions from this period
-      await db.bankTransaction.updateMany({
-        where: { reconciliationPeriodId: periodId },
-        data: { reconciliationPeriodId: null },
-      });
-
-      const updated = await db.reconciliationPeriod.update({
-        where: { id: periodId },
-        data: { status: 'cancelled', completedAt: new Date() },
-      });
-
-      await db.auditLog.create({
-        data: {
-          companyId,
-          userId,
-          action: 'cancel_reconciliation_period',
-          entity: 'ReconciliationPeriod',
-          entityId: periodId,
-        },
-      });
-
-      return NextResponse.json({ success: true, period: updated });
     }
-
-    default:
-      return NextResponse.json(
-        { error: 'Invalid action. Use: start, complete, or cancel' },
-        { status: 400 },
-      );
-  }
+  });
 });
 
 // ─── GET /api/reconciliation/periods ──────────────────────────────

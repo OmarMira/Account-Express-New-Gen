@@ -11,10 +11,12 @@ import { compareConfirmedRelationship, projectConfirmedRelationship, type Confir
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { requireCompanyContext } from '@/lib/context-storage';
-import { roleIsValidForDirection } from '@/lib/services/direction-filter';
+import { exactMovementDirection, memoryDirectionCompatible, roleIsValidForDirection } from '@/lib/services/direction-filter';
+import { representativeMovementSamples } from '@/lib/services/movement-group-patterns';
 import { searchEntity } from '@/lib/services/web-search-service';
 import { getAiConfig } from '@/lib/ai-config';
-import { assertAiCallAllowed, extractTotalTokens, recordAiTokenUsage } from '@/lib/ai-quota';
+import { assertAiCallAllowed } from '@/lib/ai-quota';
+import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
 import { safeFetch } from '@/lib/security/safe-fetch';
 import { providerIdForCanonicalBaseUrl } from '@/lib/constants/ai-config';
 import { prepareAiRequestBody } from '@/lib/ai-provider-request';
@@ -595,7 +597,9 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     )];
 
     // ── Phase 1: local DB search ──────────────
-    const localMatch = freshRequest ? null : await findLocalMatch(trimmedDesc, companyId, locale);
+    const localLookup = freshRequest ? { match: null, directionConflict: false } : await findLocalMatch(trimmedDesc, companyId, locale, exactMovementDirection(directionProfile));
+    const localMatch = localLookup.match;
+    let directionConflict = localLookup.directionConflict;
     if (localMatch) {
       logger.info('[SUGGEST_ROLE LOCAL_MATCH]', {
         description: trimmedDesc,
@@ -608,7 +612,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         : companyRoles.includes(matchRole)
           ? 'COMPANY_ROLE'
           : 'NEW_ROLE_CANDIDATE';
-      if (autoRoleAssignment && localMatch.confidence >= 0.9) {
+      if (autoRoleAssignment && !directionConflict && localMatch.confidence >= 0.9) {
         return suggestionResponse({
           ...localMatch,
           isNewRole: localIsNewRole,
@@ -757,15 +761,14 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     try {
       const company = await db.company.findUnique({
         where: { id: companyId },
-        select: { legalName: true, entityType: true, taxId: true },
+        select: { legalName: true, entityType: true },
       });
       if (company) {
         const parts: string[] = [`Company: ${company.legalName}`];
         if (company.entityType) {
           parts.push(`Entity type: ${company.entityType}`);
         }
-        // taxId is kept in the local read (matching/audit) but deliberately
-        // redacted from the outbound prompt: it never leaves the process.
+        // Tax ID is not needed for this prompt; do not fetch or send it.
         companyProfile = parts.join(' | ');
         logger.info('[SUGGEST_ROLE COMPANY_PROFILE]', { companyId, legalName: company.legalName });
       }
@@ -815,9 +818,22 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       );
     }
 
-    // Sample descriptions (up to 3)
-    if (sampleDescriptions && sampleDescriptions.length > 0) {
-      const samples = sampleDescriptions.slice(0, 3);
+    const validMovementGroups: EntityMovementGroup[] = Array.isArray(movementGroups)
+      ? movementGroups
+          .filter(
+            (g): g is EntityMovementGroup =>
+              Boolean(g) &&
+              typeof g === 'object' &&
+              typeof g.id === 'string' &&
+              g.id.trim().length > 0 &&
+              typeof g.description === 'string' &&
+              Array.isArray(g.members),
+          )
+          .slice(0, 20)
+      : [];
+    const representativeSamples = representativeMovementSamples(Array.isArray(sampleDescriptions) ? sampleDescriptions : [], validMovementGroups);
+    if (representativeSamples.length > 0) {
+      const samples = representativeSamples;
       contextParts.push('Sample descriptions:');
       for (const s of samples) {
         const sampleInjectionCheck = checkPromptInjection(s);
@@ -839,19 +855,6 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       contextParts.push(`Total amount: $${totalAmount.min}`);
     }
 
-    const validMovementGroups: EntityMovementGroup[] = Array.isArray(movementGroups)
-      ? movementGroups
-          .filter(
-            (g): g is EntityMovementGroup =>
-              Boolean(g) &&
-              typeof g === 'object' &&
-              typeof g.id === 'string' &&
-              g.id.trim().length > 0 &&
-              typeof g.description === 'string' &&
-              Array.isArray(g.members),
-          )
-          .slice(0, 20)
-      : [];
 
     for (const group of validMovementGroups) {
       if (!checkPromptInjection(group.description).passed) {
@@ -923,6 +926,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
           .map((id) => summaryByGroupId.get(id))
           .filter((s): s is MovementGroupSummary => Boolean(s));
         if (memberSummaries.length !== uniqueIds.length) continue;
+        if (memberSummaries.some(summary => summary.direction !== memberSummaries[0]!.direction)) continue;
 
         const firstDates = memberSummaries.map((s) => s.dates.firstDate).filter((d): d is string => Boolean(d)).sort();
         const lastDates = memberSummaries.map((s) => s.dates.lastDate).filter((d): d is string => Boolean(d)).sort();
@@ -1046,7 +1050,7 @@ ${freshRequest && !pendingIdentityEvidence ? 'Also include: "accountCode" (exist
 
     // S21d: the kill switch and the per-company daily token budget are checked
     // immediately before the provider call site.
-    await assertAiCallAllowed(companyId);
+    await assertAiCallAllowed(companyId, undefined, { failClosedOnStorageError: true });
 
     const userPromptWithLanguage = `${userPrompt}\n\n${languageContract}`;
     const controller = new AbortController();
@@ -1083,7 +1087,7 @@ ${freshRequest && !pendingIdentityEvidence ? 'Also include: "accountCode" (exist
         ],
       };
 
-      let response = await safeFetch(`${baseUrl}/chat/completions`, {
+      let response = await fetchWithAiQuota(companyId, safeFetch, `${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: requestHeaders,
         body: JSON.stringify(prepareAiRequestBody(baseUrl, {
@@ -1099,7 +1103,7 @@ ${freshRequest && !pendingIdentityEvidence ? 'Also include: "accountCode" (exist
         if (isOpenRouter && isReasoningParameterRejection(response.status, providerBody)) {
           logger.warn('[SUGGEST_ROLE REASONING_PARAM_REJECTED_RETRY]', fallbackResponseShape(upstreamStatus, providerBody));
           providerBody = undefined;
-          response = await safeFetch(`${baseUrl}/chat/completions`, {
+          response = await fetchWithAiQuota(companyId, safeFetch, `${baseUrl}/chat/completions`, {
             method: 'POST',
             headers: requestHeaders,
             body: JSON.stringify(prepareAiRequestBody(baseUrl, basePayload)),
@@ -1139,8 +1143,7 @@ ${freshRequest && !pendingIdentityEvidence ? 'Also include: "accountCode" (exist
 
       const resData = await response.json();
       providerBody = resData;
-      // S21d: accumulate the provider-reported usage for this company/day.
-      await recordAiTokenUsage(companyId, extractTotalTokens(resData));
+
       const content: string | undefined = resData.choices?.[0]?.message?.content;
       const contentEmpty = content == null || (typeof content === 'string' && !content.trim());
       if (resData.choices?.[0]?.finish_reason === 'length' && contentEmpty) {
@@ -1315,7 +1318,7 @@ Based on this additional context, re-evaluate the role.`;
           const reTimeout = setTimeout(() => reController.abort(), 60000);
 
           try {
-            const reResponse = await safeFetch(`${baseUrl}/chat/completions`, {
+            const reResponse = await fetchWithAiQuota(companyId, safeFetch, `${baseUrl}/chat/completions`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -1336,7 +1339,7 @@ Based on this additional context, re-evaluate the role.`;
 
             if (reResponse.ok) {
               const reData = await reResponse.json();
-              await recordAiTokenUsage(companyId, extractTotalTokens(reData));
+
               const reContent: string | undefined = reData.choices?.[0]?.message?.content;
 
               if (reContent) {
@@ -1379,7 +1382,9 @@ Based on this additional context, re-evaluate the role.`;
 
     if (!aiResult) {
       // Last resort: try local fallback
-      const fallback = freshRequest ? null : await findLocalMatch(trimmedDesc, companyId, locale);
+      const fallbackLookup = freshRequest ? { match: null, directionConflict: false } : await findLocalMatch(trimmedDesc, companyId, locale, exactMovementDirection(directionProfile));
+      directionConflict ||= fallbackLookup.directionConflict;
+      const fallback = fallbackLookup.match;
       if (fallback) {
         logger.info('[SUGGEST_ROLE AI_FAILED_LOCAL_FALLBACK]', {
           description: trimmedDesc,
@@ -1483,7 +1488,7 @@ Based on this additional context, re-evaluate the role.`;
     };
 
     if (freshRequest && !pendingIdentityEvidence) {
-      const evidenceSources = [...(sampleDescriptions?.slice(0, 3) ?? [])];
+      const evidenceSources = [...representativeSamples];
       const effectiveClarification =
         trimmedClarification || (entityName && trimmedDesc !== entityName.trim() ? trimmedDesc : '');
       if (entityName && trimmedDesc !== entityName.trim()) evidenceSources.push(trimmedDesc);
@@ -1642,7 +1647,7 @@ Based on this additional context, re-evaluate the role.`;
         locale,
       );
     }
-    if (!freshRequest && autoRoleAssignment && aiResult.automaticConfidence && aiResult.confidence >= 0.9) {
+    if (!freshRequest && !directionConflict && autoRoleAssignment && aiResult.automaticConfidence && aiResult.confidence >= 0.9) {
       response.autoAssign = true;
     }
 
@@ -1898,49 +1903,37 @@ async function findLocalMatch(
   description: string,
   companyId: string,
   locale: 'es' | 'en' = 'en',
-): Promise<LocalMatchResult | null> {
+  direction?: 'debit' | 'credit',
+): Promise<{ match: LocalMatchResult | null; directionConflict: boolean }> {
   const contexts = await db.entityContext.findMany({
     where: { companyId },
-    select: { pattern: true, role: true },
+    select: { pattern: true, role: true, transactionDirection: true },
   });
-
-  if (contexts.length === 0) return null;
-
   const inputTokens = tokenize(description);
-  // If description has no significant tokens, can't match
-  if (inputTokens.length === 0) return null;
-
+  if (!inputTokens.length) return { match: null, directionConflict: false };
   let bestScore = 0;
   let bestMatch: { pattern: string; role: string } | null = null;
-
+  let exactMatch: { pattern: string; role: string } | null = null;
+  let directionConflict = false;
   for (const ctx of contexts) {
     const patternTokens = tokenize(ctx.pattern);
-    if (patternTokens.length === 0) continue;
-
-    // Exact match (ignoring case) → immediate return with max confidence
-    if (ctx.pattern.toLowerCase() === description.toLowerCase()) {
-      return {
-        suggestedRole: ctx.role,
-        confidence: 0.98,
-        explanation: locale === 'es' ? 'Coincide con una relación ya guardada para esta entidad.' : `Exact match with "${ctx.pattern}" in local context`,
-      };
+    if (!patternTokens.length) continue;
+    const exact = ctx.pattern.toLowerCase() === description.toLowerCase();
+    const score = exact ? 1 : scoreTokens(inputTokens, patternTokens);
+    if (!memoryDirectionCompatible(ctx.transactionDirection, direction)) {
+      if (score >= 0.45) directionConflict = true;
+      continue;
     }
-
-    const score = scoreTokens(inputTokens, patternTokens);
-    if (score > bestScore) {
-      bestScore = score;
-      bestMatch = { pattern: ctx.pattern, role: ctx.role };
-    }
+    if (exact && !exactMatch) exactMatch = ctx;
+    if (score > bestScore) { bestScore = score; bestMatch = ctx; }
   }
-
-  if (bestMatch && bestScore >= 0.45) {
-    return {
-      suggestedRole: bestMatch.role,
-      confidence: Math.round(bestScore * 100) / 100,
-      explanation: locale === 'es' ? 'Sugerencia basada en coincidencias con entidades ya guardadas.' : `Matched "${bestMatch.pattern}" in local context (${Math.round(bestScore * 100)}%)`,
-    };
-  }
-
-  return null;
+  if (exactMatch) return { directionConflict, match: {
+    suggestedRole: exactMatch.role, confidence: 0.98,
+    explanation: locale === 'es' ? 'Coincide con una relación ya guardada para esta entidad.' : `Exact match with "${exactMatch.pattern}" in local context`,
+  } };
+  if (bestMatch && bestScore >= 0.45) return { directionConflict, match: {
+    suggestedRole: bestMatch.role, confidence: Math.round(bestScore * 100) / 100,
+    explanation: locale === 'es' ? 'Sugerencia basada en coincidencias con entidades ya guardadas.' : `Matched "${bestMatch.pattern}" in local context (${Math.round(bestScore * 100)}%)`,
+  } };
+  return { match: null, directionConflict };
 }
-

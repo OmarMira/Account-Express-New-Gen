@@ -18,6 +18,11 @@ the browser. It cannot be reused to switch providers. Loading settings preserves
 a saved model, including an old one: **Use recommended model** is an explicit
 choice, not a silent rewrite of stored configuration.
 
+Requests containing credentials, prompts or other request data must remain on
+the configured origin. A redirect to another host, port or protocol is refused.
+The configured provider still receives the context needed for the requested analysis;
+this safeguard does not make external AI processing local.
+
 ## Defaults and protocol
 
 | Provider | Recommended model | API behavior |
@@ -54,6 +59,13 @@ correct non-2xx HTTP status on a failed request.
 - [Claude compatibility](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk)
 - [OpenAI model](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 - [Gemini model](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) and [compatibility](https://ai.google.dev/gemini-api/docs/openai)
+
+## Local usage governance
+
+- `AI_DISABLED=1` prevents provider calls, including connection verification. Manual accounting remains available.
+- When `AI_DAILY_TOKEN_BUDGET` is configured, each company has a daily UTC token budget. The installation-only connection diagnostic uses a separate budget under the same configured limit.
+- Each outbound request (including retries) reserves before dispatch, and settles against actual complete provider-reported token usage, even on an error response. Unreported or incomplete usage retains the reservation conservatively; an explicit, complete zero-token report releases it.
+- An unset budget retains uncapped legacy behavior. This is token accounting, not a monetary guarantee: the provider controls billing and may report usage above the remaining allocation. Configure the provider's own spend limit if a monetary cap is required.
 
 ## Verification limits
 

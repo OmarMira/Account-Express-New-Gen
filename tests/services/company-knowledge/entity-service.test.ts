@@ -455,6 +455,22 @@ describe('proposeUpdate', () => {
     expect(result.action).toBe('update');
   });
 
+  it('records removal of a relationship in the pending proposal, without changing the entity', async () => {
+    vi.mocked(db.companyKnowledge.findUnique).mockResolvedValue(existingRecord);
+    vi.mocked(db.pendingApproval.create).mockResolvedValue(makePendingApproval({ action: 'update', knowledgeId: 'ck-1' }));
+    await entityService.proposeUpdate({
+      knowledgeId: 'ck-1', companyId: 'company-1', updates: { relationship: null }, requestedBy: 'user-1',
+    });
+    expect(db.pendingApproval.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      payload: expect.objectContaining({
+        before: expect.objectContaining({ relationship: 'owner' }),
+        after: expect.objectContaining({ relationship: null }),
+        updates: { relationship: null },
+      }),
+    }) }));
+    expect(db.companyKnowledge.update).not.toHaveBeenCalled();
+  });
+
   it('validates new metadata when provided', async () => {
     vi.mocked(db.companyKnowledge.findUnique).mockResolvedValue(
       existingRecord,

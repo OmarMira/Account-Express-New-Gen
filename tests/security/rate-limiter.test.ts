@@ -13,6 +13,7 @@ vi.mock('fs', () => ({
   readFileSync: mockReadFileSync,
 }));
 
+vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: (data: unknown) => mockAuditLogCreate({ data }) }));
 vi.mock('@/lib/db', () => ({
   db: {
     auditLog: {

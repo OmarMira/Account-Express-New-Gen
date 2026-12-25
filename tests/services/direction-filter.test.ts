@@ -1,3 +1,4 @@
+import { memoryDirectionCompatible, exactMovementDirection } from '@/lib/services/direction-filter';
 import { describe, it, expect } from 'vitest';
 import { roleIsValidForDirection, DIRECTION_THRESHOLD } from '@/lib/services/direction-filter';
 
@@ -192,5 +193,21 @@ describe('roleIsValidForDirection', () => {
       expect(result).toMatchObject({ valid: false });
       expect(result.reason).toBeTruthy();
     });
+  });
+});
+
+describe('recorded memory direction', () => {
+  it('distinguishes observed pure direction from mixed or unknown', () => {
+    expect(exactMovementDirection({ debitPct: 1, creditPct: 0 })).toBe('debit');
+    expect(exactMovementDirection({ debitPct: 0, creditPct: 1 })).toBe('credit');
+    expect(exactMovementDirection({ debitPct: 0.8, creditPct: 0.2 })).toBeUndefined();
+    expect(exactMovementDirection()).toBeUndefined();
+  });
+  it('uses explicit direction as a scope and retains legacy neutral context', () => {
+    expect(memoryDirectionCompatible('debit', 'credit')).toBe(false);
+    expect(memoryDirectionCompatible('debit', undefined)).toBe(false);
+    expect(memoryDirectionCompatible('credit', 'credit')).toBe(true);
+    expect(memoryDirectionCompatible(null, 'debit')).toBe(true);
+    expect(memoryDirectionCompatible('any', undefined)).toBe(true);
   });
 });

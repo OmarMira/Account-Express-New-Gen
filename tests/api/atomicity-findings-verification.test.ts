@@ -104,7 +104,7 @@ beforeEach(() => {
 // ═══════════════════════════════════════════════════════════════════
 // F-2: POST /api/admin/users
 // ═══════════════════════════════════════════════════════════════════
-describe('F-2: POST /api/admin/users — user persists if auditLog fails', () => {
+describe('F-2: POST /api/admin/users — user creation rolls back if auditLog fails', () => {
   const mockUser = {
     id: 'user-1', email: 'test@example.com', firstName: 'Test',
     lastName: 'User', platformRole: 'user', isActive: true,
@@ -112,13 +112,18 @@ describe('F-2: POST /api/admin/users — user persists if auditLog fails', () =>
     state: '', zipCode: '', avatar: '',
   };
 
-  it('auditLog failure does NOT roll back user creation', async () => {
+  it('auditLog failure rolls back user creation', async () => {
     // apiHandler auth → super_admin; handler → null (no existing user)
     dbMocks.userFindUnique
       .mockResolvedValueOnce({ platformRole: 'super_admin' })
       .mockResolvedValueOnce(null);
     dbMocks.userCreate.mockResolvedValue(mockUser);
     dbMocks.auditLogCreate.mockRejectedValue(new Error('auditLog failure'));
+    const tx = { user: { create: dbMocks.userCreate } };
+    let committed = false;
+    dbMocks.dbTransaction.mockImplementation(async (fn) => {
+      const value = await fn(tx); committed = true; return value;
+    });
 
     const { POST } = await import('@/app/api/admin/users/route');
     const req = new NextRequest('http://localhost/api/admin/users', {
@@ -132,25 +137,31 @@ describe('F-2: POST /api/admin/users — user persists if auditLog fails', () =>
     expect(dbMocks.userCreate).toHaveBeenCalledTimes(1);
     expect(dbMocks.auditLogCreate).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(500);
+    expect(committed).toBe(false);
   });
 });
 
 // ═══════════════════════════════════════════════════════════════════
 // F-2b: POST /api/users
 // ═══════════════════════════════════════════════════════════════════
-describe('F-2b: POST /api/users — user+membership persists if auditLog fails', () => {
+describe('F-2b: POST /api/users — user+membership rolls back if auditLog fails', () => {
   const mockNewUser = {
     id: 'user-2', email: 'invite@example.com', firstName: 'Invite',
     lastName: 'User', platformRole: 'user',
   };
 
-  it('auditLog failure does NOT roll back user+membership creation', async () => {
+  it('auditLog failure rolls back user+membership creation', async () => {
     // apiHandler auth → super_admin; handler → null (no existing user)
     dbMocks.userFindUnique
       .mockResolvedValueOnce({ platformRole: 'super_admin' })
       .mockResolvedValueOnce(null);
     dbMocks.userCreate.mockResolvedValue(mockNewUser);
     dbMocks.auditLogCreate.mockRejectedValue(new Error('auditLog failure'));
+    const tx = { user: { create: dbMocks.userCreate } };
+    let committed = false;
+    dbMocks.dbTransaction.mockImplementation(async (fn) => {
+      const value = await fn(tx); committed = true; return value;
+    });
 
     const { POST } = await import('@/app/api/users/route');
     const req = new NextRequest('http://localhost/api/users?companyId=company-1', {
@@ -171,6 +182,7 @@ describe('F-2b: POST /api/users — user+membership persists if auditLog fails',
     }));
     expect(dbMocks.auditLogCreate).toHaveBeenCalledTimes(1);
     expect(res.status).toBe(500);
+    expect(committed).toBe(false);
     expect(json.error).toBe('Internal server error');
   });
 });
@@ -254,6 +266,7 @@ describe('F-3: POST /api/onboarding/complete — JSON config desync on TX failur
 // ═══════════════════════════════════════════════════════════════════
 describe('GAP11B: POST /api/admin/companies — default module entitlements seeded in TX', () => {
   it('company creation initializes exactly 5 default CompanyModuleEntitlement rows', async () => {
+    m.auditLogCreate.mockResolvedValue({ id: 'audit-gap11b' });
     dbMocks.userFindUnique.mockResolvedValue({ platformRole: 'super_admin' });
     m.saveLogo.mockResolvedValue('/uploads/logos/gap11b-company.png');
 

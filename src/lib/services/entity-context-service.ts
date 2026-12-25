@@ -1,6 +1,8 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { db } from '@/lib/db';
 import { entityContextSchema } from '@/lib/validations/entity-context';
 import { normalizePattern } from '@/lib/services/pattern-normalizer';
+import { memoryDirectionCompatible } from '@/lib/services/direction-filter';
 
 type TxClient = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 
@@ -26,12 +28,12 @@ function stripTransactionPrefixes(s: string): string {
   return cleaned.trim();
 }
 
-export async function findContext(companyId: string, description: string) {
+export async function findContext(companyId: string, description: string, direction?: 'debit' | 'credit') {
   const normalized = normalizePattern(stripTransactionPrefixes(description));
   const contexts = await db.entityContext.findMany({
     where: { companyId },
   });
-  return contexts.find((ctx) => normalized.includes(ctx.pattern.toLowerCase())) || null;
+  return contexts.find(ctx => normalized.includes(ctx.pattern.toLowerCase()) && (direction === undefined || memoryDirectionCompatible(ctx.transactionDirection, direction))) || null;
 }
 
 export async function saveContext(data: {
@@ -45,7 +47,8 @@ export async function saveContext(data: {
   transactionDirection?: string | null;
   userDescription?: string | null;
   autoAssignedAt?: Date | null;
-}, tx?: TxClient) {
+}, tx?: TxClient): Promise<import('@prisma/client').EntityContext> {
+  if (!tx && data.userId) return db.$transaction(inner => saveContext(data, inner));
   const client = tx || db;
   const normalized = normalizePattern(stripTransactionPrefixes(data.pattern));
   const validated = entityContextSchema.parse({
@@ -92,8 +95,7 @@ export async function saveContext(data: {
 
   // Log in AuditLog if userId is provided
   if (data.userId) {
-    await client.auditLog.create({
-      data: {
+    await createAuditLogWithRetry({
         companyId: data.companyId,
         userId: data.userId,
         action: 'ENTITY_CONTEXT_ASSIGNED',
@@ -107,8 +109,7 @@ export async function saveContext(data: {
           userDescription: trimmedUserDescription ?? null,
           autoAssignedAt: data.autoAssignedAt ?? null,
         }),
-      },
-    });
+      }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
   }
 
   return context;

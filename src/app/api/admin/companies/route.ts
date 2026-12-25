@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, RouteContext } from '@/lib/api-handler';
@@ -70,16 +71,14 @@ export const POST = apiHandler(
       // Seed default module entitlements
       await initializeDefaultCompanyModuleEntitlements(tx, newCompany.id);
 
-      await tx.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           companyId: newCompany.id,
           userId,
           action: 'create_company',
           entity: 'Company',
           entityId: newCompany.id,
           details: `Created company ${newCompany.legalName} and auto-seeded chart of accounts`,
-        },
-      });
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
       return newCompany;
     });

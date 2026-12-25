@@ -321,6 +321,7 @@ describe('S22 — rules and reconciliation guards', () => {
           entityId: seed.period.id,
         },
       });
+      expect(audit.hash).toMatch(/^[a-f0-9]{64}$/);
       const details = JSON.parse(audit.details ?? '{}');
       expect(details.blockers.unmatchedCount).toBe(1);
       expect(details.blockers.unmatchedTransactionIds).toContain(tx.id);
@@ -362,6 +363,7 @@ describe('S22 — rules and reconciliation guards', () => {
           entityId: seed.period.id,
         },
       });
+      expect(audit.hash).toMatch(/^[a-f0-9]{64}$/);
       const details = JSON.parse(audit.details ?? '{}');
       expect(details.blockers.difference).toBe('500.00');
       expect(details.blockers.differenceInCents).toBe(50000);

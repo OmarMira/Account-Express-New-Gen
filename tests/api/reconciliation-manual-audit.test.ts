@@ -18,6 +18,7 @@ vi.mock('@/lib/rbac', () => ({ requireCompanyRole: vi.fn() }));
 vi.mock('@/lib/module-entitlement-guard', () => ({ requireModuleEntitlement: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ createAuditLogWithRetry: mocks.audit }));
 vi.mock('@/lib/fiscal-period-guard', () => ({ assertActiveFiscalPeriod: vi.fn() }));
+vi.mock('@/lib/accounting-operation-locks', () => ({ lockReconciliationBank: vi.fn() }));
 vi.mock('@/lib/timing', () => ({ withTiming: (fn: unknown) => fn }));
 vi.mock('@/lib/services/journal-entry.service', () => ({ JournalEntryService: {} }));
 vi.mock('@/lib/journal-chain', () => ({ appendEntryToJournalChain: vi.fn() }));

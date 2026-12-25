@@ -1787,19 +1787,24 @@ export class ImportService {
    * to THIS transaction only, so a long import can never leak a session-wide
    * statement timeout onto the pooled connection.
    *
-   * With IMPORT_STATEMENT_TIMEOUT_MS unset, nothing changes: no SET LOCAL and
-   * no transaction options are passed.
+   * Without an override, only this import transaction gets a bounded 60s
+   * budget: a measured 1,000-row import exceeded Prisma's 5s default. No
+   * SET LOCAL or global connection setting is changed in that case.
    */
   private static async inImportTransaction<T>(
     work: (tx: ImportTransactionClient) => Promise<T>,
   ): Promise<T> {
     const statementTimeoutMs = resolveImportStatementTimeoutMs();
+    const transactionTimeoutMs = statementTimeoutMs === null
+      ? DEFAULT_IMPORT_TRANSACTION_TIMEOUT_MS
+      : Math.max(statementTimeoutMs, PRISMA_DEFAULT_TRANSACTION_TIMEOUT_MS);
+    const started = performance.now();
 
     if (statementTimeoutMs === null) {
       try {
-        return await db.$transaction(work);
+        return await db.$transaction(work, { timeout: transactionTimeoutMs });
       } catch (error) {
-        throw toImportTransactionError(error);
+        throw toImportTransactionError(error, performance.now() - started, transactionTimeoutMs);
       }
     }
 
@@ -1815,10 +1820,10 @@ export class ImportService {
         // transaction budget must never be tightened below its own default (5s),
         // and a value above it lifts the budget too — otherwise a large file is
         // still killed at 5s and rolled back in full.
-        timeout: Math.max(statementTimeoutMs, PRISMA_DEFAULT_TRANSACTION_TIMEOUT_MS),
+        timeout: transactionTimeoutMs,
       });
     } catch (error) {
-      throw toImportTransactionError(error);
+      throw toImportTransactionError(error, performance.now() - started, transactionTimeoutMs);
     }
   }
 
@@ -1883,6 +1888,7 @@ export class ImportService {
 
 /** Prisma's own default interactive-transaction budget (5s). */
 const PRISMA_DEFAULT_TRANSACTION_TIMEOUT_MS = 5_000;
+const DEFAULT_IMPORT_TRANSACTION_TIMEOUT_MS = 60_000;
 
 /** The transaction client `db.$transaction(async (tx) => …)` hands to a callback. */
 type ImportTransactionClient = Parameters<Parameters<typeof db.$transaction>[0]>[0];
@@ -1891,7 +1897,8 @@ type ImportTransactionClient = Parameters<Parameters<typeof db.$transaction>[0]>
  * S2 — statement budget (ms) for the import transaction.
  *
  * Unset or invalid → `null`, meaning "apply nothing" and keep the historical
- * behavior. When set, `inImportTransaction` applies it with SET LOCAL inside
+ * statement behavior; the bounded import-specific transaction budget still applies.
+ * When set, `inImportTransaction` applies it with SET LOCAL inside
  * the import transaction only.
  */
 function resolveImportStatementTimeoutMs(): number | null {
@@ -1922,9 +1929,13 @@ function isImportTimeoutError(error: unknown): boolean {
  * untouched so the existing contracts (CONFLICT, KE_ERROR, fiscal period guard,
  * BANK_CREATION_REQUIRED, ImportAiError) keep their exact behavior.
  */
-function toImportTransactionError(error: unknown): unknown {
+function toImportTransactionError(error: unknown, elapsedMs: number, budgetMs: number): unknown {
   if (error instanceof AppError) return error;
-  if (!isImportTimeoutError(error)) return error;
+  // Prisma 7 can discard an expired transaction and report only P2028 /
+  // Transaction not found. Do not treat an early invalid transaction as timeout.
+  const expiredHandle = (error as { code?: string } | null)?.code === 'P2028' &&
+    elapsedMs >= budgetMs && /Transaction not found/i.test(String(error));
+  if (!isImportTimeoutError(error) && !expiredHandle) return error;
   return new AppError(
     503,
     'La importación excedió el tiempo máximo permitido para procesar el archivo y no se guardó ningún dato. Divida el extracto en archivos más pequeños o aumente IMPORT_STATEMENT_TIMEOUT_MS e intente nuevamente.',
@@ -1982,15 +1993,13 @@ async function persistImportPolicyObservation(params: {
   };
 
   try {
-    await db.auditLog.create({
-      data: {
+    await createAuditLogWithRetry({
         companyId,
         action: 'OPERATIONAL_POLICY_OBSERVATION',
         entity: 'BankStatement',
         entityId,
         details: JSON.stringify(payload),
-      },
-    });
+      });
   } catch {
     // Best-effort: failure does NOT degrade AVAILABLE (I8)
   }

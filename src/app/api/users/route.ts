@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { hashPassword } from '@/lib/auth';
@@ -7,6 +8,16 @@ import { validateRequest } from '@/lib/validate-request';
 import { createUserSchema } from '@/lib/validations/admin';
 import { requireCompanyRole } from '@/lib/rbac';
 import { logger } from '@/lib/logger';
+
+function assignmentRequired(request: NextRequest) {
+  const english = request.headers.get('x-locale')?.startsWith('en');
+  return NextResponse.json({
+    error: english
+      ? 'Unable to create the account. Ask the global administrator to review the user assignment.'
+      : 'No se pudo crear la cuenta. Solicitá al administrador general que revise la asignación del usuario.',
+    code: 'USER_ASSIGNMENT_REQUIRED',
+  }, { status: 409 });
+}
 
 /**
  * GET /api/users?companyId=xxx — List users in a company
@@ -83,94 +94,59 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       );
     }
 
-    // Check if user already exists
+    // Creating an account in one company does not authorize adding an existing
+    // identity. The existing platform-admin assignment flow handles that action.
     const existingUser = await db.user.findUnique({
       where: { email: email.toLowerCase().trim() },
+      select: { id: true },
     });
-
-    if (existingUser) {
-      // Check if already a member of this company
-      const existingMembership = await db.companyMember.findFirst({
-        where: { userId: existingUser.id, companyId },
-      });
-
-      if (existingMembership) {
-        return NextResponse.json(
-          { error: 'This user is already a member of this company' },
-          { status: 409 },
-        );
-      }
-
-      // Add existing user to company
-      await db.companyMember.create({
-        data: {
-          userId: existingUser.id,
-          companyId,
-          role: role || 'company_admin',
-        },
-      });
-
-      await db.auditLog.create({
-        data: {
-          companyId,
-          userId,
-          action: 'invite_existing_user',
-          entity: 'CompanyMember',
-          details: `Added existing user ${existingUser.email} to company`,
-        },
-      });
-
-      return NextResponse.json(
-        {
-          message: 'Existing user added to company',
-          user: {
-            id: existingUser.id,
-            email: existingUser.email,
-            firstName: existingUser.firstName,
-            lastName: existingUser.lastName,
-            role: existingUser.platformRole,
-          },
-        },
-        { status: 201 },
-      );
-    }
-
+    if (existingUser) return assignmentRequired(request);
     // Create new user + membership in a transaction
     const passwordHash = await hashPassword(password);
 
-    const newUser = await db.user.create({
-      data: {
-        email: email.toLowerCase().trim(),
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        passwordHash,
-        platformRole: 'user',
-        companyMemberships: {
-          create: {
-            companyId,
-            role: role || 'company_admin',
+    const newUser = await db.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          email: email.toLowerCase().trim(),
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          passwordHash,
+          platformRole: 'user',
+          emailVerifiedAt: null,
+          legacyUser: false,
+          companyMemberships: {
+            create: {
+              companyId,
+              role: role || 'company_admin',
+            },
           },
         },
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        platformRole: true,
-      },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          platformRole: true,
+        },
+      });
+      await createAuditLogWithRetry({
+          companyId,
+          userId,
+          action: 'create_user',
+          entity: 'User',
+          entityId: newUser.id,
+          details: `Created user ${newUser.email}`,
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+      return newUser;
+    }).catch((error: unknown) => {
+      // Concurrent creation may win after the lookup. Do not reveal its profile
+      // or attach a membership on the duplicate path.
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        return null;
+      }
+      throw error;
     });
-
-    await db.auditLog.create({
-      data: {
-        companyId,
-        userId,
-        action: 'create_user',
-        entity: 'User',
-        entityId: newUser.id,
-        details: `Created user ${newUser.email}`,
-      },
-    });
+    if (!newUser) return assignmentRequired(request);
 
     return NextResponse.json(
       {

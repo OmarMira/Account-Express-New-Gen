@@ -18,7 +18,8 @@ import { Prisma } from '@prisma/client';
 import { assertSafeCents, toCents, toMoneyNumber } from '@/lib/money';
 import { MemoryProposalSchema, type MemoryProposal } from '@/lib/assistant-memory-proposal';
 import { AppError } from '@/lib/api-error';
-import { assertAiCallAllowed, extractTotalTokens, reserveAiCall, settleAiCall } from '@/lib/ai-quota';
+import { assertAiCallAllowed } from '@/lib/ai-quota';
+import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
 
 /**
  * S3 — a Prisma.Decimal quotient (`aggregate._avg`) is not a ledger amount: it
@@ -909,7 +910,7 @@ async function callAI(
   for (let m = 0; m < modelsToTry.length; m++) {
     if (m > 0) await assertAiCallAllowed(companyId, undefined, { failClosedOnStorageError: true });
     const currentModel = modelsToTry[m];
-    const reservation = await reserveAiCall(companyId);
+
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000); // 12s timeout por intento
 
@@ -921,7 +922,7 @@ async function callAI(
 
       logger.info('Trying AI model', { model: currentModel });
 
-      const response = await safeFetch(`${baseUrl}/chat/completions`, {
+      const response = await fetchWithAiQuota(companyId, safeFetch, `${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -952,7 +953,7 @@ async function callAI(
       }
 
       const data = await response.json();
-      await settleAiCall(reservation, extractTotalTokens(data));
+
       const parsed = AIResponseSchema.safeParse(data);
       if (!parsed.success) {
         logger.error('AI response parse error', { zodError: parsed.error });

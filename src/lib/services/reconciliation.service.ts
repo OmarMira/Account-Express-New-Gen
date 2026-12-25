@@ -5,6 +5,7 @@ import { NotFoundError, ValidationError } from '@/lib/api-error';
 import { CreateReconciliationInput } from '@/lib/validations/reconciliation';
 import { withTiming } from '@/lib/timing';
 import { assertActiveFiscalPeriod } from '@/lib/fiscal-period-guard';
+import { lockReconciliationBank } from '@/lib/accounting-operation-locks';
 import { validateSemanticDirection } from '@/lib/semantic-validator';
 import { JournalEntryService } from '@/lib/services/journal-entry.service';
 import { appendEntryToJournalChain } from '@/lib/journal-chain';
@@ -41,6 +42,11 @@ export class ReconciliationService {
     const warnings: string[] = [];
 
     await db.$transaction(async (tx) => {
+      await lockReconciliationBank(tx, companyId, bankAccountId);
+      if (periodId && !await tx.reconciliationPeriod.findFirst({
+        where: { id: periodId, companyId, bankAccountId, status: 'open' },
+        select: { id: true },
+      })) throw new ValidationError('Open reconciliation period not found');
       // Batch fetch all needed GL accounts before loop — elimina N+1
       const allGlAccountIds = new Set<string>();
       for (const txn of transactions) {
@@ -57,7 +63,7 @@ export class ReconciliationService {
           ? new Map(
               (
                 await tx.glAccount.findMany({
-                  where: { id: { in: Array.from(allGlAccountIds) }, companyId },
+                  where: { id: { in: Array.from(allGlAccountIds) }, companyId, isActive: true },
                 })
               ).map((a) => [a.id, a]),
             )
@@ -89,7 +95,7 @@ export class ReconciliationService {
         }
 
         // Verify that the transaction date is in an active fiscal period
-        await assertActiveFiscalPeriod(companyId, bankTx.date);
+        await assertActiveFiscalPeriod(companyId, bankTx.date, tx);
 
         const txnWarnings: string[] = [];
         const updateData: Record<string, unknown> = {
@@ -205,13 +211,13 @@ export class ReconciliationService {
           if (txn.splits && txn.splits.length > 0) {
             // Validate splits before creating the entry.
             // S3: the split total and its comparison against the bank amount are
-            // computed in integer cents (unchanged tolerance: |diff| > 0.01).
+            // computed in exact integer cents; a one-cent mismatch is not balanced.
             const bankAmountCents = Math.abs(toCents(bankTx.amount));
             const splitSumCents = txn.splits.reduce(
               (total, sp) => sumCents(total, Math.abs(toCents(sp.amount))),
               0,
             );
-            if (Math.abs(sumCents(splitSumCents, -bankAmountCents)) > 1) {
+            if (splitSumCents !== bankAmountCents) {
               throw new ValidationError(
                 `Split amounts sum to ${fromCents(splitSumCents).toFixed(2)} but transaction amount is ${fromCents(bankAmountCents).toFixed(2)}`,
               );
@@ -232,7 +238,7 @@ export class ReconciliationService {
 
             // The split side lines
             for (const split of txn.splits) {
-              const splitAmount = Math.abs(split.amount);
+              const splitAmount = fromCents(Math.abs(toCents(split.amount)));
               lines.push({
                 glAccountId: split.glAccountId,
                 description: split.description || description,

@@ -121,7 +121,7 @@ const created = await db.user.findUnique({
     expect(created?.companyMemberships[0]?.role).toBe('viewer');
   });
 
-  it('W2.2: invite existing user does NOT change User.role', async () => {
+  it('W2.2: existing identity requires the global assignment flow, preserving User.role', async () => {
     const { company, token } = await asCompanyAdmin('rc22-inviter2@example.com');
     const existing = await db.user.create({
       data: {
@@ -156,7 +156,9 @@ const after = await db.user.findUnique({
     });
     log('W2.2 status:', res.status, '| global preserved:', after?.platformRole, '| membership:', after?.companyMemberships.at(-1)?.role);
     expect(after?.platformRole).toBe('super_admin');
-    expect(after?.companyMemberships.at(-1)?.role).toBe('employee');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: 'USER_ASSIGNMENT_REQUIRED' });
+    expect(after?.companyMemberships).toHaveLength(0);
   });
 });
 

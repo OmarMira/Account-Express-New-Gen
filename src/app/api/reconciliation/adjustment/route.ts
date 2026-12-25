@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
@@ -46,7 +47,8 @@ export const POST = apiHandler(async (request: NextRequest) => {
     return NextResponse.json({ error: 'Amount must be greater than zero' }, { status: 400 });
   }
 
-  // Verify that the adjustment date is in an active fiscal period
+
+  // Early rejection preserves the existing response contract; the authoritative check is inside the transaction.
   await assertActiveFiscalPeriod(companyId, date);
 
   // Verify bank account
@@ -60,8 +62,8 @@ export const POST = apiHandler(async (request: NextRequest) => {
 
   // Verify GL accounts belong to company
   const [debitAccount, creditAccount] = await Promise.all([
-    db.glAccount.findFirst({ where: { id: debitAccountId, companyId } }),
-    db.glAccount.findFirst({ where: { id: creditAccountId, companyId } }),
+    db.glAccount.findFirst({ where: { id: debitAccountId, companyId, isActive: true } }),
+    db.glAccount.findFirst({ where: { id: creditAccountId, companyId, isActive: true } }),
   ]);
 
   if (!debitAccount || !creditAccount) {
@@ -73,6 +75,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
   // JH2 writer #9: adjustment entry reaches POSTED at creation; entry,
   // chain append and audit log now share one transactional boundary.
   const adjEntry = await db.$transaction(async (tx) => {
+    await assertActiveFiscalPeriod(companyId, date, tx);
     const entry = await tx.journalEntry.create({
       data: {
         companyId,
@@ -108,8 +111,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
     }
 
     // Audit log
-    await tx.auditLog.create({
-      data: {
+    await createAuditLogWithRetry({
         companyId,
         userId,
         action: 'reconciliation_adjustment',
@@ -123,8 +125,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
           amount,
           notes,
         }),
-      },
-    });
+      }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
     return entry;
   });
 

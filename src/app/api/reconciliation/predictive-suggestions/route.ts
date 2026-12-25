@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
@@ -34,15 +35,13 @@ export const GET = apiHandler(async (req: NextRequest) => {
   const suggestions = await generateSuggestions(companyId, bankAccountId);
 
   // Auditoría de sugerencias mostradas
-  await db.auditLog.create({
-    data: {
+  await createAuditLogWithRetry({
       companyId,
       action: config.auditActions.shown,
       entity: 'Company',
       entityId: companyId,
       details: JSON.stringify({ count: suggestions.length, threshold: config.confidenceThreshold }),
-    },
-  });
+    });
 
   return NextResponse.json({ suggestions, generatedAt: new Date().toISOString() });
 });

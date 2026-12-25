@@ -13,6 +13,7 @@ const state = {
   tokens: [] as Array<Record<string, unknown>>,
   sessions: [] as Array<Record<string, unknown>>,
   audits: [] as Array<Record<string, unknown>>,
+  beforeClaim: undefined as (() => Promise<void>) | undefined,
 };
 
 vi.mock('@/lib/db', () => {
@@ -50,7 +51,14 @@ vi.mock('@/lib/db', () => {
       );
     },
     updateMany: async ({ where, data }: any) => {
-      const row = state.tokens.find((t) => t.id === where.id && !t.usedAt);
+      if (state.beforeClaim) {
+        const beforeClaim = state.beforeClaim;
+        state.beforeClaim = undefined;
+        await beforeClaim();
+      }
+      const row = state.tokens.find((t) => t.id === where.id && !t.usedAt &&
+        (!where.tokenHash || t.tokenHash === where.tokenHash) &&
+        (t.expiresAt as Date) > new Date());
       if (!row) return { count: 0 };
       Object.assign(row, data);
       return { count: 1 };
@@ -102,7 +110,7 @@ beforeEach(() => {
   state.users = [{ ...OWNER }, { ...ORDINARY }, { ...UNVERIFIED }];
   state.tokens = [];
   state.sessions = [];
-  state.audits = [];
+  state.audits = []; state.beforeClaim = undefined;
 });
 
 describe('eligible account only (S4)', () => {
@@ -153,6 +161,19 @@ describe('single use and session closure (S6, S7)', () => {
     expect(userId).toBe(OWNER.id);
     expect(state.users.find((u) => u.id === OWNER.id)!.passwordHash).toBe('new-hash');
     expect(state.sessions).toEqual([{ deletedFor: OWNER.id }]);
+  });
+
+  it('cannot consume an old token replaced between reading and claiming it', async () => {
+    const first = await issueResetToken('owner@example.com');
+    let replacement: string | undefined;
+    state.beforeClaim = async () => {
+      replacement = (await issueResetToken('owner@example.com'))!.token;
+    };
+    expect(await consumeResetToken(first!.token, 'old-hash')).toBeNull();
+    expect(state.users[0].passwordHash).toBeUndefined();
+    expect(state.sessions).toHaveLength(0);
+    expect(await findUsableResetToken(replacement)).not.toBeNull();
+    expect(await consumeResetToken(replacement, 'new-hash')).toBe(OWNER.id);
   });
 
   it('rejects a replay without touching the password or sessions', async () => {

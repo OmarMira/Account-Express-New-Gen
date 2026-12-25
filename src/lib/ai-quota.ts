@@ -105,9 +105,9 @@ export async function reserveAiCall(companyId: string, now: Date = new Date()): 
 }
 
 /** Settle only a verified reservation; unknown usage deliberately keeps it. */
-export async function settleAiCall(reservation: AiCallReservation, tokens: number): Promise<void> {
+export async function settleAiCall(reservation: AiCallReservation, tokens: number, verifiedZero = false): Promise<void> {
   if (reservation.key === null) return recordAiTokenUsage(reservation.companyId, tokens, reservation.now);
-  if (!Number.isSafeInteger(tokens) || tokens <= 0) return;
+  if (!Number.isSafeInteger(tokens) || tokens < 0 || (tokens === 0 && !verifiedZero)) return;
   const key = reservation.key;
   try {
     await db.$transaction(async (tx) => {

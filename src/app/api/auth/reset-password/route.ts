@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler } from '@/lib/api-handler';
 import { hashPassword } from '@/lib/auth';
 import { passwordSchema } from '@/lib/validations/auth';
-import { auditPasswordReset, auditPasswordResetCompleted, consumeResetToken } from '@/lib/password-reset';
+import { auditPasswordReset, auditPasswordResetCompleted, consumeResetToken, findUsableResetToken } from '@/lib/password-reset';
 
 /** One generic refusal for unknown, expired and already used tokens. */
 const GENERIC_FAILURE = 'El enlace no es válido o expiró. Solicitá uno nuevo.';
@@ -19,8 +19,12 @@ export const POST = apiHandler(
       );
     }
 
-    const passwordHash = await hashPassword(parsed.data);
-    const userId = await consumeResetToken(token, passwordHash);
+    // Reject unusable tokens before expensive password hashing. This read is not
+    // authorization: consumeResetToken still claims the exact token atomically.
+    const usable = await findUsableResetToken(token);
+    const userId = usable
+      ? await consumeResetToken(token, await hashPassword(parsed.data))
+      : null;
     if (!userId) {
       await auditPasswordReset('PASSWORD_RESET_REJECTED', 'unknown', 'invalid, expired or used token');
       return NextResponse.json({ error: GENERIC_FAILURE }, { status: 400 });

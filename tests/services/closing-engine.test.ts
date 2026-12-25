@@ -12,18 +12,22 @@ vi.mock('@/lib/db', () => ({
       const createEntry = vi.fn().mockResolvedValue({ id: 'entry-1' });
       txEntryCreate.push(createEntry);
       return cb({
-        journalEntry: { create: createEntry },
-        fiscalPeriod: { updateMany: vi.fn().mockResolvedValue({ count: 8 }) },
+        journalEntry: { create: createEntry, findFirst: vi.fn().mockResolvedValue(null) },
+        auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        fiscalPeriod: { findMany: db.fiscalPeriod.findMany, updateMany: vi.fn().mockResolvedValue({ count: 8 }) },
         // S23h: executeYearClose refreshes GlAccount.balance for every closed
         // account inside the same transaction via
         // JournalEntryService.recalculateBalance. This file asserts the closing
         // math, not the balance refresh, so the account is debit-normal and its
         // recalculated total is zero.
         glAccount: {
+          findMany: db.glAccount.findMany, findFirst: db.glAccount.findFirst,
           findUnique: vi.fn().mockResolvedValue({ normalBalance: 'debit', companyId: 'c1' }),
           update: vi.fn().mockResolvedValue({}),
         },
         journalLine: {
+          groupBy: db.journalLine.groupBy,
           aggregate: vi.fn().mockResolvedValue({ _sum: { debit: 0, credit: 0 } }),
         },
       });
@@ -196,6 +200,19 @@ describe('executeYearClose — core closing logic', () => {
     const lines = entryData.data.lines.create as any[];
     expect(lines.length).toBe(2); // expense-1 + retained earnings
     expect(lines.find((l: any) => l.glAccountId === 'exp-2')).toBeUndefined();
+  });
+
+  it('closes a one-cent residual instead of discarding it', async () => {
+    vi.mocked(db.glAccount.findMany).mockResolvedValue([
+      makeAcc({ id: 'exp-cent', code: '5010', accountType: 'expense', normalBalance: 'debit' }),
+    ]);
+    mockTotals({ 'exp-cent': { debit: 10.01, credit: 10 } });
+    await executeYearClose('c1', 2024, BASE_CONFIG);
+    const lines = txEntryCreate[0].mock.calls[0][0].data.lines.create;
+    expect(lines).toEqual([
+      expect.objectContaining({ glAccountId: 'exp-cent', debit: 0, credit: 0.01 }),
+      expect.objectContaining({ glAccountId: 'closing-acc', debit: 0.01, credit: 0 }),
+    ]);
   });
 
   it('transfers net loss as DEBIT to retained earnings', async () => {

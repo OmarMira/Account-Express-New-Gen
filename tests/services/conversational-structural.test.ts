@@ -21,7 +21,7 @@ vi.mock('@/lib/ai-config', () => ({
 }));
 
 vi.mock('@/lib/ai-quota', () => ({
-  assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), extractTotalTokens: () => 0,
+  assertAiCallAllowed: vi.fn(), recordAiTokenUsage: vi.fn(), reserveAiCall: vi.fn(async () => ({ key: null })), settleAiCall: vi.fn(), extractTotalTokens: () => 0,
 }));
 
 vi.mock('@/lib/security/safe-fetch', () => ({

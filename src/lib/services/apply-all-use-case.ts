@@ -270,8 +270,7 @@ async function persistOperationalPolicyObservationBestEffort(
   },
 ): Promise<void> {
   try {
-    await db.auditLog.create({
-      data: {
+    await createAuditLogWithRetry({
         companyId: params.companyId,
         action: 'OPERATIONAL_POLICY_OBSERVATION',
         entity: 'ApplyAllBatch',
@@ -291,8 +290,7 @@ async function persistOperationalPolicyObservationBestEffort(
             trustPolicy: 'INCLUDE_LEGACY_IMPORT',
           },
         }),
-      },
-    });
+      });
   } catch {
     // best-effort — I9: failure does not degrade AVAILABLE
   }

@@ -8,7 +8,7 @@ export function clusterWithConfirmedIdentities(
   identities: ConfirmedIdentityRecord[],
   clusterExtras?: { includeMatchedTransactionIds?: boolean },
 ): IdentityGroupedCandidate[] {
-  const options = { mode: 'exact' as const, extraNumberStrip: true, smartFrequency: true };
+  const options = { mode: 'exact' as const, preserveIdentityName: true, smartFrequency: true };
   const confirmed: IdentityGroupedCandidate[] = [];
   const unresolved: Parameters<typeof clusterCandidates>[0] = [];
   for (const transaction of transactions) {
@@ -23,8 +23,8 @@ export function clusterWithConfirmedIdentities(
 
     else unresolved.push(transaction);
   }
-  // Preserve the detector's historical behavior only for unresolved movements;
-  // never attach confirmed identity to their already-normalized clusters.
+  // Unresolved movements remain advisory, grouped by the extracted name without
+  // dropping significant digits or punctuation. They never inherit a confirmed identity.
   const legacy = clusterCandidates(unresolved, config, {
     ...options,
     ...(clusterExtras?.includeMatchedTransactionIds ? { includeMatchedTransactionIds: true } : {}),

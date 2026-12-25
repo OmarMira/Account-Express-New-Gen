@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
@@ -149,29 +150,30 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
       return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
     }
 
-    const updated = await db.company.update({
-      where: { id: companyId },
-      data: updateData,
-      select: {
-        id: true,
-        legalName: true,
-        taxId: true,
-        address: true,
-        phone: true,
-        email: true,
-      },
-    });
+    const updated = await db.$transaction(async (tx) => {
+      const updated = await tx.company.update({
+        where: { id: companyId },
+        data: updateData,
+        select: {
+          id: true,
+          legalName: true,
+          taxId: true,
+          address: true,
+          phone: true,
+          email: true,
+        },
+      });
 
-    // Log audit
-    await db.auditLog.create({
-      data: {
-        companyId,
-        userId,
-        action: 'update_company_settings',
-        entity: 'Company',
-        entityId: companyId,
-        details: JSON.stringify(updateData),
-      },
+      // Log audit
+      await createAuditLogWithRetry({
+          companyId,
+          userId,
+          action: 'update_company_settings',
+          entity: 'Company',
+          entityId: companyId,
+          details: JSON.stringify(updateData),
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+      return updated;
     });
 
     companySettingsCache.invalidate(companyId);

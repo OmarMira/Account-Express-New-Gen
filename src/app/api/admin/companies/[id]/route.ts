@@ -92,20 +92,21 @@ export const PUT = apiHandler(
       data.logo = newLogoPath === '' ? null : newLogoPath;
     }
 
-    const company = await db.company.update({
-      where: { id },
-      data,
-    });
+    const company = await db.$transaction(async (tx) => {
+      const company = await tx.company.update({
+        where: { id },
+        data,
+      });
 
-    await db.auditLog.create({
-      data: {
-        companyId: company.id,
-        userId,
-        action: 'update_company',
-        entity: 'Company',
-        entityId: company.id,
-        details: `Updated company ${company.legalName}`,
-      },
+      await createAuditLogWithRetry({
+          companyId: company.id,
+          userId,
+          action: 'update_company',
+          entity: 'Company',
+          entityId: company.id,
+          details: `Updated company ${company.legalName}`,
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
+      return company;
     });
 
     return NextResponse.json({ company });

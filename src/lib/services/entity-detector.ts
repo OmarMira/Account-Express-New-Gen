@@ -218,6 +218,8 @@ export interface ClusterOptions {
   minLength?: number;
   smartFrequency?: boolean;
   extraNumberStrip?: boolean;
+  /** Identity review must preserve the extracted name, including significant digits. */
+  preserveIdentityName?: boolean;
   requireRole?: boolean;
   includeMatchedTransactionIds?: boolean;
 }
@@ -280,7 +282,7 @@ function clusterExact(
     let cleaned = sanitizeDescription(tx.description, config);
 
     // Apply extraNumberStrip BEFORE extraction if enabled
-    if (options?.extraNumberStrip) {
+    if (options?.extraNumberStrip && !options.preserveIdentityName) {
       cleaned = cleaned.replace(/\b\d[\d.,\/-]*\b/g, '').replace(/\s{2,}/g, ' ').trim();
     }
 
@@ -293,8 +295,11 @@ function clusterExact(
     if (ignorePatterns.some((p) => new RegExp(`\\b${p}\\b`, 'i').test(nameUpper))) continue;
     if (stopWords.some((sw) => nameUpper === sw.toUpperCase())) continue;
 
-    // Normalized key for exact matching (numbers always stripped, then canonical normalization)
-    const key = normalizePattern(name.replace(/\b\d[\d.,\/-]*\b/g, ''));
+    // Identity review keeps names distinct unless only case or whitespace differs.
+    // Legacy behavioral grouping retains its existing normalized key.
+    const key = options?.preserveIdentityName
+      ? name.trim().replace(/\s+/g, ' ').toUpperCase()
+      : normalizePattern(name.replace(/\b\d[\d.,\/-]*\b/g, ''));
 
     if (!key) continue; // skip if key is empty after stripping
 

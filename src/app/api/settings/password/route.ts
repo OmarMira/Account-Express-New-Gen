@@ -1,3 +1,4 @@
+import { createAuditLogWithRetry } from '@/lib/audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { verifyPassword, hashPassword } from '@/lib/auth';
@@ -60,14 +61,12 @@ export const POST = apiHandler(
       });
 
       // Log audit
-      await tx.auditLog.create({
-        data: {
+      await createAuditLogWithRetry({
           userId,
           action: 'change_password',
           entity: 'User',
           entityId: userId,
-        },
-      });
+        }, tx as unknown as NonNullable<Parameters<typeof createAuditLogWithRetry>[1]>, 1);
 
       await deleteAllUserSessions(userId, tx);
     });

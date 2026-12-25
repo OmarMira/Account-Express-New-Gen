@@ -14,7 +14,7 @@ import { POST } from '@/app/api/ai-assistant/route';
 import { AppError } from '@/lib/api-error';
 const call = () => POST(new NextRequest('http://localhost/api/ai-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'Review synthetic transactions', companyId: 'synthetic-company' }) }), { params: Promise.resolve({}) });
 const tool = (name: string, args: unknown) => ({ choices: [{ message: { role: 'assistant', tool_calls: [{ id: 'call-1', type: 'function', function: { name, arguments: JSON.stringify(args) } }] } }] });
-const reply = { choices: [{ message: { role: 'assistant', content: 'Done' } }] };
+const reply = { choices: [{ message: { role: 'assistant', content: 'Done' } }], usage: { total_tokens: 12 } };
 beforeEach(() => { vi.clearAllMocks(); mocks.role.mockResolvedValue(undefined); mocks.gate.mockResolvedValue(undefined); mocks.record.mockResolvedValue(undefined); mocks.reserve.mockResolvedValue({ companyId: 'synthetic-company', id: 'reservation' }); mocks.settle.mockResolvedValue(undefined); mocks.find.mockResolvedValue([]); mocks.updateMany.mockResolvedValue({ count: 0 }); });
 
 describe('assistant memory trust boundary', () => {

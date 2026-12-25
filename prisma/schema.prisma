@@ -608,6 +608,8 @@ model AuditLog {
   /// S17c: the chain tail is the member no other row links to, selected with a
   /// NOT EXISTS membership test on `previousHash` (src/lib/audit.ts).
   @@index([previousHash])
+  /// Index both sides of the chain-tail anti-join; no change to seal semantics.
+  @@index([hash])
 }
 
 model Session {

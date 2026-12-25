@@ -85,6 +85,7 @@ export async function aiFallback(
   let aiResult;
   try {
     aiResult = await parseFn(description, description, {
+      companyId,
       apiKey: aiConfig.apiKey,
       baseUrl: aiConfig.baseUrl,
       model: aiConfig.model,

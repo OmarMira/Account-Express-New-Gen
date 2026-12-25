@@ -9,6 +9,8 @@ interface HitInfo {
 export class RateLimiter {
   private ipHits = new Map<string, HitInfo>();
   private emailHits = new Map<string, HitInfo>();
+  // In-flight password checks count toward the limit before expensive work starts.
+  private pendingLogin = new Map<string, number>();
 
   constructor(
     private ipLimit: number = 5,
@@ -76,7 +78,7 @@ export class RateLimiter {
         this.ipHits.set(ip, ipInfo);
       }
 
-      if (ipInfo.count >= this.ipLimit) {
+      if (ipInfo.count + (this.pendingLogin.get(`ip:${ip}`) ?? 0) >= this.ipLimit) {
         return { success: false, limitType: 'ip', resetTime: ipInfo.resetTime };
       }
     }
@@ -90,12 +92,31 @@ export class RateLimiter {
         this.emailHits.set(normalizedEmail, emailInfo);
       }
 
-      if (emailInfo.count >= this.emailLimit) {
+      if (emailInfo.count + (this.pendingLogin.get(`email:${normalizedEmail}`) ?? 0) >= this.emailLimit) {
         return { success: false, limitType: 'email', resetTime: emailInfo.resetTime };
       }
     }
 
     return { success: true };
+  }
+
+  /** Synchronous check and reservation; only a failed check consumes a lasting attempt. */
+  public reserveLogin(ip: string | null, email: string): ((success: boolean) => void) | null {
+    if (!this.check(ip, email).success) return null;
+    const keys = [`email:${email.trim().toLowerCase()}`, ...(ip === null ? [] : [`ip:${ip}`])];
+    for (const key of keys) this.pendingLogin.set(key, (this.pendingLogin.get(key) ?? 0) + 1);
+    let finished = false;
+    return (success) => {
+      if (finished) return;
+      finished = true;
+      for (const key of keys) {
+        const remaining = (this.pendingLogin.get(key) ?? 0) - 1;
+        if (remaining > 0) this.pendingLogin.set(key, remaining);
+        else this.pendingLogin.delete(key);
+      }
+      if (success) this.reset(null, email);
+      else this.increment(ip, email);
+    };
   }
 
   public increment(ip: string | null, email?: string): void {
@@ -138,6 +159,7 @@ export class RateLimiter {
   public clear(): void {
     this.ipHits.clear();
     this.emailHits.clear();
+    this.pendingLogin.clear();
   }
 }
 
