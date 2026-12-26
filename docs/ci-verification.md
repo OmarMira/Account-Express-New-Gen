@@ -1,6 +1,10 @@
 # Verificación de CI aislada / Isolated CI verification
 
-## Resultado vigente — 25/12/2026, 15:42 EST
+## Actualización Sentry (25/12/2026, 20:02 EST)
+
+- El punto 1.2 se reabrió y queda configurado en local: [prueba real de recepción y privacidad](sentry-privacidad.md). El resultado CI anterior se conserva como evidencia de la base previa a esta modificación.
+
+## Resultado previo - 25/12/2026, 15:42 EST
 
 - **CI integral:** [51832689075](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`. Seguridad, Prisma, TypeScript, ESLint, compilación y 7.160 pruebas principales + 170 especializadas: **7.330 aprobadas, 0 fallidas, 29 omitidas** (no se consideran aprobadas).
 - **Bloques 1–4:** verificados dentro del alcance de la CI y pruebas aisladas por punto; Sentry (1.2) permanece postergado sin cambios.

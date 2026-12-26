@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { sentryIngestOrigin } from './lib/sentry-privacy';
 
 /** Read per request so a process started in one mode cannot leak another's policy. */
 function isDevMode(): boolean {
@@ -71,6 +72,8 @@ function nonceForRequest(): string | null {
 
 function getSecurityHeaders(nonce: string | null = null): Record<string, string> {
   const extraSources = process.env.CSP_SOURCES ? ` ${process.env.CSP_SOURCES}` : '';
+  const sentryOrigin = sentryIngestOrigin(process.env.NEXT_PUBLIC_SENTRY_DSN);
+  const diagnosticSource = sentryOrigin ? ` ${sentryOrigin}` : '';
   return {
     'Content-Security-Policy': [
       "default-src 'self'",
@@ -78,7 +81,7 @@ function getSecurityHeaders(nonce: string | null = null): Record<string, string>
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
-      `connect-src 'self'${extraSources}`,
+      `connect-src 'self'${extraSources}${diagnosticSource}`,
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",

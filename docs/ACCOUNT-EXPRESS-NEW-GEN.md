@@ -193,7 +193,7 @@ Los casos omitidos no se cuentan como aprobados. El laboratorio no usó datos co
 
 ### 10.5. Estado de la auditoría integral
 
-- [x] Bloque 1: limpieza y protecciones aisladas; Sentry postergado.
+- [x] Bloque 1: limpieza y protecciones aisladas; Sentry configurado y verificado con [privacidad y activación](sentry-privacidad.md).
 - [x] Bloque 2: formulario, aislamiento de sesión, privacidad de IA, memoria e identidad.
 - [x] Bloque 3: autenticación, recuperación, permisos y consumo de IA.
 - [x] Bloque 4: exactitud monetaria, operaciones atómicas, auditoría y rendimiento.

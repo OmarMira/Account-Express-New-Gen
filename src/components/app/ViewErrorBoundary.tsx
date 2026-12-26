@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { logger } from '@/lib/logger';
+import { reportSentryException } from '@/lib/sentry-report';
 import { useLanguageStore } from '@/store/language-store';
 
 interface Props {
@@ -27,6 +28,7 @@ export class ViewErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    reportSentryException(error);
     const componentStack = errorInfo.componentStack;
     logger.error('ViewErrorBoundary caught an error:', {
       error: String(error),
