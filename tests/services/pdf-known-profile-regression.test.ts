@@ -51,6 +51,7 @@ describe('synthetic known PDF formats remain independent of AI configuration', (
   it.each(['01-31','02-28','03-31','04-30','05-30'])('parses invented %s statement without AI or writes', async (month) => {
     const result = await parsePDF(syntheticBoaStatement(month));
     expect(result.transactions).toHaveLength(month === '03-31' ? 54 : 12);
+    expect(result.accountNo).toBe('0000 0000 1234');
     expect(result.transactions.every(row => row.date.toISOString().endsWith('T00:00:00.000Z'))).toBe(true);
     if (month === '03-31') expect(result.transactions.some(row => row.reference === SYNTHETIC_BOA_REFERENCE)).toBe(true);
     expect(result.mathValid).toBe(true);

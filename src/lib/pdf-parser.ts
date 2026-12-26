@@ -511,7 +511,20 @@ function extractMetadataWithProfile(fullText: string, profile: BankProfileTyped,
   for (const rule of meta.accountNumber || []) {
     const match = matcher(rule.regex, 'i').exec(fullText);
     if (match && match[rule.captureGroup]) {
-      accountNo = match[rule.captureGroup]!.trim().replace(/\s+/g, ' ');
+      let captured = match[rule.captureGroup]!;
+      // A legacy or learned numeric pattern can include the first component of
+      // the date on the next physical line (e.g. account + newline + "01/31/2025").
+      // Remove only that proven date fragment; keep genuinely wrapped identifiers.
+      const matchedText = match[0] ?? '';
+      const matchStart = fullText.indexOf(matchedText);
+      const captureStart = matchedText.lastIndexOf(captured);
+      if (matchStart >= 0 && captureStart >= 0 && /\r?\n[ \t]*\d{1,2}[ \t]*$/.test(captured)) {
+        const captureEnd = matchStart + captureStart + captured.length;
+        if (/^\/\d{1,2}\/\d{2,4}\b/.test(fullText.slice(captureEnd, captureEnd + 12))) {
+          captured = captured.replace(/\r?\n[ \t]*\d{1,2}[ \t]*$/, '');
+        }
+      }
+      accountNo = captured.trim().replace(/\s+/g, ' ');
       break;
     }
   }

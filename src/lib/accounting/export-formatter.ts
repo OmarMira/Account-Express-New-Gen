@@ -1,4 +1,5 @@
 import type { FlowTransaction } from '../../types/accounting-flow';
+import { csvCell } from '../csv-cell';
 
 export function formatFlowToCSV(transactions: FlowTransaction[], companyName: string): string {
   const headers = [
@@ -13,21 +14,16 @@ export function formatFlowToCSV(transactions: FlowTransaction[], companyName: st
     'Compañía',
   ];
 
-  const escapeCSV = (val: string) => {
-    const escaped = val.replace(/"/g, '""');
-    return `"${escaped}"`;
-  };
-
   const rows = transactions.map((t) => [
-    t.id,
+    csvCell(t.id),
     t.date,
-    escapeCSV(t.description),
-    escapeCSV(t.account),
-    t.accountCode,
+    csvCell(t.description),
+    csvCell(t.account),
+    csvCell(t.accountCode),
     t.amount.toFixed(2),
     t.type === 'inflow' ? 'Entrada' : 'Salida',
     t.source === 'journal' ? 'Asiento Contable' : 'Transacción Bancaria',
-    escapeCSV(companyName),
+    csvCell(companyName),
   ]);
 
   return [headers.join(','), ...rows.map((row) => row.join(','))].join('\n');
