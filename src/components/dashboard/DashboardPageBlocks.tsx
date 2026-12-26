@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { motion } from 'framer-motion';
 import {
@@ -18,7 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig,
 } from '@/components/ui/chart';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { useLanguageStore } from '@/store/language-store';
 
 // ─── Variants (shared) ───
@@ -378,7 +379,7 @@ export function RecentTransactionsTable({ t, loading, transactions }: RecentTran
             <TableBody>
               {transactions.map((tx) => (
                 <TableRow key={tx.id}>
-                  <TableCell className="text-muted-foreground">{formatAccountingDate(tx.date)}</TableCell>
+                  <TableCell className="text-muted-foreground"><CompanyDate value={tx.date} /></TableCell>
                   <TableCell>
                     <div>
                       <p className="font-medium">{tx.description}</p>

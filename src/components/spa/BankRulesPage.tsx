@@ -1,4 +1,6 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { useCompanyDates } from '@/hooks/use-company-dates';
 
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
 import {
@@ -343,6 +345,7 @@ function getConditionPreview(form: RuleForm, t: (k: string) => string): string {
 
 /* ─── Component ─── */
 export function BankRulesPage() {
+  const { formatAccountingDate } = useCompanyDates();
   const t = useLanguageStore((s) => s.t);
   const language = useLanguageStore((s) => s.language);
 
@@ -486,6 +489,8 @@ export function BankRulesPage() {
     sortDir === 'asc' ? a.priority - b.priority : b.priority - a.priority,
   );
 
+  const displaySort = useListSort<'name' | 'condition' | 'account' | 'status' | 'matches'>();
+  const displayRules = sortListRows(sortedRules, displaySort.sort, { name: rule => rule.name, condition: rule => getConditionDisplay(rule, t), account: rule => rule.glAccount ? `${rule.glAccount.code} ${rule.glAccount.name}` : null, status: rule => rule.isActive, matches: rule => rule._matchCount });
   const isAllSelected =
     sortedRules.length > 0 && sortedRules.every((r) => selectedIds.includes(r.id));
   const isSomeSelected = selectedIds.length > 0 && !isAllSelected;
@@ -1193,28 +1198,18 @@ export function BankRulesPage() {
                         aria-label={t('bankRules.selectAllAria')}
                       />
                     </TableHead>
-                    <TableHead className="min-w-[320px] whitespace-normal">
-                      {t('bankRules.ruleName')}
-                    </TableHead>
-                    <TableHead className="min-w-[280px] whitespace-normal">
-                      {t('bankRules.condition')}
-                    </TableHead>
-                    <TableHead className="min-w-[280px] whitespace-normal">
-                      {t('bankRules.assignToAccount')}
-                    </TableHead>
-                    <TableHead className="whitespace-nowrap min-w-[130px]">
-                      {t('common.status')}
-                    </TableHead>
-                    <TableHead className="text-center whitespace-nowrap min-w-[130px]">
-                      {t('bankRules.autoMatches')}
-                    </TableHead>
+                    <SortableTableHead className="min-w-[320px] whitespace-normal" column="name" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.ruleName')} />
+                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="condition" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.condition')} />
+                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="account" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.assignToAccount')} />
+                    <SortableTableHead className="whitespace-nowrap min-w-[130px]" column="status" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('common.status')} />
+                    <SortableTableHead className="text-center whitespace-nowrap min-w-[130px]" column="matches" first="desc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.autoMatches')} />
                     <TableHead className="text-right whitespace-nowrap min-w-[100px]">
                       {t('common.actions')}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedRules.map((rule) => (
+                  {displayRules.map((rule) => (
                     <TableRow
                       key={rule.id}
                       className={`${!rule.isActive ? 'opacity-60' : ''} cursor-pointer`}
@@ -1516,8 +1511,8 @@ export function BankRulesPage() {
                         ? t('bankRules.previewWindowEmpty')
                         : t('bankRules.previewWindow', {
                             count: conditionPreview.window.movements,
-                            from: conditionPreview.window.from?.slice(0, 10) ?? '',
-                            to: conditionPreview.window.to?.slice(0, 10) ?? '',
+                            from: conditionPreview.window.from ? formatAccountingDate(conditionPreview.window.from) : '',
+                            to: conditionPreview.window.to ? formatAccountingDate(conditionPreview.window.to) : '',
                           })}
                     </p>
                     {conditionPreview.sample.length > 0 && (

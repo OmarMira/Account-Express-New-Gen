@@ -1,4 +1,5 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -35,6 +36,7 @@ import { logger } from '@/lib/logger';
 export default function AdminAuditLogsPage() {
   const t = useLanguageStore((s) => s.t);
   const [logs, setLogs] = useState<AuditLog[]>([]);
+  const tableSort = useListSort<'date'|'user'|'action'|'company'>();
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -116,31 +118,23 @@ export default function AdminAuditLogsPage() {
             <table className="min-w-full divide-y divide-border">
               <thead className="bg-muted/50">
                 <tr>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {t('adminAuditLogs.thTimestamp')}
-                  </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {t('adminAuditLogs.thUser')}
-                  </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {t('adminAuditLogs.thAction')}
-                  </th>
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {t('adminAuditLogs.thCompany')}
-                  </th>
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thTimestamp')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="user" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thUser')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="action" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thAction')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="company" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thCompany')} />
                   <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     {t('adminAuditLogs.thDetails')}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-card">
-                {filteredLogs.map((log) => (
+                {sortListRows(filteredLogs, tableSort.sort, {date: log => log.createdAt, user: log => log.user ? `${log.user.firstName} ${log.user.lastName}` : null, action: log => log.action, company: log => log.company?.legalName}).map((log) => (
                   <tr key={log.id} className="hover:bg-muted/20 transition-all text-sm">
                     {/* Timestamp */}
                     <td className="px-6 py-4 whitespace-nowrap text-foreground/80 font-mono text-xs">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="size-3.5 text-muted-foreground" />
-                        {formatDate(log.createdAt)}
+                        {formatDate(log.createdAt, 'ISO')}
                       </div>
                     </td>
 

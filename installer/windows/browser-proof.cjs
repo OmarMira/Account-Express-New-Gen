@@ -4,12 +4,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { environment } = require('./runtime.cjs');
 async function browserProof(url, work, options = {}) {
-  const browserPath = path.join(__dirname, '.cache/browsers');
-  process.env.PLAYWRIGHT_BROWSERS_PATH = browserPath;
-  const { chromium } = require('./.checks/browser-tools/node_modules/playwright');
+  const { chromium } = require('playwright');
   const profile = path.join(work, 'browser-profile');
-  const temporary = path.join(work, 'browser-temp'); fs.mkdirSync(temporary);
-  const context = await chromium.launchPersistentContext(profile, { headless: true, env: environment({ PLAYWRIGHT_BROWSERS_PATH: browserPath, TEMP: temporary, TMP: temporary }), args: ['--disable-background-networking', '--disable-component-update', '--disable-sync'] });
+  const temporary = path.join(work, 'browser-temp'); fs.mkdirSync(temporary, { recursive: true });
+  const context = await chromium.launchPersistentContext(profile, { channel: 'msedge', headless: true, env: environment({ TEMP: temporary, TMP: temporary }), args: ['--disable-background-networking', '--disable-component-update', '--disable-sync'] });
   const states = []; const failures = [];
   try {
     // Only the installed app is reachable. Google mail is never contacted by this browser proof.
@@ -21,7 +19,7 @@ async function browserProof(url, work, options = {}) {
       await page.goto(url, { waitUntil: 'networkidle' });
       await page.getByRole('button',{name:/Registrarse|Register|Sign Up|Create Account/i}).click();
       await page.getByRole('heading',{name:language==='es'?'Asistente de instalación':'Installation assistant'}).waitFor();
-      if (await page.locator('html').evaluate(element=>element.classList.contains('dark')) !== dark) await page.getByRole('button',{name:/Switch to .* mode/}).click();
+      if (await page.locator('html').evaluate(element=>element.classList.contains('dark')) !== dark) await page.getByRole('button',{name:/Tema de la interfaz|Interface theme/}).click();
       const check = async label => {
         const result = await page.evaluate(() => {
           const issues = []; const root=document.scrollingElement;
@@ -49,6 +47,11 @@ async function browserProof(url, work, options = {}) {
       await check('welcome');
       await page.getByRole('button',{name:language==='es'?'Comenzar':'Start',exact:true}).click(); await check('company');
       await page.getByLabel(language==='es'?'Nombre legal de tu empresa':'Company legal name').fill('Isolated Browser Company');
+      const dateFormat = ['MDY','DMY','ISO'][(width+height+(language==='en'?1:0)+(dark?1:0))%3];
+      const dateSelector = page.locator('#installation-date-format');
+      assert.deepEqual(await dateSelector.locator('option').evaluateAll(options=>options.map(option=>option.value)),['MDY','DMY','ISO']);
+      await dateSelector.selectOption(dateFormat);
+      assert.equal(await dateSelector.inputValue(),dateFormat);
       await page.getByRole('button',{name:language==='es'?'Continuar':'Continue',exact:true}).click(); await check('fiscal');
       await page.getByRole('button',{name:language==='es'?'Continuar':'Continue',exact:true}).click(); await check('administrator');
       for(const [es,en,value] of [['Nombre','First name','Ana'],['Apellido','Last name','Proof'],['Correo electrónico','Email address','browser-proof@example.invalid'],['Contraseña','Password','BrowserProof123!'],['Confirmar contraseña','Confirm password','BrowserProof123!']]) await page.getByLabel(language==='es'?es:en,{exact:true}).fill(value);
@@ -63,6 +66,8 @@ async function browserProof(url, work, options = {}) {
       }
       if(width===1366&&height===768&&language==='es')await page.screenshot({path:path.join(work,'passwords-'+(dark?'dark':'light')+'.png'),fullPage:true});
       await page.getByRole('button',{name:language==='es'?'Revisar':'Review',exact:true}).click(); await check('review');
+      const example = {MDY:'12/26/2026',DMY:'26/12/2026',ISO:'2026-12-26'}[dateFormat];
+      await page.getByText(example,{exact:true}).waitFor({state:'visible'});
       // Geometry of accepted-mail/code input uses a stub receipt; not a live-delivery claim.
       await page.route('**/api/auth/register',route=>route.fulfill({json:{requiresVerification:true,deliveryFailed:false}}));
       await page.getByRole('button',{name:language==='es'?'Enviar código':'Send code',exact:true}).click();

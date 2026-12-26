@@ -41,6 +41,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       companyId,
       legalName: rawLegalName,
       currency: rawCurrency,
+      dateFormat: body.dateFormat,
       fiscalYearStartMonth: rawMonth,
       fiscalYearStartYear: rawYear,
       periodType: rawPeriodType,
@@ -59,6 +60,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     const {
       legalName,
       currency,
+      dateFormat,
       fiscalYearStartMonth,
       fiscalYearStartYear,
       periodType,
@@ -105,6 +107,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       periodType,
       initialCashBalance,
       userId,
+      dateFormat,
     );
 
     return NextResponse.json(result);

@@ -1,5 +1,24 @@
 # Windows installer - current verification status
 
+## 2026-12-26 - reduced runtime payload: native evidence
+
+- Exact candidate: 200,797,627 bytes; SHA-256 `20145342da0dda934cd813bd4905dda5582910535e8fd4d7e9158592a8b69d70`. The previously accepted full 0.2.1 executable remains preserved separately. This candidate has the same application and upgrade logic.
+- Payload: 12,582 files / 612,117,105 bytes, versus 31,375 / 914,004,897. The new staging helper reproduced the candidate exactly by complete tree SHA, file count and byte count. It retains the Next standalone trace, dynamic runtime dependency closure, native assets, licenses, schemas and migrations; excludes Node package-management tools and PostgreSQL compile-only `.lib` files.
+- Native fresh install (isolated physical Windows with VC++ already installed): **63,946 ms (1m04s)** versus 322,708 ms (5m23s), 80% faster in these runs. All 39 migrations, restart, uninstall/data retention, malformed verification rejection, 120 wizard states and 12 two-company/three-format checkpoints passed, no page errors.
+- Actual 0.2.0 -> 0.2.1 update: **254,253 ms (4m14s)** versus 439,614 ms (7m20s); 42% faster in these runs. Rollback after intentionally invalid SQL restored verified original program/data; successful update preserved all 13 compared table snapshots, hashes, login, 39 migrations. No data-directory or application dependencies from the checkout were accessible through ancestor `node_modules`.
+- Additional installed-product checks: five authenticated GET endpoints (banks, rules, trial balance, import history and backup); PDF analysis and import of 54 invented movements in March 2025; CSV import of one invented movement; report CSV/print with integrity hash; encrypted portable backup. Ten functional probes passed. The fixture's analysis response did not report an explicit statement period; the imported movement dates were checked directly in PostgreSQL. No actual mail or paid AI service was used.
+- 43 installer/helper tests passed. Same-version: notice, expected exit 7, exact program/data tree hashes unchanged. Restart and uninstallation retained synthetic data, including the original cold backup. Only publication approval and the full CI of this revision remain pending.
+
+## 2026-12-26 16:48 EST - 0.2.1 local native acceptance PASS
+
+- Exact executable: 271,491,265 bytes; SHA-256 `8f776d0f10f40b81f1ce7b4b78ac094c01da11cdb8116a0c179a2e3a231684d0`. Production compilation passed. Source changes not yet published; the current update requires its final GitHub CI independently of the historical results below.
+- Native fresh install in an isolated physical Windows host (VC++ already present): 322708 ms (5m23s), 39 migrations, bootstrap, malformed verification rejection, restart, uninstall and synthetic data retention all passed. Previous package tested on this host in the same session took about 5m44s; earlier 3m30s was a distinct benchmark. No claim of a fixed install duration on every PC.
+- Browser: 120 wizard states, 0 failures; 12 accounting/date checkpoints, two companies and all three formats, 0 page errors. Synthetic email authorization; no new real-mail delivery test (prior real-mail acceptance is retained as historical evidence).
+- Actual upgrade from 0.2.0: 439614 ms (7m20s), including verified cold copy and validation, 39 migrations, all protected rows/hashes and login preserved; intentional SQL failure rolled back exactly. Same-version execution displayed notice and changed no program/data bytes; uninstall retained data. See [safe upgrade](../../docs/windows-safe-upgrade.md).
+- 41 targeted installer helper tests, 246 sorting regression tests, all date-format directed tests passed. Latest full CI pending. No operative database or Sistema1 was modified by the acceptance laboratories.
+
+The older entries are candidate-specific evidence, not certification of 0.2.1 in a guest without VC++.
+
 ## 2026-12-25 15:42 EST - final CI and actual mail acceptance passed
 
 - [CI 51832689075](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`: security, Prisma, typecheck, lint, 7,330 passed / 0 failed / 29 skipped and production build passed.

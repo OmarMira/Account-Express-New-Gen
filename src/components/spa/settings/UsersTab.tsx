@@ -1,4 +1,5 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { useState, useEffect } from 'react';
 import { Users, Plus, Loader2, MoreVertical, Trash2, Mail } from 'lucide-react';
@@ -67,6 +68,7 @@ interface UserRow {
 
 export function UsersTab() {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'name'|'email'|'role'|'status'>();
   const activeCompany = useAuthStore((s) => s.activeCompany);
   const companyId = activeCompany?.id;
 
@@ -269,15 +271,15 @@ export function UsersTab() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="font-semibold">{t('common.name')}</TableHead>
-                      <TableHead className="font-semibold">{t('auth.email')}</TableHead>
-                      <TableHead className="font-semibold">{t('users.role')}</TableHead>
-                      <TableHead className="font-semibold">{t('users.status')}</TableHead>
+                      <SortableTableHead className="font-semibold" column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.name')} />
+                      <SortableTableHead className="font-semibold" column="email" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('auth.email')} />
+                      <SortableTableHead className="font-semibold" column="role" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.role')} />
+                      <SortableTableHead className="font-semibold" column="status" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.status')} />
                       <TableHead className="font-semibold w-12"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users.map((u) => (
+                    {sortListRows(users, tableSort.sort, {name: u => u.fullName, email: u => u.email, role: u => u.role, status: u => u.isActive}).map((u) => (
                       <TableRow key={u.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">

@@ -4,6 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { civilDateFromParts } from './accounting/civil-date';
+import { numericStatementDate, orderedNumericDate, resolveStatementDateOrder, StatementDateOrderError, type StatementDateOrder } from './statement-date-order';
 import { containsStatementInstruction } from './guardrails';
 import { BankProfileRegexError } from './security/bank-profile-regex';
 import { prepareProfileMatching, type ProfileMatcher } from './security/bank-profile-parse';
@@ -43,6 +44,7 @@ export interface ParseOptions {
   approvedProfile?: BankProfileTyped;
   /** Cancels isolated matching when the caller supplies a request signal. */
   signal?: AbortSignal;
+  statementDateOrder?: StatementDateOrder;
 }
 
 export interface ParsedPDFResult {
@@ -69,6 +71,7 @@ export interface ParsedPDFResult {
     mismatch: number;
   };
   warnings: string[];
+  dateOrderError?: StatementDateOrderError;
 }
 
 interface PdfElement {
@@ -212,76 +215,56 @@ const PDF_MONTH_NAMES = [
   'dec',
 ];
 
-/**
- * Extracts the civil month (0-based) and day from a year-less date string
- * ("01/10", "01-10", "Jan 5") WITHOUT touching the Date local getters, so the
- * result is timezone-independent. Returns null for unrecognized shapes.
- */
-function extractMonthDay(dateStr: string): { month: number; day: number } | null {
-  const slash = dateStr.trim().match(/^(\d{1,2})[/\-.](\d{1,2})$/);
-  if (slash) {
-    const a = Number(slash[1]);
-    const b = Number(slash[2]);
-    // If the second part > 12 it must be DD/MM, otherwise MM/DD.
-    if (b > 12) return { month: b - 1, day: a };
-    return { month: a - 1, day: b };
-  }
-  const text = dateStr.trim().match(/^([a-zA-Z]+)\s+(\d{1,2}),?$/);
-  if (text) {
-    const idx = PDF_MONTH_NAMES.indexOf(text[1]!.toLowerCase().slice(0, 3));
-    if (idx !== -1) return { month: idx, day: Number(text[2]) };
-  }
-  return null;
-}
+type RawStatementTransaction = Omit<ParsedTransaction, 'date' | 'originalDateStr'> & { dateStr: string; sourceLineIndex: number };
 
-function reconstructTransactionDates(
-  rawTransactions: Array<{
-    dateStr: string;
-    description: string;
-    amount: number;
-    reference?: string;
-  }>,
-  startDate: Date,
-  endDate: Date,
-): ParsedTransaction[] {
-  const result: ParsedTransaction[] = [];
-  let currentYear = startDate.getUTCFullYear();
-  let lastMonth = startDate.getUTCMonth();
-
-  for (const raw of rawTransactions) {
-    const parsedDate = parseDateString(raw.dateStr);
-    if (!parsedDate) continue;
-
-    let transactionDate: Date;
-    const dateParts = raw.dateStr.split(/[/\-.]/);
-    const hasYear = dateParts.length === 3 || /[A-Za-z]+\s+\d{1,2},?\s+\d{4}/.test(raw.dateStr);
-
-    if (hasYear) {
-      transactionDate = parsedDate;
-    } else {
-      const monthDay =
-        extractMonthDay(raw.dateStr) ?? { month: parsedDate.getUTCMonth(), day: parsedDate.getUTCDate() };
-      const month = monthDay.month;
-      const day = monthDay.day;
-
-      // Rollover detection (Dec -> Jan transition)
-      if (month < lastMonth && lastMonth === 11 && month === 0) {
-        currentYear++;
+function resolvePdfDates(
+  raw: RawStatementTransaction[],
+  startText: string | undefined,
+  endText: string | undefined,
+  explicit?: StatementDateOrder,
+) {
+  function interpret(order: StatementDateOrder) {
+    const startDate = startText ? parseDateString(startText, order) : undefined;
+    const endDate = endText ? parseDateString(endText, order) : undefined;
+    if ((startText && !startDate) || (endText && !endDate) ||
+        (startDate && endDate && startDate > endDate)) return null;
+    const transactions: ParsedTransaction[] = [];
+    for (const { dateStr, sourceLineIndex: _sourceLineIndex, ...row } of raw) {
+      let date = parseDateString(dateStr, order);
+      if (!date) {
+        // A yearless date requires a real statement period, never today's year.
+        const numeric = numericStatementDate(dateStr, true);
+        const text = dateStr.trim().match(/^([a-zA-Z]+)\s+(\d{1,2}),?$/);
+        const reverseText = dateStr.trim().match(/^(\d{1,2})\s+([a-zA-Z]+)$/);
+        const month = numeric && numeric.year === null
+          ? (order === 'MDY' ? numeric.first : numeric.second)
+          : text ? PDF_MONTH_NAMES.indexOf(text[1]!.toLowerCase().slice(0, 3)) + 1
+          : reverseText ? PDF_MONTH_NAMES.indexOf(reverseText[2]!.toLowerCase().slice(0, 3)) + 1 : 0;
+        const day = numeric && numeric.year === null
+          ? (order === 'MDY' ? numeric.second : numeric.first)
+          : text ? Number(text[2]) : reverseText ? Number(reverseText[1]) : 0;
+        if (!startDate || !endDate || !month || !day) return null;
+        const candidates: Date[] = [];
+        for (let year = startDate.getUTCFullYear(); year <= endDate.getUTCFullYear(); year++) {
+          const candidate = civilDateFromParts(year, month, day);
+          if (candidate && candidate >= startDate && candidate <= endDate) candidates.push(candidate);
+        }
+        if (candidates.length !== 1) return null;
+        date = candidates[0]!;
       }
-      lastMonth = month;
-      const builtDate = civilDateFromParts(currentYear, month + 1, day);
-      if (!builtDate) continue;
-      transactionDate = builtDate;
+      if ((startDate && date < startDate) || (endDate && date > endDate)) return null;
+      transactions.push({ ...row, date });
     }
-
-    result.push({
-      date: transactionDate,
-      description: raw.description,
-      amount: raw.amount,
-      reference: raw.reference,
-    });
+    return { transactions, startDate: startDate ?? undefined, endDate: endDate ?? undefined };
   }
-
+  const mdy = interpret('MDY');
+  const dmy = interpret('DMY');
+  const order = resolveStatementDateOrder(
+    [...raw.map((row) => row.dateStr), ...(startText ? [startText] : []), ...(endText ? [endText] : [])],
+    explicit, true, (candidate) => candidate === 'MDY' ? mdy !== null : dmy !== null,
+  );
+  const result = order === 'MDY' ? mdy : dmy;
+  if (!result) throw new StatementDateOrderError('STATEMENT_DATE_ORDER_CONFLICT');
   return result;
 }
 
@@ -289,7 +272,7 @@ function reconstructTransactionDates(
 function validateMathematicalConsistency(
   openingBalance: number,
   closingBalance: number,
-  transactions: ParsedTransaction[],
+  transactions: Pick<ParsedTransaction, 'amount'>[],
 ): { valid: boolean; difference: number } {
   const credits = transactions.filter((t) => t.amount > 0).reduce((sum, t) => sum + t.amount, 0);
   const debits = Math.abs(
@@ -339,8 +322,8 @@ function parsePDFWithProfile(
   pageWidth: number,
   profile: BankProfileTyped,
   matcher: ProfileMatcher,
-): ParsedTransaction[] {
-  const transactions: ParsedTransaction[] = [];
+): RawStatementTransaction[] {
+  const transactions: RawStatementTransaction[] = [];
   const rules = profile.config.rules;
   const anchorRegex = matcher(rules.anchor.regex);
   const anchorRange = rules.anchor.columnRange;
@@ -354,7 +337,7 @@ function parsePDFWithProfile(
     : null;
   const totalRegexes = (rules.totalLinePatterns || []).map((p) => matcher(p, 'i'));
 
-  for (const line of linesOfElements) {
+  for (const [sourceLineIndex, line] of linesOfElements.entries()) {
     const lineText = line.text.trim();
     if (!lineText) continue;
 
@@ -484,17 +467,7 @@ function parsePDFWithProfile(
         reference = achMatch[1];
       }
 
-      const rawDateStr = dateEl.text.trim();
-      const dateVal = parseDateString(rawDateStr);
-      if (dateVal) {
-        transactions.push({
-          date: dateVal,
-          description,
-          amount,
-          reference,
-          originalDateStr: rawDateStr,
-        });
-      }
+      transactions.push({ dateStr: dateEl.text.trim(), sourceLineIndex, description, amount, reference });
     }
   }
 
@@ -555,7 +528,7 @@ function extractMetadataWithProfile(fullText: string, profile: BankProfileTyped,
 }
 
 interface ProfileParseResult {
-  transactions: ParsedTransaction[];
+  transactions: RawStatementTransaction[];
   accountNo?: string;
   openingBalance: number;
   closingBalance: number;
@@ -706,44 +679,13 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
     fullText += pageText + '\n';
   }
 
-  // 1. Extract Period and Base Year
-  let startDate = new Date();
-  let endDate = new Date();
-
-  const datePatternStr =
-    '(?:[A-Za-z]+\\s+\\d{1,2},\\s+\\d{4}|\\d{1,2}[/\\.-]\\d{1,2}[/\\.-]\\d{2,4})';
-  const rangeRegex = new RegExp(
-    `(${datePatternStr})\\s*(?:to|through|through\\s+the|a|\\-|\\–)\\s*(${datePatternStr})`,
-    'i',
-  );
-  const rangeMatch = fullText.match(rangeRegex);
-
-  if (rangeMatch) {
-    const s = parseDateString(rangeMatch[1]!);
-    const e = parseDateString(rangeMatch[2]!);
-    if (s) startDate = s;
-    if (e) endDate = e;
-  } else {
-    // Fallback statement boundary matching
-    const startBalMatch = fullText.match(
-      /(?:Beginning|Starting|Opening|Previous|Saldo inicial|Saldo anterior)\s+balance\s+on\s+([A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})/i,
-    );
-    const endBalMatch = fullText.match(
-      /(?:Ending|Closing|New|Saldo final)\s+balance\s+on\s+([A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})/i,
-    );
-    if (startBalMatch) {
-      const s = parseDateString(startBalMatch[1]!);
-      if (s) startDate = s;
-    }
-    if (endBalMatch) {
-      const e = parseDateString(endBalMatch[1]!);
-      if (e) endDate = e;
-    }
-  }
+  let startDate: Date | undefined;
+  let endDate: Date | undefined;
+  let dateOrderError: StatementDateOrderError | undefined;
 
   // 2. Try to match active profile by fingerprints — collect ALL matches and try them in priority order
   let matchedProfile: BankProfileTyped | null = null;
-  let transactions: ParsedTransaction[] = [];
+  let rawTransactions: RawStatementTransaction[] = [];
   let accountNo: string | undefined;
   let openingBalance = 0;
   let closingBalance = 0;
@@ -785,7 +727,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
       const result = await runParseWithProfile(linesOfElements, pageWidth, fullText, p, options?.signal);
       if (result.transactions.length > 0) {
         matchedProfile = p;
-        transactions = result.transactions;
+        rawTransactions = result.transactions;
         accountNo = result.accountNo;
         openingBalance = result.openingBalance;
         closingBalance = result.closingBalance;
@@ -823,7 +765,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
           );
           if (parseResult.transactions.length > 0) {
             matchedProfile = healedProfile;
-            transactions = parseResult.transactions;
+            rawTransactions = parseResult.transactions;
             accountNo = parseResult.accountNo;
             openingBalance = parseResult.openingBalance;
             closingBalance = parseResult.closingBalance;
@@ -858,7 +800,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
         if (newProfile) {
           const parseResult = await runParseWithProfile(linesOfElements, pageWidth, fullText, newProfile, options?.signal);
           matchedProfile = newProfile;
-          transactions = parseResult.transactions;
+          rawTransactions = parseResult.transactions;
           accountNo = parseResult.accountNo;
           openingBalance = parseResult.openingBalance;
           closingBalance = parseResult.closingBalance;
@@ -879,10 +821,30 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
     logger.error('Error fetching active profiles', { error: err });
   }
 
-  // An arithmetic match is not approval. Do not return importable movements
-  // from a learned or previously pending profile until the approval flow exists.
+  // Only header date ranges and explicit balance boundaries are statement evidence.
+  const datePatternStr = '(?:[A-Za-z]+\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+[A-Za-z]+\\s+\\d{4}|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[/\\.-]\\d{1,2}[/\\.-]\\d{2,4})';
+  const rangeRegex = new RegExp('(' + datePatternStr + ')\\s*(?:to|through\\s+the|through|a|[-–—])\\s*(' + datePatternStr + ')', 'i');
+  const headerText = linesOfElements.slice(0, rawTransactions[0]?.sourceLineIndex ?? linesOfElements.length).map(line => line.text).join('\n');
+  const rangeMatch = headerText.match(rangeRegex);
+  const startText = rangeMatch?.[1] ?? fullText.match(
+    /(?:Beginning|Starting|Opening|Previous|Saldo inicial|Saldo anterior)\s+balance\s+on\s+([A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})/i,
+  )?.[1];
+  const endText = rangeMatch?.[2] ?? fullText.match(
+    /(?:Ending|Closing|New|Saldo final)\s+balance\s+on\s+([A-Za-z]+\s+\d{1,2},?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})/i,
+  )?.[1];
+  let transactions: ParsedTransaction[] = [];
+  if (rawTransactions.length || startText || endText) {
+    try {
+      ({ transactions, startDate, endDate } = resolvePdfDates(rawTransactions, startText, endText, options?.statementDateOrder));
+    } catch (error) {
+      if (!(error instanceof StatementDateOrderError)) throw error;
+      dateOrderError = error;
+    }
+  }
+
+  // An arithmetic match is not approval. Date ambiguity is resolved first.
   const requiresProfileApproval = matchedProfile?.requiresReview === true;
-  const profilePreview = requiresProfileApproval && matchedProfile ? {
+  const profilePreview = !dateOrderError && requiresProfileApproval && matchedProfile ? {
     profile: matchedProfile,
     transactionCount: transactions.length,
     openingBalance,
@@ -896,25 +858,8 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
     transactions = [];
     warnings.push('El formato del extracto requiere aprobación antes de importar movimientos.');
   }
-
-  // Post-processing: reconstruct dates and warn on math mismatch
-  if (transactions.length > 0) {
-    transactions = reconstructTransactionDates(
-      transactions.map((t) => ({
-        dateStr: t.originalDateStr || t.date.toISOString(),
-        description: t.description,
-        amount: t.amount,
-        reference: t.reference,
-      })),
-      startDate,
-      endDate,
-    );
-
-    if (!mathValid) {
-      warnings.push(
-        'La reconciliación matemática falló. Las transacciones se importaron igual para revisión manual.',
-      );
-    }
+  if (transactions.length > 0 && !mathValid) {
+    warnings.push('La reconciliación matemática falló. Las transacciones se importaron igual para revisión manual.');
   }
 
   if (!accountHolder) {
@@ -990,7 +935,7 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
   }
 
   // Create db audit log if mismatch is detected
-  if (!requiresProfileApproval && !mathValid && options?.companyId && options?.userId) {
+  if (!dateOrderError && !requiresProfileApproval && !mathValid && options?.companyId && options?.userId) {
     try {
       await createAuditLogWithRetry({
           companyId: options.companyId,
@@ -1027,11 +972,12 @@ export async function parsePDF(buffer: Buffer, options?: ParseOptions): Promise<
     suspiciousInstruction,
     profilePreview,
     warnings,
+    ...(dateOrderError ? { dateOrderError } : {}),
   };
 }
 
 // ========== HELPER PARSERS ==========
-function parseDateString(val: string): Date | null {
+function parseDateString(val: string, order: StatementDateOrder): Date | null {
   const dateStr = val.split(/[T\s]/)[0]!.trim();
 
   if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(dateStr)) {
@@ -1041,16 +987,7 @@ function parseDateString(val: string): Date | null {
 
   const slashMatch = dateStr.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})$/);
   if (slashMatch) {
-    const a = Number(slashMatch[1]);
-    const b = Number(slashMatch[2]);
-    let year = Number(slashMatch[3]);
-    if (year < 100) {
-      year += 2000;
-    }
-
-    if (a > 12) return civilDateFromParts(year, b, a);
-    if (b > 12) return civilDateFromParts(year, a, b);
-    return civilDateFromParts(year, a, b);
+    return orderedNumericDate(dateStr, order, true);
   }
 
   const monthNames = [
@@ -1090,8 +1027,7 @@ function parseDateString(val: string): Date | null {
     }
   }
 
-  const fallback = new Date(val);
-  return isNaN(fallback.getTime()) ? null : fallback;
+  return null;
 }
 
 function parseAmountString(val: string): number {

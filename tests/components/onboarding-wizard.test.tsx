@@ -82,14 +82,18 @@ describe('Onboarding without a company-wide opening balance', () => {
 
   it('submits existing setup fields without an opening balance and hydrates only on success', async () => {
     request.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
-    render(<OnboardingWizard />); finishScreen();
+    render(<OnboardingWizard />);
+    expect(control('onboarding-date-format')).toHaveValue('MDY');
+    fireEvent.change(control('onboarding-date-format'), { target: { value: 'ISO' } });
+    finishScreen();
+    expect(screen.getByText(/2026-12-26/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(control('onboarding-complete-btn')); });
     expect(request).toHaveBeenCalledTimes(1);
     const [url, options] = request.mock.calls[0];
     expect(url).toBe('/api/onboarding/complete'); expect(options.method).toBe('POST');
     expect(options.headers).toEqual({ 'Content-Type': 'application/json' });
     expect(JSON.parse(options.body)).toEqual({
-      companyId: 'demo-company', legalName: 'Demo Shop', currency: 'USD',
+      companyId: 'demo-company', legalName: 'Demo Shop', currency: 'USD', dateFormat: 'ISO',
       fiscalYearStartMonth: 3, fiscalYearStartYear: 2026, periodType: 'CALENDAR',
     });
     expect(hydrate).toHaveBeenCalledTimes(1);

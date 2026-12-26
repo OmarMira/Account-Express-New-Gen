@@ -1,4 +1,5 @@
 'use client';
+import { formatDate } from '@/lib/format';
 
 import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -437,7 +438,7 @@ export default function AdminUsersPage() {
                     <div className="flex items-center gap-2 text-foreground/80">
                       <Calendar className="size-4 text-muted-foreground" />
                       <span>
-                        {t('adminUsers.registeredDate')} {new Date(u.createdAt).toLocaleDateString()}
+                        {t('adminUsers.registeredDate')} {formatDate(u.createdAt, 'ISO')}
                       </span>
                     </div>
                   </div>

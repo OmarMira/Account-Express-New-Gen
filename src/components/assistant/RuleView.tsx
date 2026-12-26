@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useRef, useEffect, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -554,7 +555,7 @@ export function RuleView({
                           .filter((m) => !reviewPeriod || m.date.slice(0, 7) === reviewPeriod)
                           .map((m) => (
                           <li key={m.id} className="flex items-center gap-2 text-foreground">
-                            <span className="font-mono text-muted-foreground shrink-0">{m.date}</span>
+                            <span className="font-mono text-muted-foreground shrink-0"><CompanyDate value={m.date} /></span>
                             <span className="flex-1 truncate">{m.description}</span>
                             <span className="font-mono shrink-0">{m.amount.toLocaleString()}</span>
                           </li>

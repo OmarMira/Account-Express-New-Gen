@@ -158,10 +158,17 @@ model User {
   @@index([legacyUser], map: "User_legacyUser_idx")
 }
 
+enum CompanyDateFormat {
+  MDY
+  DMY
+  ISO
+}
+
 model Company {
   id                    String                     @id @default(cuid())
   legalName             String
   entityType            CompanyEntityType          @default(BUSINESS)
+  dateFormat            CompanyDateFormat          @default(MDY)
   taxId                 String?
   address               String?
   phone                 String?

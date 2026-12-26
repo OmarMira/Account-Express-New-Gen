@@ -3,6 +3,7 @@ import { apiHandler } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { AppError, ValidationError } from '@/lib/api-error';
 import { ImportService } from '@/lib/services/import.service';
+import { isStatementDateOrder, type StatementDateOrder } from '@/lib/statement-date-order';
 import type { ImportResult, ImportRowRejection } from '@/lib/services/import.service';
 import { trackAPIResponseTime } from '@/lib/metrics';
 import { requireCompanyContext } from '@/lib/context-storage';
@@ -96,6 +97,12 @@ export const POST = apiHandler(async (request: NextRequest) => {
     throw new ValidationError('La aprobación corresponde a un único archivo.');
   }
   const approvedProposalId = approvalEntries[0] as string | undefined;
+  const dateEntries = formData.getAll('statementDateOrder');
+  const statementDateOrder = dateEntries[0];
+  if (dateEntries.length > 1 || (dateEntries.length === 1 &&
+      (!isStatementDateOrder(statementDateOrder) || files.length !== 1))) {
+    throw new ValidationError('El formato de fecha corresponde a un único archivo.');
+  }
 
   if (files.length === 0) {
     throw importError(serverT(locale, 'apiErrors.import.noFile'), 'IMPORT_NO_FILE');
@@ -109,7 +116,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
   }
 
   const importFile = (file: File) =>
-    importOneFile(file, { locale, companyId, bankAccountId, bypassHolderValidation, userId, approvedProposalId });
+    importOneFile(file, { locale, companyId, bankAccountId, bypassHolderValidation, userId, approvedProposalId, statementDateOrder: isStatementDateOrder(statementDateOrder) ? statementDateOrder : undefined });
 
   // Single file: unchanged. One transaction, the historical response body and
   // the historical error contract (pinned by tests/api/import-route-e2e).
@@ -169,9 +176,10 @@ async function importOneFile(
     bypassHolderValidation: boolean;
     userId: string;
     approvedProposalId?: string;
+    statementDateOrder?: StatementDateOrder;
   },
 ): Promise<ImportResult> {
-  const { locale, companyId, bankAccountId, bypassHolderValidation, userId, approvedProposalId } = params;
+  const { locale, companyId, bankAccountId, bypassHolderValidation, userId, approvedProposalId, statementDateOrder } = params;
 
   if (file.size > MAX_SIZE) {
     throw importError(serverT(locale, 'apiErrors.import.tooLarge'), 'IMPORT_TOO_LARGE');
@@ -198,6 +206,7 @@ async function importOneFile(
     userId,
     bypassHolderValidation,
     ...(approvedProposalId ? { approvedProposalId } : {}),
+    ...(statementDateOrder ? { statementDateOrder } : {}),
   });
   trackAPIResponseTime('ImportService.importFile', 'POST', performance.now() - importStart);
 

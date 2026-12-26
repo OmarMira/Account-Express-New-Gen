@@ -79,7 +79,7 @@ describe('D8 real CSV parser regression (in-process, repo resolver)', () => {
     const csv = [
       'Date,Description,Amount',
       '2026-01-01,iso,1.00',
-      '03/01/2026,slash,1.00',
+      '01/03/2026,slash,1.00',
       '25/12/2026,ddmm,1.00',
       '15 Jan 2026,text,1.00',
     ].join('\n');

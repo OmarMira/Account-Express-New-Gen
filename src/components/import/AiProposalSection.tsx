@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Sparkles } from 'lucide-react';
@@ -270,7 +271,7 @@ export function AiProposalSection({
             <div className="space-y-1">
               <p className="text-sm font-medium">{item.transaction.description}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(item.transaction.date).toLocaleDateString(undefined, { timeZone: 'UTC' })} ·{' '}
+                <CompanyDate value={item.transaction.date} /> ·{' '}
                 {item.transaction.amount.toFixed(2)}
               </p>
             </div>

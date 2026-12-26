@@ -20,6 +20,8 @@ export function SelectCompanyPage() {
   const [taxId, setTaxId] = useState('');
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [error, setError] = useState('');
 
   async function handleCreateCompany(e: React.FormEvent) {
@@ -54,26 +56,27 @@ export function SelectCompanyPage() {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
     async function fetchCompanies() {
+      setLoading(true);
+      setLoadFailed(false);
       try {
-        const res = await fetch('/api/auth/me', { credentials: 'include' });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.companies) {
-            setCompanies(data.companies);
-          }
-          if (data.user) {
-            useAuthStore.setState({ user: data.user });
-          }
-        }
+        const res = await fetch('/api/auth/me', { credentials: 'include', signal: controller.signal });
+        if (!res.ok) throw new Error('Company list unavailable');
+        const data = await res.json();
+        if (!Array.isArray(data.companies)) throw new Error('Invalid company list');
+        if (controller.signal.aborted) return;
+        setCompanies(data.companies);
+        if (data.user) useAuthStore.setState({ user: data.user });
       } catch {
-        // ignore
+        if (!controller.signal.aborted) setLoadFailed(true);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
-    fetchCompanies();
-  }, []);
+    void fetchCompanies();
+    return () => controller.abort();
+  }, [loadAttempt]);
 
   function handleSelectCompany(company: Company) {
     setActiveCompany(company);
@@ -135,6 +138,13 @@ export function SelectCompanyPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              ) : loadFailed ? (
+                <div role="alert" className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-center">
+                  <p className="text-sm text-destructive">{t('selectCompany.loadFailed')}</p>
+                  <Button type="button" variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                    {t('common.retry')}
+                  </Button>
                 </div>
               ) : companies.length === 0 ? (
                 <div className="space-y-4">

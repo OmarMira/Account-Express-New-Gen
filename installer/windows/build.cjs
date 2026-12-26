@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { prepare, copy, copyProductionModules, copyPostgres, PUBLIC_FILES } = require('./payload.cjs');
+const { prepare, copy, copyProductionModules, copyPostgres, copyReducedPayload, PUBLIC_FILES } = require('./payload.cjs');
 const ROOT = path.resolve(__dirname, '../..');
 const CACHE = path.join(__dirname, '.cache');
 const NODE_HOME = path.join(CACHE, 'runtime/node-v24.22.2-win-x64');
@@ -57,7 +57,7 @@ function build(resumeWork) {
   const env = baseEnv({ NODE_ENV: 'production', DATABASE_URL: 'postgresql://isolated:isolated@127.0.0.1:1/isolated?connect_timeout=1', SESSION_SECRET: crypto.randomBytes(32).toString('hex'), HMAC_SECRET: crypto.randomBytes(32).toString('hex') });
   console.log('ISOLATED_BUILD_SOURCE=' + source);
   run(node, [path.join(ROOT, 'node_modules/next/dist/bin/next'), 'build', '--webpack'], { cwd: source, env });
-  const payload = path.join(work, 'payload');
+  const payload = path.join(work, 'payload-full');
   const relative = path.relative(ROOT, source);
   const nested = fs.existsSync(path.join(source, '.next/standalone', relative, 'server.js')) ? relative : '';
   prepare(source, payload, nested);
@@ -67,10 +67,12 @@ function build(resumeWork) {
   for (const name of ['.prisma/client', '@napi-rs', '@img']) copyProductionModules(path.join(ROOT, 'node_modules', name), path.join(payload, 'node_modules', name));
   copy(NODE_HOME, path.join(payload, 'runtime/node'));
   copyPostgres(POSTGRES, path.join(payload, 'runtime/postgres'));
-  for (const name of ['launcher.cjs', 'runtime.cjs', 'preflight.cjs', 'relay-code.cjs', 'start.cmd', 'stop.cmd']) copy(path.join(__dirname, name), path.join(payload, name));
-  fs.writeFileSync(path.join(payload, 'payload.json'), JSON.stringify({ version: '0.2.0', node: '24.22.2', postgres: '16.15', createdAt: new Date().toISOString() }));
-  fs.writeFileSync(path.join(__dirname, '.checks/latest-build.json'), JSON.stringify({ work, source, payload }, null, 2));
-  console.log('PAYLOAD_READY=' + payload);
+  for (const name of ['launcher.cjs', 'runtime.cjs', 'preflight.cjs', 'relay-code.cjs', 'upgrade.cjs', 'start.cmd', 'stop.cmd']) copy(path.join(__dirname, name), path.join(payload, name));
+  fs.writeFileSync(path.join(payload, 'payload.json'), JSON.stringify({ version: JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8')).version, node: '24.22.2', postgres: '16.15', createdAt: new Date().toISOString() }));
+  const reduced = path.join(work, 'payload');
+  copyReducedPayload(payload, path.join(source, '.next', 'standalone', 'node_modules'), reduced);
+  fs.writeFileSync(path.join(__dirname, '.checks/latest-build.json'), JSON.stringify({ work, source, payload: reduced }, null, 2));
+  console.log('PAYLOAD_READY=' + reduced);
 }
 const VC_REDIST_SHA256 = '7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835';
 function verifyVCRedist(file) {
@@ -83,11 +85,13 @@ function compile(payload, vcRedist) {
   vcRedist = verifyVCRedist(vcRedist);
   const compiler = discoverISCC(); if (!compiler) throw new Error('Inno Setup compiler not found');
   payload = path.resolve(payload);
-  for (const name of ['server.js', 'runtime/node/node.exe', 'runtime/postgres/bin/postgres.exe', 'payload.json', 'relay-code.cjs', 'launcher.cjs', 'runtime.cjs', 'preflight.cjs']) if (!fs.existsSync(path.join(payload, name))) throw new Error('Incomplete payload: ' + name);
+  for (const name of ['server.js', 'runtime/node/node.exe', 'runtime/postgres/bin/postgres.exe', 'payload.json', 'relay-code.cjs', 'launcher.cjs', 'runtime.cjs', 'preflight.cjs', 'upgrade.cjs']) if (!fs.existsSync(path.join(payload, name))) throw new Error('Incomplete payload: ' + name);
   let size = 0; const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const file = path.join(dir, e.name); if (e.isSymbolicLink()) throw new Error('Payload must not contain links'); if (e.isDirectory()) walk(file); else size += fs.statSync(file).size; } }; walk(payload);
+  const version = JSON.parse(fs.readFileSync(path.join(payload, 'payload.json'), 'utf8')).version;
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid installer version');
   const compilerWork = fs.mkdtempSync(path.join(__dirname, '.checks/compiler-'));
   console.log('COMPILER_WORKSPACE=' + compilerWork);
-  run(compiler, ['/Qp', '/DPayloadDir=' + payload, '/DProgramBytes=' + String(size * 2), '/DVCRedistFile=' + vcRedist, path.join(__dirname, 'setup.iss')], { env: baseEnv({ TEMP: compilerWork, TMP: compilerWork }) });
+  run(compiler, ['/Qp', '/DAppVersionValue=' + version, '/DPayloadDir=' + payload, '/DProgramBytes=' + String(size * 2), '/DVCRedistFile=' + vcRedist, path.join(__dirname, 'setup.iss')], { env: baseEnv({ TEMP: compilerWork, TMP: compilerWork }) });
   const exe = path.join(__dirname, '.checks/output/AccountExpress-Setup.exe');
   if (!fs.existsSync(exe)) throw new Error('Compiler did not produce the installer');
   const hash = crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex');

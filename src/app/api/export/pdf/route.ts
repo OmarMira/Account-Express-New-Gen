@@ -6,6 +6,8 @@ import { requireCompanyContext } from '@/lib/context-storage';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { recordDirectReportExport } from '@/lib/reports/direct-export-audit';
 import { escapeHtml } from '@/lib/html-escape';
+import { resolveCompanyDateFormat, type CompanyDateFormat } from '@/lib/company-date-format';
+import { formatAccountingDate, formatDate } from '@/lib/format';
 
 /**
  * GET /api/export/pdf?type=trial_balance|transactions|reconciliation&companyId=xxx&...
@@ -37,7 +39,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
   // Get company name and logo for header
   const company = await db.company.findUnique({
     where: { id: companyId },
-    select: { legalName: true, logo: true },
+    select: { legalName: true, logo: true, dateFormat: true },
   });
 
   // Get user name/email for footer
@@ -49,6 +51,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
     ? `${user.firstName} ${user.lastName}`.trim() || user.email
     : 'Unknown user';
 
+  const dateFormat = resolveCompanyDateFormat(company);
   let htmlContent: string;
   let filename: string;
 
@@ -59,6 +62,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
         searchParams,
         company?.legalName ?? '',
         userName,
+        dateFormat,
       ));
       break;
     case 'transactions':
@@ -67,6 +71,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
         searchParams,
         company?.legalName ?? '',
         userName,
+        dateFormat,
       ));
       break;
     case 'reconciliation':
@@ -75,6 +80,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
         searchParams,
         company?.legalName ?? '',
         userName,
+        dateFormat,
       ));
       break;
     default:
@@ -111,13 +117,10 @@ function buildHTML(
   subtitle: string,
   tableHTML: string,
   userName = 'System',
+  dateFormat: CompanyDateFormat = 'ISO',
 ): string {
   const now = new Date();
-  const today = now.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const today = formatDate(now, dateFormat);
   const timeStr = now.toLocaleTimeString('en-US', {
     hour: '2-digit',
     minute: '2-digit',
@@ -262,6 +265,7 @@ async function generateTrialBalanceHTML(
   searchParams: URLSearchParams,
   companyName: string,
   userName = 'System',
+  dateFormat: CompanyDateFormat = 'ISO',
 ): Promise<{ htmlContent: string; filename: string }> {
   const asOfDateParam = searchParams.get('asOfDate');
   const asOfDate = asOfDateParam ? new Date(asOfDateParam + 'T23:59:59.999Z') : new Date();
@@ -358,9 +362,10 @@ async function generateTrialBalanceHTML(
   return {
     htmlContent: buildHTML(
       'Trial Balance',
-      `${escapeHtml(companyName)} — As of ${dateStr}`,
+      `${escapeHtml(companyName)} — As of ${formatAccountingDate(asOfDate, dateFormat)}`,
       tableHTML,
       userName,
+      dateFormat,
     ),
     filename: `trial_balance_${dateStr}.html`,
   };
@@ -373,6 +378,7 @@ async function generateTransactionsHTML(
   searchParams: URLSearchParams,
   companyName: string,
   userName = 'System',
+  dateFormat: CompanyDateFormat = 'ISO',
 ): Promise<{ htmlContent: string; filename: string }> {
   const startDateParam = searchParams.get('startDate');
   const endDateParam = searchParams.get('endDate');
@@ -404,7 +410,7 @@ async function generateTransactionsHTML(
     for (const entry of entries) {
       for (const line of entry.lines) {
         rows += `<tr>
-          <td>${entry.date.toISOString().split('T')[0]}</td>
+          <td>${formatAccountingDate(entry.date, dateFormat)}</td>
           <td>${escapeHtml(entry.reference || '—')}</td>
           <td>${escapeHtml(entry.description)}</td>
           <td><code>${escapeHtml(line.glAccount.code)}</code></td>
@@ -418,7 +424,7 @@ async function generateTransactionsHTML(
   }
 
   const dateRange =
-    startDateParam && endDateParam ? `${startDateParam} to ${endDateParam}` : 'All dates';
+    startDateParam && endDateParam ? `${formatAccountingDate(startDateParam, dateFormat)} to ${formatAccountingDate(endDateParam, dateFormat)}` : 'All dates';
 
   const tableHTML = `<table>
     <thead><tr>
@@ -435,6 +441,7 @@ async function generateTransactionsHTML(
       `${escapeHtml(companyName)} — ${dateRange}`,
       tableHTML,
       userName,
+      dateFormat,
     ),
     filename: `transactions_report.html`,
   };
@@ -447,6 +454,7 @@ async function generateReconciliationHTML(
   searchParams: URLSearchParams,
   companyName: string,
   userName = 'System',
+  dateFormat: CompanyDateFormat = 'ISO',
 ): Promise<{ htmlContent: string; filename: string }> {
   const bankAccountId = searchParams.get('bankAccountId');
   if (!bankAccountId) {
@@ -487,7 +495,7 @@ async function generateReconciliationHTML(
       const badgeClass = t.isReconciled ? 'badge-yes' : 'badge-no';
       const badgeText = t.isReconciled ? 'Yes' : 'No';
       rows += `<tr>
-        <td>${t.date.toISOString().split('T')[0]}</td>
+        <td>${formatAccountingDate(t.date, dateFormat)}</td>
         <td>${escapeHtml(t.description)}</td>
         <td class="num">${t.amount.toFixed(2)}</td>
         <td>${escapeHtml(t.reference || '—')}</td>
@@ -532,6 +540,7 @@ async function generateReconciliationHTML(
       `${escapeHtml(companyName)} — ${accountLabel}`,
       tableHTML,
       userName,
+      dateFormat,
     ),
     filename: `reconciliation_report.html`,
   };

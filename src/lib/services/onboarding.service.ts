@@ -3,6 +3,7 @@ if (typeof process === 'undefined' || !process.versions?.node) {
 }
 
 import { logger } from '@/lib/logger';
+import type { CompanyDateFormat } from '@/lib/company-date-format';
 import { db } from '@/lib/db';
 import { withRuntimeOperation } from '../backup-runtime-maintenance';
 import { createAuditLogWithRetry } from '@/lib/audit';
@@ -49,6 +50,7 @@ export async function completeOnboarding(
   periodType: 'CALENDAR' | 'CUSTOM_MONTHS' | 'WEEK_52_53',
   initialCashBalance?: number,
   userId?: string,
+  dateFormat?: CompanyDateFormat,
 ) {
   return withRuntimeOperation(() => db.$transaction(async (tx) => {
     // 1. Validar que la compañía exista
@@ -64,7 +66,7 @@ export async function completeOnboarding(
     // Actualizar nombre legal
     await tx.company.update({
       where: { id: companyId },
-      data: { legalName },
+      data: { legalName, ...(dateFormat !== undefined && { dateFormat }) },
     });
 
     // Guardar moneda y tipo de periodo en config JSON inmutable
@@ -223,6 +225,7 @@ export async function completeOnboarding(
             companyId,
             legalName,
             currency,
+            dateFormat: updatedCompany.dateFormat,
             fiscalYearStartMonth,
             fiscalYearStartYear,
             periodType,

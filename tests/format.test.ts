@@ -130,3 +130,38 @@ describe('formatAccountingDate', () => {
     expect(formatDate(instant)).toBe(instant.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
   });
 });
+
+describe('explicit company date presentation', () => {
+  it.each([
+    ['MDY', '04/05/2026'],
+    ['DMY', '05/04/2026'],
+    ['ISO', '2026-04-05'],
+  ] as const)('formats the same accounting date in %s without changing it', (format, expected) => {
+    const instant = new Date('2026-04-05T00:00:00.000Z');
+    expect(formatAccountingDate(instant, format)).toBe(expected);
+    expect(formatAccountingDate('2026-04-05', format)).toBe(expected);
+    expect(formatAccountingDate('2026-04-05T00:00:00.000Z', format)).toBe(expected);
+    expect(instant.toISOString()).toBe('2026-04-05T00:00:00.000Z');
+  });
+  it('preserves accounting UTC day independently of event timezone', () => {
+    const instant = new Date('2026-01-01T00:00:00Z');
+    expect(formatAccountingDate(instant, 'DMY')).toBe('01/01/2026');
+    expect(formatDate(instant, 'MDY', 'America/New_York')).toBe('12/31/2025');
+    expect(formatDate(instant, 'DMY', 'Pacific/Kiritimati')).toBe('01/01/2026');
+    expect(formatDate('2026-01-01', 'ISO', 'America/New_York')).toBe('2026-01-01');
+    expect(instant.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+  });
+  it('normalizes a declared-offset instant to its UTC accounting date', () => {
+    expect(formatAccountingDate('2025-12-31T23:00:00-05:00', 'ISO')).toBe('2026-01-01');
+  });
+  it.each(['2026-02-30', '2025-02-29T00:00:00Z', '2026-04-31', '04/05/2026', 'not-a-date',
+    '2026-01-01T24:00:00Z', '2026-01-01T00:00:00'])('rejects invalid or ambiguous input %s', value => {
+    expect(formatAccountingDate(value, 'MDY')).toBe('—');
+    expect(formatDate(value, 'DMY')).toBe('—');
+  });
+  it('preserves leap and boundary days', () => {
+    expect(formatAccountingDate('2024-02-29', 'DMY')).toBe('29/02/2024');
+    expect(formatAccountingDate('2026-12-31', 'MDY')).toBe('12/31/2026');
+    expect(formatAccountingDate(new Date(NaN), 'ISO')).toBe('—');
+  });
+});

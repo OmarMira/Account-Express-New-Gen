@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
 
 import { Plus, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -98,7 +99,7 @@ export function JournalFormDialog({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t('journal.entryDate')}</label>
-              <Input type="date" value={formDate} onChange={(e) => onFormDateChange(e.target.value)} />
+              <CompanyDateInput value={formDate} onValueChange={dateValue => onFormDateChange(dateValue)} />
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t('journal.entryReference')}</label>
@@ -227,14 +228,14 @@ export function JournalFormDialog({
             <Button
               variant="secondary"
               onClick={() => onSave('draft')}
-              disabled={saving || formLines.length < 2}
+              disabled={saving || !formDate || formLines.length < 2}
             >
               {saving && <Loader2 className="size-4 mr-1 animate-spin" />}
               {t('journal.saveDraft')}
             </Button>
             <Button
               onClick={() => onSave('posted')}
-              disabled={saving || formLines.length < 2 || !isBalanced}
+              disabled={saving || !formDate || formLines.length < 2 || !isBalanced}
             >
               {saving && <Loader2 className="size-4 mr-1 animate-spin" />}
               {t('journal.saveAndPost')}

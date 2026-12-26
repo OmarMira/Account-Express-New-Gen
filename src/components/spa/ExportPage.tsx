@@ -1,4 +1,6 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -14,7 +16,6 @@ import {
 import { motion } from 'framer-motion';
 import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
-import { formatDate } from '@/lib/format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -158,6 +159,8 @@ export function ExportPage() {
   const [asOfDates, setAsOfDates] = useState<Record<string, string>>({});
   const [bankAccountIds, setBankAccountIds] = useState<Record<string, string>>({});
   const [exporting, setExporting] = useState<Record<string, boolean>>({});
+  const [dateErrors, setDateErrors] = useState<Record<string, boolean>>({});
+  const hasDateError = (key: string) => ['start', 'end', 'asOf'].some(field => dateErrors[key + ':' + field]);
 
   // Initialize defaults
   useEffect(() => {
@@ -189,7 +192,7 @@ export function ExportPage() {
   }, [activeCompany?.id]);
 
   function startExport(key: string) {
-    if (!activeCompany?.id) return;
+    if (!activeCompany?.id || hasDateError(key)) return;
 
     const format = formats[key] || 'csv';
     let url = '';
@@ -291,22 +294,22 @@ export function ExportPage() {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
                       <Label className="text-xs">{t('exportData.startDate')}</Label>
-                      <Input
-                        type="date"
+                      <CompanyDateInput
                         value={startDates[opt.key] || ''}
-                        onChange={(e) =>
-                          setStartDates((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                        onValidityChange={valid => setDateErrors(prev => ({ ...prev, [opt.key + ':start']: !valid }))}
+                        onValueChange={dateValue =>
+                          setStartDates((prev) => ({ ...prev, [opt.key]: dateValue }))
                         }
                         className="h-8 text-xs"
                       />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">{t('exportData.endDate')}</Label>
-                      <Input
-                        type="date"
+                      <CompanyDateInput
                         value={endDates[opt.key] || ''}
-                        onChange={(e) =>
-                          setEndDates((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                        onValidityChange={valid => setDateErrors(prev => ({ ...prev, [opt.key + ':end']: !valid }))}
+                        onValueChange={dateValue =>
+                          setEndDates((prev) => ({ ...prev, [opt.key]: dateValue }))
                         }
                         className="h-8 text-xs"
                       />
@@ -318,11 +321,11 @@ export function ExportPage() {
                 {opt.hasAsOfDate && (
                   <div className="space-y-1">
                     <Label className="text-xs">{t('exportData.asOf')}</Label>
-                    <Input
-                      type="date"
+                    <CompanyDateInput
                       value={asOfDates[opt.key] || ''}
-                      onChange={(e) =>
-                        setAsOfDates((prev) => ({ ...prev, [opt.key]: e.target.value }))
+                        onValidityChange={valid => setDateErrors(prev => ({ ...prev, [opt.key + ':asOf']: !valid }))}
+                      onValueChange={dateValue =>
+                        setAsOfDates((prev) => ({ ...prev, [opt.key]: dateValue }))
                       }
                       className="h-8 text-xs"
                     />
@@ -359,7 +362,7 @@ export function ExportPage() {
                     className="w-full"
                     onClick={() => startExport(opt.key)}
                     disabled={
-                      exporting[opt.key] || (opt.hasBankAccount && !bankAccountIds[opt.key])
+                      exporting[opt.key] || hasDateError(opt.key) || (opt.hasBankAccount && !bankAccountIds[opt.key])
                     }
                   >
                     {exporting[opt.key] ? (
@@ -406,7 +409,7 @@ export function ExportPage() {
                             ? t(exportOptions.find((o) => o.key === exp.type)!.titleKey)
                             : exp.type}
                         </p>
-                        <p className="text-xs text-muted-foreground">{formatDate(exp.createdAt)}</p>
+                        <p className="text-xs text-muted-foreground"><CompanyDate value={exp.createdAt} kind="event" /></p>
                       </div>
                     </div>
                     <Badge variant="secondary" className="uppercase text-xs">

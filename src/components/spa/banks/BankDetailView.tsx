@@ -1,4 +1,6 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { Fragment, useState } from 'react';
 import { ArrowLeft, Landmark, Pencil, CheckCircle2, XCircle, CircleDot, RefreshCcw } from 'lucide-react';
@@ -13,7 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { useLanguageStore } from '@/store/language-store';
-import { maskAccountNo, fmtCurrency, formatDateShort } from './bank-utils';
+import { maskAccountNo, fmtCurrency } from './bank-utils';
 import { EconomicMovementPanel, useEconomicMovementCopy } from './EconomicMovementPanel';
 
 interface GlAccountInfo {
@@ -77,6 +79,8 @@ function BankAccountDetail({
   const labels = useEconomicMovementCopy();
   const [selection, setSelection] = useState<{ movementId: string; retryKey: string }>();
   const canUnderstand = !!economicCompanyId && economicCompanyId === account.companyId;
+  const { sort, toggle } = useListSort<'date' | 'description' | 'amount' | 'status'>();
+  const sortedTransactions = sortListRows(transactions, sort, { date: tx => tx.date, description: tx => tx.description, amount: tx => tx.amount, status: tx => tx.isReconciled });
 
   return (
     <div className="space-y-4">
@@ -148,19 +152,19 @@ function BankAccountDetail({
           <Table>
             <TableHeader>
               <TableRow>
-                    <TableHead>{t('common.date')}</TableHead>
-                    <TableHead>{t('common.description')}</TableHead>
-                    <TableHead className="text-right">{t('common.amount')}</TableHead>
-                    <TableHead className="text-center">{t('common.status')}</TableHead>
+                    <SortableTableHead column='date' sort={sort} toggle={toggle} first='desc' label={t('common.date')} />
+                    <SortableTableHead column='description' sort={sort} toggle={toggle} label={t('common.description')} />
+                    <SortableTableHead className='text-right' column='amount' first='desc' sort={sort} toggle={toggle} label={t('common.amount')} />
+                    <SortableTableHead className='text-center' column='status' sort={sort} toggle={toggle} label={t('common.status')} />
                     {onReclassify && <TableHead className="text-center" />}
                     {canUnderstand && <TableHead className="text-center" />}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {transactions.map((tx) => (
+              {sortedTransactions.map((tx) => (
                 <Fragment key={tx.id}>
                 <TableRow>
-                  <TableCell className="text-sm">{formatDateShort(tx.date)}</TableCell>
+                  <TableCell className="text-sm"><CompanyDate value={tx.date} /></TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{tx.description}</span>

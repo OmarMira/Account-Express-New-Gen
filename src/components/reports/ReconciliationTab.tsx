@@ -1,10 +1,12 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeftRight, Download, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useLanguageStore } from '@/store/language-store';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,6 +20,7 @@ import { itemVariants, type ReconciliationResponse, type BankAccount } from '@/l
 
 export function ReconciliationTab({ companyId }: { companyId?: string }) {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'date' | 'description' | 'amount' | 'reference' | 'account'>();
   const [bankAccountId, setBankAccountId] = useState('');
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [data, setData] = useState<ReconciliationResponse | null>(null);
@@ -141,17 +144,17 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-[100px]">{t('common.date')}</TableHead>
-                          <TableHead>{t('common.description')}</TableHead>
-                          <TableHead className="text-right w-[110px]">{t('common.amount')}</TableHead>
-                          <TableHead className="w-[100px]">{t('common.reference')}</TableHead>
-                          <TableHead className="hidden md:table-cell">{t('journal.account')}</TableHead>
+                          <SortableTableHead className="w-[100px]" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
+                          <SortableTableHead column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
+                          <SortableTableHead className="text-right w-[110px]" column="amount" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.amount')} />
+                          <SortableTableHead className="w-[100px]" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
+                          <SortableTableHead className="hidden md:table-cell" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('journal.account')} />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {data.unreconciledTransactions.map((tx) => (
+                        {sortListRows(data.unreconciledTransactions, tableSort.sort, {date: tx => tx.date, description: tx => tx.description, amount: tx => tx.amount, reference: tx => tx.reference, account: tx => tx.glAccount ? `${tx.glAccount.code} ${tx.glAccount.name}` : null}).map((tx) => (
                           <TableRow key={tx.id}>
-                            <TableCell className="whitespace-nowrap">{formatAccountingDate(tx.date)}</TableCell>
+                            <TableCell className="whitespace-nowrap"><CompanyDate value={tx.date} /></TableCell>
                             <TableCell className="max-w-[250px] truncate">{tx.description}</TableCell>
                             <TableCell className={`text-right font-mono ${tx.amount >= 0 ? 'text-success-text' : 'text-rose-600 dark:text-rose-400'}`}>
                               {formatCurrency(tx.amount)}

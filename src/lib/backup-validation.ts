@@ -328,8 +328,14 @@ export function validateRestoreSource(
     options?.historicalAuditReferences === true;
   const tables: Tables = {};
   for (const [section, model] of Object.entries(RESTORE_MODELS)) {
-    const rows = data[section as keyof typeof RESTORE_MODELS]!;
-    if (!Array.isArray(rows)) fail('RESTORE_SCHEMA', section);
+    const archiveRows = data[section as keyof typeof RESTORE_MODELS]!;
+    if (!Array.isArray(archiveRows)) fail('RESTORE_SCHEMA', section);
+    // Old, already integrity-verified snapshots predate this presentation-only field.
+    // Normalize a copy for the destination, never mutate or re-seal the source.
+    // 2.2.0 and later must carry the actual value: no generic missing-field defaults.
+    const rows = model === 'Company' && ['2.0.0', '2.1.0'].includes(manifest.version)
+      ? archiveRows.map((row) => Object.hasOwn(row, 'dateFormat') ? row : { ...row, dateFormat: 'MDY' })
+      : archiveRows;
     tables[model] = rows;
     if (model === 'User') {
       const publicFields = new Set(schema('User').fields.filter(f => f.kind !== 'object' && !['passwordHash', 'platformRole', 'emailVerifiedAt', 'legacyUser'].includes(f.name)).map(f => f.name));

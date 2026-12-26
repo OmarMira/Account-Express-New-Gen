@@ -46,6 +46,52 @@ function prepare(source, destination, standaloneRelative = '') {
   copy(path.join(source, 'prisma.config.ts'), path.join(destination, 'prisma.config.ts'));
   return destination;
 }
+// The server trace contains the files the standalone compilation actually needs.
+// These roots also execute outside that trace (CLI, PDF worker, native engines, mail).
+const DYNAMIC_RUNTIME_PACKAGES = Object.freeze(['prisma','@prisma/client','@prisma/adapter-pg','pdfjs-dist','sharp','bcryptjs','nodemailer']);
+function copyReducedPayload(full, traced, destination) {
+  full = path.resolve(full); traced = path.resolve(traced); destination = path.resolve(destination);
+  if (fs.existsSync(destination)) throw new Error('Reduced payload destination already exists');
+  // Never dereference the development node_modules junction at the nested standalone app.
+  function assertTree(dir) {
+    const stat=fs.lstatSync(dir); if(!stat.isDirectory()||stat.isSymbolicLink())throw new Error('Standalone trace must be a real directory');
+    for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+      const q=path.join(dir,e.name),st=fs.lstatSync(q);
+      if(st.isSymbolicLink()||(!st.isFile()&&!st.isDirectory()))throw new Error('Standalone trace contains links or special files');
+      if(st.isDirectory())assertTree(q);
+    }
+  }
+  assertTree(traced);
+  const validName=n=>/^(?:@[\w.-]+\/)?[\w.-]+$/.test(n)&&!n.split('/').some(p=>p==='.'||p==='..');
+  const sourceModules=path.join(full,'node_modules'), modules=path.join(destination,'node_modules');
+  const seen=new Set(),missing=new Set();
+  function collect(name,optional=false) {
+    if(!validName(name))throw new Error('Invalid runtime dependency name');
+    if(seen.has(name)){if(!optional&&missing.has(name))throw new Error('Missing required runtime dependency: '+name);return;}
+    seen.add(name);const pkgFile=path.join(sourceModules,name,'package.json');
+    if(!fs.existsSync(pkgFile)){if(!optional)throw new Error('Missing required runtime dependency: '+name);missing.add(name);return;}
+    const pkg=JSON.parse(fs.readFileSync(pkgFile,'utf8'));
+    for(const child of Object.keys(pkg.dependencies||{}))collect(child,false);
+    for(const child of Object.keys(pkg.optionalDependencies||{}))collect(child,true);
+  }
+  for(const name of DYNAMIC_RUNTIME_PACKAGES)collect(name);
+  for(const name of ['.prisma/client','@napi-rs','@img'])if(!fs.existsSync(path.join(sourceModules,name)))throw new Error('Missing runtime asset package: '+name);
+  copy(full,destination,true,(relative,file)=>{
+    const parts=relative.split(/[\\/]/);
+    // The installed program invokes node.exe directly, not the npm toolchain.
+    if(parts[0]==='runtime'&&parts[1]==='node'&&parts.length>2&&!['node.exe','LICENSE','README.md','CHANGELOG.md'].includes(parts[2]))return false;
+    // Import/static link libraries are compilation inputs, not PostgreSQL DLLs.
+    if(parts[0]==='runtime'&&parts[1]==='postgres'&&/\.lib$/i.test(relative)&&fs.statSync(file).isFile())return false;
+    return true;
+  });
+  copyProductionModules(traced,modules);
+  for(const name of seen)if(!missing.has(name))copyProductionModules(path.join(sourceModules,name),path.join(modules,name));
+  for(const name of ['.prisma/client','@napi-rs','@img'])copyProductionModules(path.join(sourceModules,name),path.join(modules,name));
+  // Retain license/notices from the complete dependency for every included package.
+  function licensePackage(rel){const src=path.join(sourceModules,rel),out=path.join(modules,rel);if(!fs.existsSync(src))return;for(const name of fs.readdirSync(src)){if(/^(LICENSE|LICENCE|NOTICE|COPYING|PATENTS|THIRD[-_ ]?PARTY)(?:[._ -]|$)/i.test(name)){const from=path.join(src,name);if(fs.statSync(from).isFile())fs.copyFileSync(from,path.join(out,name));}}}
+  for(const entry of fs.readdirSync(modules,{withFileTypes:true})){if(!entry.isDirectory())continue;if(entry.name.startsWith('@')){for(const child of fs.readdirSync(path.join(modules,entry.name),{withFileTypes:true}))if(child.isDirectory())licensePackage(path.join(entry.name,child.name));}else licensePackage(entry.name);}
+  return destination;
+}
 function main(args) {
   if (args.length === 1 && args[0] === '--help') {
     console.log('node payload.cjs --source <isolated-build-source> --destination <new-directory>\nCopies standalone production files, static assets and immutable rules; excludes credentials and customer uploads.'); return;
@@ -54,5 +100,5 @@ function main(args) {
   try { console.log(JSON.stringify({ ok: true, destination: prepare(args[1], args[3]) })); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }
-module.exports = { prepare, copy, copyProductionModules, runtimeDependencyFile, copyPostgres, safeFile, PUBLIC_FILES };
+module.exports = { prepare, copy, copyProductionModules, runtimeDependencyFile, copyPostgres, copyReducedPayload, DYNAMIC_RUNTIME_PACKAGES, safeFile, PUBLIC_FILES };
 if (require.main === module) main(process.argv.slice(2));

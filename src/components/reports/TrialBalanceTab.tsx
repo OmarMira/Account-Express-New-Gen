@@ -1,4 +1,7 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
@@ -6,7 +9,7 @@ import {
   BarChart3, Download, Printer, RefreshCw,
 } from 'lucide-react';
 import { useLanguageStore } from '@/store/language-store';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,13 +23,14 @@ import { itemVariants, type TrialBalanceResponse, accountTypeColor } from '@/lib
 
 export function TrialBalanceTab({ companyId }: { companyId?: string }) {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'code' | 'name' | 'type' | 'debit' | 'credit' | 'balance'>();
   const [asOfDate, setAsOfDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [data, setData] = useState<TrialBalanceResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || !asOfDate) return;
     let cancelled = false;
     setLoading(true);
     void (async () => {
@@ -41,7 +45,7 @@ export function TrialBalanceTab({ companyId }: { companyId?: string }) {
   }, [companyId, asOfDate, refreshKey]);
 
   function handleExport(format: 'csv' | 'pdf') {
-    if (!companyId) return;
+    if (!companyId || !asOfDate) return;
     const url =
       format === 'csv'
         ? `/api/export/csv?type=trial_balance&companyId=${companyId}&asOfDate=${asOfDate}`
@@ -58,24 +62,24 @@ export function TrialBalanceTab({ companyId }: { companyId?: string }) {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <CardTitle>{t('reports.trialBalance')}</CardTitle>
-              <CardDescription>{t('reports.asOf')}: {formatAccountingDate(asOfDate)}</CardDescription>
+              <CardDescription>{t('reports.asOf')}: <CompanyDate value={asOfDate} /></CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <Label htmlFor="asOfDate" className="whitespace-nowrap text-sm">{t('reports.asOfDate')}</Label>
-                <Input id="asOfDate" type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="w-40" />
+                <CompanyDateInput id="asOfDate" value={asOfDate} onValueChange={dateValue => setAsOfDate(dateValue)} className="w-40" />
               </div>
-              <Button variant="outline" size="sm" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
+              <Button variant="outline" size="sm" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading || !asOfDate}>
                 <RefreshCw className={`size-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
                 {t('common.refresh')}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('csv')}>
+              <Button variant="outline" size="sm" onClick={() => handleExport('csv')} disabled={!asOfDate}>
                 <Download className="size-4 mr-1" /> CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('pdf')}>
+              <Button variant="outline" size="sm" onClick={() => handleExport('pdf')} disabled={!asOfDate}>
                 <Download className="size-4 mr-1" /> PDF
               </Button>
-              <Button variant="outline" size="sm" onClick={handlePrint}>
+              <Button variant="outline" size="sm" onClick={handlePrint} disabled={!asOfDate}>
                 <Printer className="size-4 mr-1" /> {t('reports.print')}
               </Button>
             </div>
@@ -91,16 +95,16 @@ export function TrialBalanceTab({ companyId }: { companyId?: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[120px]">{t('reports.accountCode')}</TableHead>
-                    <TableHead>{t('reports.accountName')}</TableHead>
-                    <TableHead>{t('reports.accountType')}</TableHead>
-                    <TableHead className="text-right">{t('reports.debit')}</TableHead>
-                    <TableHead className="text-right">{t('reports.credit')}</TableHead>
-                    <TableHead className="text-right">{t('reports.netBalance')}</TableHead>
+                    <SortableTableHead className="w-[120px]" column="code" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountCode')} />
+                    <SortableTableHead column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountName')} />
+                    <SortableTableHead column="type" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountType')} />
+                    <SortableTableHead className="text-right" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.debit')} />
+                    <SortableTableHead className="text-right" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.credit')} />
+                    <SortableTableHead className="text-right" column="balance" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.netBalance')} />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.accounts.map((acc) => (
+                  {sortListRows(data.accounts, tableSort.sort, {code: a => a.code, name: a => a.name, type: a => a.accountType, debit: a => a.debit, credit: a => a.credit, balance: a => a.balance}).map((acc) => (
                     <TableRow key={acc.code}>
                       <TableCell className="font-mono text-primary-text">{acc.code}</TableCell>
                       <TableCell className="font-medium">{acc.name}</TableCell>

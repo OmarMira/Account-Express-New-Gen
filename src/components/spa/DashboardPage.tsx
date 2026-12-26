@@ -1,4 +1,5 @@
 'use client';
+import { useCompanyDates } from '@/hooks/use-company-dates';
 
 import { useEffect, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
@@ -16,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { useAccountingFlow } from '@/hooks/useAccountingFlow';
 import { FlowKpiCards } from '@/components/accounting-flow/FlowKpiCards';
 import { FlowErrorBoundary } from '@/components/accounting-flow/FlowErrorBoundary';
@@ -117,6 +118,7 @@ function currentUtcMonthRange(): { startDate: string; endDate: string } {
 
 /* ─── Main DashboardPage ─── */
 export function DashboardPage() {
+  const { formatAccountingDate } = useCompanyDates();
   const t = useLanguageStore((s) => s.t);
   const language = useLanguageStore((s) => s.language) || 'es';
   const activeCompany = useAuthStore((s) => s.activeCompany);

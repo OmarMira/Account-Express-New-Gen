@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
@@ -286,7 +287,7 @@ export function AuthorityConflictSection({
               <div className="space-y-0.5">
                 <p className="text-sm font-medium">{item.transaction.description}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(item.transaction.date).toLocaleDateString(undefined, { timeZone: 'UTC' })} ·{' '}
+                  <CompanyDate value={item.transaction.date} /> ·{' '}
                   {item.transaction.amount.toFixed(2)}
                 </p>
               </div>

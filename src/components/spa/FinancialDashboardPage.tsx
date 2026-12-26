@@ -1,4 +1,7 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { useCompanyDates } from '@/hooks/use-company-dates';
 
 import { useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw, Info, TrendingUp, TrendingDown } from 'lucide-react';
@@ -27,6 +30,7 @@ const emptyFilters = (): BankFilters => ({
   expenses: new Set()
 });
 export function FinancialDashboardPage() {
+  const { formatAccountingDate } = useCompanyDates();
   const language = useLanguageStore(s => s.language) === 'en' ? 'en' : 'es';
   const copy = BANK_ACTIVITY_COPY[language];
   const activeCompany = useAuthStore(s => s.activeCompany);
@@ -42,6 +46,8 @@ export function FinancialDashboardPage() {
   const [error, setError] = useState(false);
   const [filters, setFilters] = useState<BankFilters>(emptyFilters);
   const [rowLimit, setRowLimit] = useState(50);
+  const movementSort = useListSort<'date' | 'description' | 'direction' | 'amount' | 'category' | 'status'>();
+  const monthlySort = useListSort<'month' | 'incoming' | 'outgoing' | 'net' | 'closing' | 'closingDate'>();
   const [activeTab, setActiveTab] = useState('overview');
   const accountId = selection.companyId === activeCompany?.id ? selection.accountId : undefined;
   const year = selection.companyId === activeCompany?.id ? selection.year : undefined;
@@ -118,6 +124,7 @@ export function FinancialDashboardPage() {
     return () => controller.abort();
   }, [activeCompany?.id, accountId, year, reload]);
   const visible = useMemo(() => filterBankMovements(data?.transactions ?? [], filters), [data, filters]);
+  const sortedVisible = sortListRows(visible, movementSort.sort, { date: tx => tx.fecha, description: tx => tx.descripcion, direction: tx => tx.tipo, amount: tx => tx.monto, category: tx => savedCategory(tx), status: tx => tx.conciliado });
   const totals = bankTotals(visible);
   const context = data ? statementContext(data) : null;
   const invalidDates = !!filters.start && !!filters.end && filters.start > filters.end;
@@ -137,12 +144,7 @@ export function FinancialDashboardPage() {
       return `${value.toFixed(2)} ${currency}`;
     }
   };
-  const date = (value: string) => new Date(value + 'T00:00:00Z').toLocaleDateString(language === 'en' ? 'en-GB' : 'es-ES', {
-    timeZone: 'UTC',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
+  const date = formatAccountingDate;
   const monthName = (month: string, long = false) => new Date(`${data?.year ?? 2025}-${month}-01T00:00:00Z`).toLocaleDateString(language === 'en' ? 'en-US' : 'es-ES', {
     timeZone: 'UTC',
     month: long ? 'long' : 'short'
@@ -174,6 +176,7 @@ export function FinancialDashboardPage() {
   const rows = data.transactions;
   const fees = bankTotals(visible.filter(t => t.tipo === 'debito' && /^(comisiones bancarias|comisión bancaria|bank fees)$/i.test(savedCategory(t)))).outgoing;
   const months = bankMonths(data, visible).filter(m => filters.months.has(m.key.slice(5, 7)) && (!filters.start || m.key >= filters.start.slice(0, 7)) && (!filters.end || m.key <= filters.end.slice(0, 7)));
+  const sortedMonths = sortListRows(months, monthlySort.sort, { month: m => m.key, incoming: m => m.incoming, outgoing: m => m.outgoing, net: m => m.net, closing: m => m.closing, closingDate: m => m.closingDate });
   const barMax = Math.max(1, ...months.flatMap(m => [m.incoming, m.outgoing]));
   const summary = bankSummaryCSV(data);
   const bankTitle = data.account ? [...new Set([data.account.bankName, data.account.accountName].filter(Boolean))].join(' — ') : copy.noAccounts;
@@ -256,13 +259,13 @@ export function FinancialDashboardPage() {
       <details className={panel} open>
         <summary className="cursor-pointer font-semibold">{copy.filters}</summary>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <label className="text-sm">{copy.from}<input type="date" className={inputClass} value={filters.start} onChange={e => setFilters(f => ({
+          <label className="text-sm">{copy.from}<CompanyDateInput retainOnInvalid className="mt-1 w-full" value={filters.start} onValueChange={dateValue => setFilters(f => ({
               ...f,
-              start: e.target.value
+              start: dateValue
             }))} /></label>
-          <label className="text-sm">{copy.until}<input type="date" className={inputClass} value={filters.end} onChange={e => setFilters(f => ({
+          <label className="text-sm">{copy.until}<CompanyDateInput retainOnInvalid className="mt-1 w-full" value={filters.end} onValueChange={dateValue => setFilters(f => ({
               ...f,
-              end: e.target.value
+              end: dateValue
             }))} /></label>
           <label className="text-sm">{copy.status}<select className={inputClass} value={filters.reconciliation} onChange={e => setFilters(f => ({
               ...f,
@@ -277,7 +280,7 @@ export function FinancialDashboardPage() {
         }}>{copy.reset}</Button>
       </details>
           {invalidDates ? <p role="alert">{copy.invalidDates}</p> : !visible.length ? <p role="status">{copy.empty}</p> : <>
-        <details className={panel} open><summary className="cursor-pointer font-semibold">{copy.list} ({visible.length})</summary><div className="mt-4 max-h-[32rem] overflow-auto"><table aria-label={copy.list} className="w-full min-w-[560px] text-left text-sm"><thead><tr>{[copy.date, copy.description, copy.direction, copy.amount, copy.category, copy.movementStatus].map(label => <th scope="col" key={label} className="border-b p-2">{label}</th>)}</tr></thead><tbody>{visible.slice(0, rowLimit).map(tx => <tr key={tx.id} className="border-b"><td className="p-2 whitespace-nowrap">{date(tx.fecha)}</td><td className="p-2">{tx.descripcion}</td><td className="p-2">{tx.tipo === 'credito' ? copy.incomePrefix : copy.expensePrefix}</td><td className="p-2 whitespace-nowrap tabular-nums">{money(tx.monto)}</td><td className="p-2">{categoryName(savedCategory(tx))}</td><td className="p-2">{tx.conciliado ? copy.movementReconciled : copy.movementPending}</td></tr>)}</tbody></table></div>{rowLimit < visible.length && <Button variant="outline" className="mt-3" onClick={() => setRowLimit(n => n + 50)}>{copy.more}</Button>}</details>
+        <details className={panel} open><summary className="cursor-pointer font-semibold">{copy.list} ({visible.length})</summary><div className="mt-4 max-h-[32rem] overflow-auto"><table aria-label={copy.list} className="w-full min-w-[560px] text-left text-sm"><thead><tr><SortableTableHead className="border-b p-2" column="date" first="desc" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.date} /><SortableTableHead className="border-b p-2" column="description" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.description} /><SortableTableHead className="border-b p-2" column="direction" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.direction} /><SortableTableHead className="border-b p-2" column="amount" first="desc" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.amount} /><SortableTableHead className="border-b p-2" column="category" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.category} /><SortableTableHead className="border-b p-2" column="status" sort={movementSort.sort} toggle={movementSort.toggle} label={copy.movementStatus} /></tr></thead><tbody>{sortedVisible.slice(0, rowLimit).map(tx => <tr key={tx.id} className="border-b"><td className="p-2 whitespace-nowrap">{date(tx.fecha)}</td><td className="p-2">{tx.descripcion}</td><td className="p-2">{tx.tipo === 'credito' ? copy.incomePrefix : copy.expensePrefix}</td><td className="p-2 whitespace-nowrap tabular-nums">{money(tx.monto)}</td><td className="p-2">{categoryName(savedCategory(tx))}</td><td className="p-2">{tx.conciliado ? copy.movementReconciled : copy.movementPending}</td></tr>)}</tbody></table></div>{rowLimit < visible.length && <Button variant="outline" className="mt-3" onClick={() => setRowLimit(n => n + 50)}>{copy.more}</Button>}</details>
           </>}
           <Card role="region" className={panel} aria-label={copy.exports}><h2 className="font-semibold">{copy.exports}</h2><p className="mt-2 text-sm text-muted-foreground">{copy.exportHelp}</p><Button variant="outline" className="mt-4" disabled={!visible.length || invalidDates} onClick={() => download('transacciones_clasificadas.csv', bankMovementsCSV(visible))}><Download className="mr-2 size-4" />{copy.exportRows}</Button></Card>
         </TabsContent>
@@ -297,8 +300,8 @@ export function FinancialDashboardPage() {
         <Card role="region" className={panel} aria-label={copy.monthly}>
           <h2 className="font-semibold">{copy.monthly}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.monthlyHelp}</p>
           <div className="mt-4 overflow-x-auto"><table aria-label={language === 'en' ? 'Monthly movement summary' : 'Resumen mensual de movimientos'} className="w-full min-w-[680px] text-left text-sm">
-            <thead><tr>{[copy.month, copy.incoming, copy.outgoing, copy.net, copy.bankClosing, copy.closingDate].map(label => <th key={label} scope="col" className="border-b p-3 font-medium">{label}</th>)}</tr></thead>
-            <tbody>{months.map(m => <tr key={m.key} className="border-b last:border-0"><th scope="row" className="p-3 font-medium capitalize">{monthName(m.key.slice(5), true)} {data.year}</th><td className="p-3 tabular-nums"><span>{money(m.incoming)}</span><span aria-hidden="true" className="mt-1 block h-1 rounded bg-success" style={{
+            <thead><tr><SortableTableHead className="border-b p-3 font-medium" column="month" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.month} /><SortableTableHead className="border-b p-3 font-medium" column="incoming" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.incoming} /><SortableTableHead className="border-b p-3 font-medium" column="outgoing" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.outgoing} /><SortableTableHead className="border-b p-3 font-medium" column="net" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.net} /><SortableTableHead className="border-b p-3 font-medium" column="closing" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.bankClosing} /><SortableTableHead className="border-b p-3 font-medium" column="closingDate" first="desc" sort={monthlySort.sort} toggle={monthlySort.toggle} label={copy.closingDate} /></tr></thead>
+            <tbody>{sortedMonths.map(m => <tr key={m.key} className="border-b last:border-0"><th scope="row" className="p-3 font-medium capitalize">{monthName(m.key.slice(5), true)} {data.year}</th><td className="p-3 tabular-nums"><span>{money(m.incoming)}</span><span aria-hidden="true" className="mt-1 block h-1 rounded bg-success" style={{
                       width: `${m.incoming / barMax * 100}%`
                     }} /></td><td className="p-3 tabular-nums"><span>{money(m.outgoing)}</span><span aria-hidden="true" className="mt-1 block h-1 rounded bg-orange-600" style={{
                       width: `${m.outgoing / barMax * 100}%`

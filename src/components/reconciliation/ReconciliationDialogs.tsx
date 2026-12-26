@@ -1,8 +1,10 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { AlertTriangle, Check, FileText, History as HistoryIcon, Loader2, Play, PlusCircle, Undo2, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatCurrency, formatDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -462,10 +464,9 @@ export function AdjustmentDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-sm">{t('reconciliation.adjustmentDate')}</Label>
-              <Input
-                type="date"
+              <CompanyDateInput
                 value={adjustForm.date}
-                onChange={(e) => onFormChange({ ...adjustForm, date: e.target.value })}
+                onValueChange={dateValue => onFormChange({ ...adjustForm, date: dateValue })}
               />
             </div>
             <div className="space-y-1.5">
@@ -525,6 +526,7 @@ export function AdjustmentDialog({
             onClick={onSave}
             disabled={
               adjusting ||
+              !adjustForm.date ||
               !adjustForm.description ||
               !adjustForm.debitAccountId ||
               !adjustForm.creditAccountId ||
@@ -597,7 +599,7 @@ export function HistoryDialog({
                       {p.user ? `${p.user.firstName} ${p.user.lastName}` : '—'}
                     </span>
                   </div>
-                  <span className="text-xs text-muted-foreground">{formatDate(p.startedAt)}</span>
+                  <span className="text-xs text-muted-foreground"><CompanyDate value={p.startedAt} kind="event" /></span>
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <div>
@@ -624,7 +626,7 @@ export function HistoryDialog({
                   <span>
                     {p.transactionCount} {t('reconciliation.transactionsReconciled')}
                   </span>
-                  {p.completedAt && <span>{formatDate(p.completedAt)}</span>}
+                  {p.completedAt && <span><CompanyDate value={p.completedAt} kind="event" /></span>}
                 </div>
               </div>
             ))}

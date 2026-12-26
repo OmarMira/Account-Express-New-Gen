@@ -225,4 +225,13 @@ describe('S23a — GET /api/reports/transactions: SQL pagination over both sourc
       rawSpy.mockRestore();
     }
   });
+  it('sorts full combined report before pagination and preserves each entry lines', async () => {
+    const ctx = await seed();
+    const first = await (await request(ctx, '&sortBy=description&sortOrder=asc&page=1&limit=3')).json();
+    const second = await (await request(ctx, '&sortBy=description&sortOrder=asc&page=2&limit=3')).json();
+    expect([...first.data,...second.data].map((entry:{description:string})=>entry.description)).toEqual(['Entry 05','Entry 06','Entry 07','Entry 08','Entry 09','Virtual travel']);
+    expect([...first.data,...second.data].map((entry:{lines:unknown[]})=>entry.lines.length)).toEqual([2,2,2,2,2,2]);
+    const oldest = await (await request(ctx,'&sortBy=date&sortOrder=asc&page=1&limit=1')).json();
+    expect(oldest.data[0].description).toBe('Virtual travel');
+  });
 });

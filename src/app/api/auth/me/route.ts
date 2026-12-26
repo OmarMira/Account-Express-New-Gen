@@ -32,6 +32,7 @@ export const GET = apiHandler(
                 logo: true,
                 isActive: true,
                 isOnboardingComplete: true,
+                dateFormat: true,
               },
             },
           },
@@ -55,6 +56,7 @@ export const GET = apiHandler(
             logo: true,
             isActive: true,
             isOnboardingComplete: true,
+            dateFormat: true,
           },
           orderBy: { legalName: 'asc' },
         })

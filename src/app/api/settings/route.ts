@@ -6,6 +6,7 @@ import { requireCompanyContext } from '@/lib/context-storage';
 import { requireCompanyRole } from '@/lib/rbac';
 import { companySettingsCache } from '@/lib/cache';
 import { logger } from '@/lib/logger';
+import { isCompanyDateFormat } from '@/lib/company-date-format';
 
 /**
  * GET /api/settings — Get company settings
@@ -36,6 +37,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
           email: true,
           logo: true,
           entityFirstMode: true,
+          dateFormat: true,
           isActive: true,
           createdAt: true,
         },
@@ -131,7 +133,10 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
 
   try {
     const body = await request.json();
-    const { legalName, taxId, address, phone, email } = body;
+    const { legalName, taxId, address, phone, email, dateFormat } = body;
+    if (dateFormat !== undefined && !isCompanyDateFormat(dateFormat)) {
+      return NextResponse.json({ error: 'Invalid date format' }, { status: 400 });
+    }
 
     // Build update data
     const updateData: Record<string, string | null> = {};
@@ -145,6 +150,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
     if (address !== undefined) updateData.address = address?.trim() || null;
     if (phone !== undefined) updateData.phone = phone?.trim() || null;
     if (email !== undefined) updateData.email = email?.trim() || null;
+    if (isCompanyDateFormat(dateFormat)) updateData.dateFormat = dateFormat;
 
     if (Object.keys(updateData).length === 0) {
       return NextResponse.json({ error: 'No fields to update' }, { status: 400 });
@@ -161,6 +167,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
           address: true,
           phone: true,
           email: true,
+          dateFormat: true,
         },
       });
 

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CompanyDate } from '@/components/ui/company-date';
 import { Button } from '@/components/ui/button';
 import { ROLE_LABELS, type EntityRole } from '@/lib/constants/entity-roles';
 import type { ConfirmedRelationshipFact } from '@/lib/services/confirmed-relationship';
@@ -19,7 +20,7 @@ export function ConfirmedRelationshipNotice({ fact, conflict, locale, onUse }: {
     {!current && <p role="alert">{fact.validity === 'invalid'
       ? (es ? 'La vigencia guardada es inválida. Este hecho no se trata como vigente.' : 'Stored validity is invalid. This fact is not treated as current.')
       : (es ? 'Este hecho está fuera de su período de vigencia.' : 'This fact is outside its validity period.')}</p>}
-    {(fact.validFrom || fact.validTo) && <p>{fact.validFrom || '…'} — {fact.validTo || '…'} (UTC)</p>}
+    {(fact.validFrom || fact.validTo) && <p>{fact.validFrom ? <CompanyDate value={fact.validFrom} /> : '…'} — {fact.validTo ? <CompanyDate value={fact.validTo} /> : '…'} (UTC)</p>}
     {current && fact.role && onUse && <Button size="sm" variant="outline" onClick={onUse}>
       {es ? 'Usar relación confirmada' : 'Use confirmed relationship'}
     </Button>}

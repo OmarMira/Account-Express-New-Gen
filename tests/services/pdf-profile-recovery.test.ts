@@ -219,3 +219,80 @@ describe('PDF profile recovery through the real loader and public parser', () =>
     expectReadOnly();
   });
 });
+
+
+describe('source date order with the existing bank profile', () => {
+  it('uses DMY statement boundaries and preserves all amounts', async () => {
+    mocks.items[1] = item('01/02/2026 to 28/02/2026', 30, 740);
+    mocks.items[4] = item('03/02/2026', 30, 660);
+    mocks.items[7] = item('04/02/2026', 30, 640);
+    const result = await parsePDF(Buffer.from('synthetic'));
+    expect(result.dateOrderError).toBeUndefined();
+    expect(result.startDate?.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+    expect(result.transactions.map(row => [row.date.toISOString(), row.amount])).toEqual([
+      ['2026-02-03T00:00:00.000Z', 50], ['2026-02-04T00:00:00.000Z', -75],
+    ]);
+  });
+  it('uses an explicit written month range to resolve numeric dates', async () => {
+    mocks.items[1] = item('February 1, 2026 to February 12, 2026', 30, 740);
+    mocks.items[4] = item('03/02/2026', 30, 660);
+    mocks.items[7] = item('04/02/2026', 30, 640);
+    const result = await parsePDF(Buffer.from('synthetic'));
+    expect(result.dateOrderError).toBeUndefined();
+    expect(result.transactions.map(row => row.date.toISOString())).toEqual([
+      '2026-02-03T00:00:00.000Z', '2026-02-04T00:00:00.000Z',
+    ]);
+  });
+  it('does not return ambiguous transactions before confirmation', async () => {
+    mocks.items[1] = item('01/02/2026 to 04/05/2026', 30, 740);
+    mocks.items[4] = item('02/03/2026', 30, 660);
+    mocks.items[7] = item('03/04/2026', 30, 640);
+    const blocked = await parsePDF(Buffer.from('synthetic'));
+    expect(blocked.dateOrderError?.code).toBe('STATEMENT_DATE_ORDER_REQUIRED');
+    expect(blocked.transactions).toEqual([]);
+    expect(blocked.startDate).toBeUndefined();
+    const confirmed = await parsePDF(Buffer.from('synthetic'), {statementDateOrder:'DMY'});
+    expect(confirmed.dateOrderError).toBeUndefined();
+    expect(confirmed.transactions.map(row => row.date.toISOString())).toEqual([
+      '2026-03-02T00:00:00.000Z', '2026-04-03T00:00:00.000Z',
+    ]);
+  });
+  it('rejects an explicit order inconsistent with the actual period', async () => {
+    const blocked = await parsePDF(Buffer.from('synthetic'), {statementDateOrder:'DMY'});
+    expect(blocked.dateOrderError?.code).toBe('STATEMENT_DATE_ORDER_CONFLICT');
+    expect(blocked.transactions).toEqual([]);
+  });
+});
+
+
+describe('PDF period boundaries and yearless dates', () => {
+  it('does not use a date range embedded in a movement description as the statement period', async () => {
+    mocks.items[1] = item('Statement without printed period', 30, 740);
+    mocks.items[5] = item('Invoice 01/01/2026 to 01/31/2026', 150, 660);
+    const result = await parsePDF(Buffer.from('synthetic'));
+    expect(result.dateOrderError?.code).toBe('STATEMENT_DATE_ORDER_REQUIRED');
+    expect(result.transactions).toEqual([]);
+    const confirmed = await parsePDF(Buffer.from('synthetic'), {statementDateOrder:'DMY'});
+    expect(confirmed.dateOrderError).toBeUndefined();
+    expect(confirmed.startDate).toBeUndefined();
+    expect(confirmed.transactions.map(row=>row.date.toISOString())).toEqual([
+      '2026-02-01T00:00:00.000Z','2026-03-01T00:00:00.000Z',
+    ]);
+  });
+  it('derives yearless DMY dates across December and January from the real period', async () => {
+    const profile = (await getAllActiveProfiles(null)).find(p=>p.bankId === packaged.bankId)!;
+    const yearless = {...profile, config:{...profile.config, rules:{...profile.config.rules, anchor:{...profile.config.rules.anchor, regex:'^\\d{1,2}/\\d{1,2}$'}}}};
+    mocks.items[1] = item('20/12/2025 – 10/01/2026', 30, 740);
+    mocks.items[4] = item('31/12', 30, 660);
+    mocks.items[7] = item('02/01', 30, 640);
+    const result = await parsePDF(Buffer.from('synthetic'), {approvedProfile:yearless});
+    expect(result.dateOrderError).toBeUndefined();
+    expect(result.transactions.map(row=>row.date.toISOString())).toEqual([
+      '2025-12-31T00:00:00.000Z','2026-01-02T00:00:00.000Z',
+    ]);
+    mocks.items[1] = item('No printed period', 30, 740);
+    const blocked = await parsePDF(Buffer.from('synthetic'), {approvedProfile:yearless});
+    expect(blocked.dateOrderError?.code).toBe('STATEMENT_DATE_ORDER_CONFLICT');
+    expect(blocked.transactions).toEqual([]);
+  });
+});

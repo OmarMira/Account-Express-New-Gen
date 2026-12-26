@@ -1,4 +1,6 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { Activity, Filter } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { useLanguageStore } from '@/store/language-store';
 import { type MovementSummaryResponse } from '@/lib/types/movement-summary';
 
@@ -22,6 +24,7 @@ interface RecentMovementsTableProps {
 
 export function RecentMovementsTable({ data, loading }: RecentMovementsTableProps) {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'date' | 'description' | 'account' | 'debit' | 'credit' | 'reference'>();
 
   return (
     <Card className="lg:col-span-2">
@@ -43,26 +46,18 @@ export function RecentMovementsTable({ data, loading }: RecentMovementsTableProp
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[100px]">{t('common.date')}</TableHead>
-                  <TableHead>{t('common.description')}</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    {t('movementSummary.account')}
-                  </TableHead>
-                  <TableHead className="text-right w-[110px]">
-                    {t('movementSummary.debit')}
-                  </TableHead>
-                  <TableHead className="text-right w-[110px]">
-                    {t('movementSummary.credit')}
-                  </TableHead>
-                  <TableHead className="hidden sm:table-cell w-[100px]">
-                    {t('common.reference')}
-                  </TableHead>
+                  <SortableTableHead className="w-[100px]" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
+                  <SortableTableHead column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
+                  <SortableTableHead className="hidden md:table-cell" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.account')} />
+                  <SortableTableHead className="text-right w-[110px]" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.debit')} />
+                  <SortableTableHead className="text-right w-[110px]" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.credit')} />
+                  <SortableTableHead className="hidden sm:table-cell w-[100px]" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.recentMovements.map((mv) => (
+                {sortListRows(data.recentMovements, tableSort.sort, {date: m => m.date, description: m => m.description, account: m => m.account, debit: m => m.debit, credit: m => m.credit, reference: m => m.reference}).map((mv) => (
                   <TableRow key={`${mv.id}-${mv.account}`}>
-                    <TableCell className="whitespace-nowrap">{formatAccountingDate(mv.date)}</TableCell>
+                    <TableCell className="whitespace-nowrap"><CompanyDate value={mv.date} /></TableCell>
                     <TableCell className="max-w-[200px] truncate">{mv.description}</TableCell>
                     <TableCell className="hidden md:table-cell font-mono text-primary-text text-xs">
                       {mv.account}

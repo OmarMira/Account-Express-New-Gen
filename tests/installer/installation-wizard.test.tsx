@@ -11,9 +11,12 @@ vi.mock('@/components/spa/LanguageSelector', () => ({ LanguageSelector: () => <s
 // The stylesheet goes through PostCSS, which this test environment cannot load.
 vi.mock('@/components/onboarding/InstallationWizard.module.css', () => ({ default: {} }));
 const response = (data: unknown, ok = true) => ({ ok, json: async () => data });
-async function review() {
+async function review(format = 'DMY') {
   fireEvent.click(screen.getByRole('button', {name: 'Comenzar'}));
   fireEvent.change(screen.getByLabelText('Nombre legal de tu empresa'), {target: {value: 'Example Company'}});
+  const selector = screen.getByLabelText('Formato de fecha') as HTMLSelectElement;
+  expect(Array.from(selector.options).map(o=>o.value)).toEqual(['MDY','DMY','ISO']);
+  fireEvent.change(selector, {target:{value:format}});
   fireEvent.click(screen.getByRole('button', {name: 'Continuar'}));
   fireEvent.click(screen.getByRole('button', {name: 'Continuar'}));
   for (const [label, value] of [['Nombre', 'Ana'], ['Apellido', 'Perez'], ['Correo electrónico', 'ana@example.com'], ['Contraseña', 'SecretPass123!'], ['Confirmar contraseña', 'SecretPass123!']]) fireEvent.change(screen.getByLabelText(label, {exact:true}), {target:{value}});
@@ -51,6 +54,7 @@ describe('operational installation wizard', () => {
       .mockResolvedValueOnce(response({success:true}) as Response)
       .mockResolvedValueOnce(response({user:{id:'u1'},companies:[company]}) as Response);
     render(<InstallationWizard onBack={() => {}} />); await review();
+    expect(screen.getByText('26/12/2026')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'Enviar código'}));
     await screen.findByLabelText('Código de verificación');
     fireEvent.change(screen.getByLabelText('Código de verificación'), {target:{value:'492817'}});
@@ -60,6 +64,8 @@ describe('operational installation wizard', () => {
     expect(calls.map(c=>c[0])).toEqual(['/api/auth/register','/api/auth/verify','/api/onboarding/complete','/api/auth/me']);
     const body = JSON.parse(String(calls[2][1]?.body));
     expect(body.companyId).toBe('c1'); expect(body.legalName).toBe('Example Company');
+    expect(body.dateFormat).toBe('DMY');
+    expect(JSON.parse(String(calls[0][1]?.body))).not.toHaveProperty('dateFormat');
     expect(body).not.toHaveProperty('initialCashBalance');
     expect(auth.setActiveCompany).toHaveBeenCalledWith(company);
     expect(localStorage.getItem('password')).toBeNull();
@@ -78,6 +84,8 @@ describe('operational installation wizard', () => {
     fireEvent.click(screen.getByRole('button',{name:'Reintentar configuración'}));
     await waitFor(()=>expect(auth.hydrate).toHaveBeenCalledOnce());
     expect(vi.mocked(fetch).mock.calls.map(c=>c[0])).toEqual(['/api/auth/register','/api/auth/verify','/api/onboarding/complete','/api/onboarding/complete','/api/auth/me']);
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[2][1]?.body)).dateFormat).toBe('DMY');
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[3][1]?.body)).dateFormat).toBe('DMY');
   });
   it('unavailable mail is shown as a failure and never completes setup', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(response({requiresVerification:true,deliveryFailed:true}) as Response);

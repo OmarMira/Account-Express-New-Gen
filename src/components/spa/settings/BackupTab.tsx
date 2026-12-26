@@ -1,4 +1,7 @@
 'use client';
+import { useCompanyDates } from '@/hooks/use-company-dates';
+import type { CompanyDateFormat } from '@/lib/company-date-format';
+import { formatDate as formatEventDate } from '@/lib/format';
 
 import { useState, useEffect, useCallback, useRef, type ChangeEvent } from 'react';
 import {
@@ -38,7 +41,6 @@ import {
   containerVariants,
   itemVariants,
   formatFileSize,
-  formatDate,
   type BackupRecord,
 } from '@/lib/types/backup';
 
@@ -86,6 +88,7 @@ export function portableDoorMessage(data: unknown, t: (key: string) => string): 
 }
 
 export function BackupTab() {
+  const { formatDate, dateFormat } = useCompanyDates();
   const t = useLanguageStore((s) => s.t);
   const language = useLanguageStore((s) => s.language);
   const activeCompany = useAuthStore((s) => s.activeCompany);
@@ -598,7 +601,7 @@ export function BackupTab() {
                         <div
                           className="min-w-0 cursor-help"
                           tabIndex={0}
-                          aria-label={backupRowSummary(backup, language, t)}
+                          aria-label={backupRowSummary(backup, language, t, dateFormat)}
                         >
                           <p className="text-sm font-medium truncate">
                             {backup.companyInfo.legalName}
@@ -621,7 +624,7 @@ export function BackupTab() {
                             {t('settings.backup.tooltipCreatedBy')}: {backup.createdByName ?? t('settings.backup.tooltipCreatedByUnknown')}
                           </p>
                           <p>
-                            {t('settings.backup.tooltipWhen')}: {exactBackupTimestamp(backup.createdAt, language)}
+                            {t('settings.backup.tooltipWhen')}: {exactBackupTimestamp(backup.createdAt, language, dateFormat)}
                           </p>
                           <p className="break-all">
                             {t('settings.backup.tooltipWhere')}: {backup.destination ?? t('settings.backup.tooltipWhereUnknown')}
@@ -711,12 +714,9 @@ export function BackupTab() {
 }
 
 /** Exact backup timestamp (seconds included); the row itself shows a short form. */
-function exactBackupTimestamp(createdAt: string, language: string): string {
+function exactBackupTimestamp(createdAt: string, language: string, dateFormat: CompanyDateFormat): string {
   const locale = language === 'en' ? 'en-US' : 'es-AR';
-  return new Date(createdAt).toLocaleString(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'medium',
-  });
+  return formatEventDate(createdAt, dateFormat) + ' · ' + new Date(createdAt).toLocaleTimeString(locale, { timeStyle: 'medium' });
 }
 
 /** One-line summary for assistive tech: the same facts the tooltip shows. */
@@ -724,11 +724,12 @@ function backupRowSummary(
   backup: BackupRecord,
   language: string,
   t: (key: string) => string,
+  dateFormat: CompanyDateFormat,
 ): string {
   return [
     `${t('settings.backup.tooltipCompany')}: ${backup.companyInfo.legalName}`,
     `${t('settings.backup.tooltipCreatedBy')}: ${backup.createdByName ?? t('settings.backup.tooltipCreatedByUnknown')}`,
-    `${t('settings.backup.tooltipWhen')}: ${exactBackupTimestamp(backup.createdAt, language)}`,
+    `${t('settings.backup.tooltipWhen')}: ${exactBackupTimestamp(backup.createdAt, language, dateFormat)}`,
     `${t('settings.backup.tooltipWhere')}: ${backup.destination ?? t('settings.backup.tooltipWhereUnknown')}`,
   ].join(' · ');
 }

@@ -1,4 +1,7 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -76,6 +79,7 @@ interface FiscalPeriod {
 
 export function FiscalPeriodsTab() {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'name'|'start'|'end'|'status'>();
   const language = useLanguageStore((s) => s.language) || 'es';
   const isEn = language === 'en';
 
@@ -489,21 +493,19 @@ export function FiscalPeriodsTab() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <Label>{t('settings.periods.startDate')}</Label>
-                          <Input
-                            type="date"
+                          <CompanyDateInput
                             value={newPeriod.startDate}
-                            onChange={(e) =>
-                              setNewPeriod((p) => ({ ...p, startDate: e.target.value }))
+                            onValueChange={dateValue =>
+                              setNewPeriod((p) => ({ ...p, startDate: dateValue }))
                             }
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label>{t('settings.periods.endDate')}</Label>
-                          <Input
-                            type="date"
+                          <CompanyDateInput
                             value={newPeriod.endDate}
-                            onChange={(e) =>
-                              setNewPeriod((p) => ({ ...p, endDate: e.target.value }))
+                            onValueChange={dateValue =>
+                              setNewPeriod((p) => ({ ...p, endDate: dateValue }))
                             }
                           />
                         </div>
@@ -551,28 +553,24 @@ export function FiscalPeriodsTab() {
               <Table>
                 <TableHeader className="bg-muted/20">
                   <TableRow>
-                    <TableHead className="font-semibold px-6">
-                      {t('settings.periods.periodName')}
-                    </TableHead>
-                    <TableHead className="font-semibold">
-                      {t('settings.periods.startDate')}
-                    </TableHead>
-                    <TableHead className="font-semibold">{t('settings.periods.endDate')}</TableHead>
-                    <TableHead className="font-semibold">{dt.status}</TableHead>
+                    <SortableTableHead className="font-semibold px-6" column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.periods.periodName')} />
+                    <SortableTableHead className="font-semibold" column="start" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.periods.startDate')} />
+                    <SortableTableHead className="font-semibold" column="end" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.periods.endDate')} />
+                    <SortableTableHead className="font-semibold" column="status" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.status} />
                     <TableHead className="font-semibold text-right px-6">
                       {t('settings.companies.actions')}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {periods.map((period) => (
+                  {sortListRows(periods, tableSort.sort, {name: p => p.name, start: p => p.startDate, end: p => p.endDate, status: p => p.isLocked}).map((period) => (
                     <TableRow key={period.id}>
                       <TableCell className="font-semibold px-6 text-sm">{period.name}</TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {formatAccountingDate(period.startDate)}
+                        <CompanyDate value={period.startDate} />
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">
-                        {formatAccountingDate(period.endDate)}
+                        <CompanyDate value={period.endDate} />
                       </TableCell>
                       <TableCell>
                         <Badge

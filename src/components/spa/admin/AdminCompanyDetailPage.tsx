@@ -1,4 +1,5 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -131,6 +132,7 @@ export default function AdminCompanyDetailPage() {
   const { setCurrentView, adminSelectedCompanyId } = useAuthStore();
   const [company, setCompany] = useState<Company | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  const tableSort = useListSort<'name'|'email'|'role'>();
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -350,22 +352,16 @@ export default function AdminCompanyDetailPage() {
                 <table className="min-w-full divide-y divide-border">
                   <thead className="bg-muted/50">
                     <tr>
-                      <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                        {dt.thUser}
-                      </th>
-                      <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                        {dt.thEmail}
-                      </th>
-                      <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                        {dt.thRole}
-                      </th>
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="name" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thUser} />
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="email" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thEmail} />
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="role" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thRole} />
                       <th className="px-6 py-3.5 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">
                         {dt.thActions}
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border bg-card">
-                    {members.map((member) => (
+                    {sortListRows(members, tableSort.sort, {name: m => `${m.user.firstName} ${m.user.lastName}`, email: m => m.user.email, role: m => m.role}).map((member) => (
                       <tr key={member.id} className="hover:bg-muted/20 transition-all">
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-foreground">
                           {member.user.firstName} {member.user.lastName}

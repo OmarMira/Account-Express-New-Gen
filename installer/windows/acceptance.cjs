@@ -75,6 +75,7 @@ async function acceptance(installer, withBrowser = false, authorizationFile = nu
     const second = await start(2); assert.deepEqual(JSON.parse((await request(second + '/api/bootstrap/check')).text), { empty: true, hasUsers: false, freshInstallation: true, retainedAudit: false });
     assert.equal(fs.readFileSync(path.join(data, 'retention-proof.txt'), 'utf8'), 'owned-acceptance-retain');
     assert.deepEqual(fs.readFileSync(path.join(data, 'instance.json')), originalConfig); evidence.restart = true;
+    if (withBrowser) evidence.dateFormat = await require('./date-format-browser-proof.cjs').dateFormatBrowserProof(second, work, app, data);
     await stop();
     execute(path.join(app, 'unins000.exe'), ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=' + path.join(work, 'uninstall.log')]);
     assert.equal(fs.existsSync(path.join(app, 'server.js')), false);

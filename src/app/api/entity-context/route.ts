@@ -21,10 +21,10 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
   const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
   const limit = Math.min(1000, Math.max(1, parseInt(searchParams.get('limit') || '20', 10)));
   const sortBy = searchParams.get('sortBy') || 'createdAt';
-  const sortDir = (searchParams.get('sortDir') || 'desc') as 'asc' | 'desc';
+  const sortDir = searchParams.get('sortDir') === 'asc' ? 'asc' : 'desc';
 
   // Validate sortBy to prevent injection
-  const allowedSortFields = ['createdAt', 'role', 'pattern', 'updatedAt'];
+  const allowedSortFields = ['createdAt', 'role', 'pattern', 'updatedAt', 'source', 'userDescription'];
   const safeSortBy = allowedSortFields.includes(sortBy) ? sortBy : 'createdAt';
 
   const search = searchParams.get('search') || undefined;

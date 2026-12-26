@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
 
 import { useState, useEffect } from 'react';
 import { RefreshCw, Filter, AlertCircle } from 'lucide-react';
@@ -117,7 +118,7 @@ export function MovementSummaryPage() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    if (!activeCompany?.id || !datesInitialized) return;
+    if (!activeCompany?.id || !datesInitialized || !fromDate || !toDate) return;
     const controller = new AbortController();
 
     const doFetch = async () => {
@@ -221,19 +222,17 @@ export function MovementSummaryPage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:flex-wrap">
               <div className="flex items-center gap-2">
                 <Label className="text-sm whitespace-nowrap">{t('movementSummary.fromDate')}</Label>
-                <Input
-                  type="date"
+                <CompanyDateInput retainOnInvalid
                   value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
+                  onValueChange={dateValue => setFromDate(dateValue)}
                   className="w-40"
                 />
               </div>
               <div className="flex items-center gap-2">
                 <Label className="text-sm whitespace-nowrap">{t('movementSummary.toDate')}</Label>
-                <Input
-                  type="date"
+                <CompanyDateInput retainOnInvalid
                   value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
+                  onValueChange={dateValue => setToDate(dateValue)}
                   className="w-40"
                 />
               </div>

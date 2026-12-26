@@ -1,4 +1,6 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -18,6 +20,8 @@ function LinkedPeopleForm({ companyId, locale }: { companyId: string; locale: st
   const [role, setRole] = useState<LinkRole>('owner');
   const [percent, setPercent] = useState('');
   const [from, setFrom] = useState('');
+  const [fromValid, setFromValid] = useState(true);
+  const [toValid, setToValid] = useState(true);
   const [to, setTo] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
   const [page, setPage] = useState(0);
@@ -42,7 +46,7 @@ function LinkedPeopleForm({ companyId, locale }: { companyId: string; locale: st
   }
   useEffect(() => { void load(1); }, [companyId]);
   async function propose() {
-    if (!identity || saving.current) return;
+    if (!identity || saving.current || !fromValid || !toValid) return;
     const companyLink = companyLinkSchema.safeParse({
       ...(role === 'owner' && percent !== '' ? { ownershipPercent: Number(percent) } : {}),
       ...(from ? { validFrom: from } : {}), ...(to ? { validTo: to } : {}),
@@ -65,7 +69,7 @@ function LinkedPeopleForm({ companyId, locale }: { companyId: string; locale: st
     <ul className="space-y-1 text-sm" aria-label={es ? 'Vínculos confirmados' : 'Confirmed relationships'}>
       {people.map(person => <li key={person.id}>{person.canonicalName} — {LABELS[person.relationship as LinkRole]?.[es ? 0 : 1]}
         {person.metadata?.companyLink?.ownershipPercent !== undefined && ` · ${person.metadata.companyLink.ownershipPercent}%`}
-        {person.metadata?.companyLink?.validFrom && ` · ${person.metadata.companyLink.validFrom}`}{person.metadata?.companyLink?.validTo && ` → ${person.metadata.companyLink.validTo}`}
+        {person.metadata?.companyLink?.validFrom && <> · <CompanyDate value={person.metadata.companyLink.validFrom} /></>}{person.metadata?.companyLink?.validTo && <> → <CompanyDate value={person.metadata.companyLink.validTo} /></>}
       </li>)}
     </ul>
     <Button size="sm" variant="outline" disabled={busy} onClick={() => void load(more ? page + 1 : 1)}>{more ? (es ? 'Cargar más vínculos' : 'Load more relationships') : (es ? 'Actualizar vínculos' : 'Refresh relationships')}</Button>
@@ -79,10 +83,10 @@ function LinkedPeopleForm({ companyId, locale }: { companyId: string; locale: st
       </select></label>
       {role === 'owner' && <label className="block text-sm">{es ? 'Participación % (opcional)' : 'Ownership % (optional)'}<Input type="number" min={0} max={100} step="any" value={percent} disabled={busy} onChange={event => setPercent(event.target.value)} /></label>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="text-sm">{es ? 'Desde (opcional)' : 'From (optional)'}<Input type="date" value={from} disabled={busy} onChange={event => setFrom(event.target.value)} /></label>
-        <label className="text-sm">{es ? 'Hasta (opcional)' : 'Until (optional)'}<Input type="date" value={to} disabled={busy} onChange={event => setTo(event.target.value)} /></label>
+        <label className="text-sm">{es ? 'Desde (opcional)' : 'From (optional)'}<CompanyDateInput value={from} disabled={busy} onValidityChange={setFromValid} onValueChange={dateValue => setFrom(dateValue)} /></label>
+        <label className="text-sm">{es ? 'Hasta (opcional)' : 'Until (optional)'}<CompanyDateInput value={to} disabled={busy} onValidityChange={setToValid} onValueChange={dateValue => setTo(dateValue)} /></label>
       </div>
-      <Button size="sm" disabled={busy} onClick={() => void propose()}>{busy ? (es ? 'Proponiendo…' : 'Proposing…') : (es ? 'Proponer vínculo' : 'Propose relationship')}</Button>
+      <Button size="sm" disabled={busy || !fromValid || !toValid} onClick={() => void propose()}>{busy ? (es ? 'Proponiendo…' : 'Proposing…') : (es ? 'Proponer vínculo' : 'Propose relationship')}</Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={() => setIdentity(null)}>{es ? 'Cambiar identidad' : 'Change identity'}</Button>
     </div>}
     {pending && <p role="status" className="text-sm">{es ? 'Propuesta pendiente de aprobación por otro administrador en Conocimiento de empresa. No se activó ningún vínculo ni regla.' : 'Proposal awaits another administrator’s approval in Company Knowledge. No relationship or rule was activated.'} <span className="text-xs">{pending}</span></p>}

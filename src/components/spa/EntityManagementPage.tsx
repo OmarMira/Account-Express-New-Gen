@@ -1,6 +1,8 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDate } from '@/components/ui/company-date';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
 import { Button } from '@/components/ui/button';
@@ -84,6 +86,9 @@ export function EntityManagementPage() {
   const [tab, setTab] = useState<TabView>('all');
 
   const [entities, setEntities] = useState<EntityItem[]>([]);
+  const { sort, toggle } = useListSort<'pattern' | 'role' | 'userDescription' | 'source' | 'createdAt'>({ column: 'createdAt', order: 'desc' });
+  const loadVersion = useRef(0);
+  const displayEntities = tab === 'otros' ? sortListRows(entities, sort, { pattern: e => e.pattern, role: e => e.role, userDescription: e => e.userDescription, source: e => e.source, createdAt: e => e.createdAt }) : entities;
   const [rememberedRecord, setRememberedRecord] = useState<{ companyId: string; items: NonNullable<PaginatedResponse["remembered"]> } | null>(null);
   const remembered = rememberedRecord?.companyId === activeCompany?.id ? rememberedRecord?.items ?? [] : [];
   const [rememberedHasMore, setRememberedHasMore] = useState(false);
@@ -115,13 +120,14 @@ export function EntityManagementPage() {
 
   const loadEntities = useCallback(async (p: number) => {
     if (!activeCompany?.id) return;
+    const version = ++loadVersion.current;
     setLoading(true);
     try {
       if (tab === 'otros') {
         setRememberedRecord(null); setRememberedHasMore(false);
         const res = await fetch(`/api/learning/classify-entity?includeOtro=true&companyId=${activeCompany.id}`);
         if (!res.ok) throw new Error('loadFailed');
-        const json = await res.json();
+        const json = await res.json(); if (version !== loadVersion.current) return;
         const data: EntityItem[] = (json.data || []).map((item: Record<string, unknown>) => ({
           id: item.id as string,
           pattern: item.pattern as string,
@@ -143,9 +149,9 @@ export function EntityManagementPage() {
       } else {
         const roleQuery = roleFilter !== 'all' ? `&role=${roleFilter}` : '';
         const searchQuery = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : '';
-        const res = await fetch(`/api/entity-context?page=${p}&limit=20&sortBy=createdAt&sortDir=desc&includeRemembered=1${searchQuery}${roleQuery}&companyId=${activeCompany.id}`);
+        const res = await fetch(`/api/entity-context?page=${p}&limit=20&sortBy=${sort?.column ?? 'createdAt'}&sortDir=${sort?.order ?? 'desc'}&includeRemembered=1${searchQuery}${roleQuery}&companyId=${activeCompany.id}`);
         if (!res.ok) throw new Error('loadFailed');
-        const json: PaginatedResponse = await res.json();
+        const json: PaginatedResponse = await res.json(); if (version !== loadVersion.current) return;
         const data = json.data || [];
         setEntities(data);
         setPage(json.pagination.page);
@@ -160,11 +166,11 @@ export function EntityManagementPage() {
         });
       }
     } catch {
-      toast.error(t('entityManagement.errors.loadFailed'));
+      if (version === loadVersion.current) toast.error(t('entityManagement.errors.loadFailed'));
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
-  }, [t, search, roleFilter, activeCompany?.id, tab]);
+  }, [t, search, roleFilter, activeCompany?.id, tab, sort]);
 
   useEffect(() => {
     loadEntities(1);
@@ -295,13 +301,6 @@ export function EntityManagementPage() {
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    try {
-      return new Date(dateStr).toLocaleDateString();
-    } catch {
-      return dateStr;
-    }
-  };
 
   const fetchAccounts = useCallback(async () => {
     if (!activeCompany?.id) return;
@@ -503,16 +502,16 @@ export function EntityManagementPage() {
                       onCheckedChange={toggleSelectAll}
                     />
                   </TableHead>
-                  <TableHead>{t('entityManagement.columns.pattern')}</TableHead>
-                  <TableHead>{t('entityManagement.columns.role')}</TableHead>
-                  <TableHead>{t('entityManagement.columns.description')}</TableHead>
-                  <TableHead>{t('entityManagement.columns.source')}</TableHead>
-                  <TableHead>{t('entityManagement.columns.createdAt')}</TableHead>
+                  <SortableTableHead column="pattern" first="asc" sort={sort} toggle={toggle} label={t('entityManagement.columns.pattern')} />
+                  <SortableTableHead column="role" first="asc" sort={sort} toggle={toggle} label={t('entityManagement.columns.role')} />
+                  <SortableTableHead column="userDescription" first="asc" sort={sort} toggle={toggle} label={t('entityManagement.columns.description')} />
+                  <SortableTableHead column="source" first="asc" sort={sort} toggle={toggle} label={t('entityManagement.columns.source')} />
+                  <SortableTableHead column="createdAt" first="desc" sort={sort} toggle={toggle} label={t('entityManagement.columns.createdAt')} />
                   <TableHead className="w-24">{t('entityManagement.columns.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {entities.map((entity) => (
+                {displayEntities.map((entity) => (
                   <TableRow
                     key={entity.id}
                     className="cursor-pointer select-none"
@@ -534,7 +533,7 @@ export function EntityManagementPage() {
                       {entity.userDescription || '-'}
                     </TableCell>
                     <TableCell>{entity.source}</TableCell>
-                    <TableCell>{formatDate(entity.createdAt)}</TableCell>
+                    <TableCell><CompanyDate value={entity.createdAt} kind="event" /></TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center gap-1">
                         {tab === 'otros' && (

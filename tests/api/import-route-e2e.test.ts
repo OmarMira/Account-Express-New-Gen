@@ -229,6 +229,41 @@ describe('Block 4 — POST /api/import multipart E2E (real DB)', () => {
     expect(otherTxs).toBe(0);
   });
 
+  it('blocks ambiguous source dates before persistence, then imports confirmed DMY regardless of company MDY', async () => {
+    const s = await setup();
+    await db.company.update({ where: { id: s.company.id }, data: { dateFormat: 'MDY' } });
+    const content = 'Date,Description,Amount\n03/04/2026,Synthetic payment,-25.00\n05/04/2026,Synthetic receipt,50.00';
+    const post = (order?: string) => {
+      const body = new FormData();
+      body.set('file', new File([content], 'synthetic.csv', {type:'text/csv'}));
+      body.set('bankAccountId', s.bankAccount.id);
+      if (order) body.set('statementDateOrder', order);
+      return POST(new NextRequest(
+        'http://localhost/api/import?companyId=' + s.company.id,
+        { method:'POST', headers:{ Authorization:'Bearer ' + s.token }, body },
+      ), {params:Promise.resolve({})} as never);
+    };
+    const blocked = await post();
+    expect(blocked.status).toBe(422);
+    expect(await blocked.json()).toMatchObject({code:'STATEMENT_DATE_ORDER_REQUIRED'});
+    expect(await db.bankStatement.count({where:{companyId:s.company.id}})).toBe(0);
+    expect(await db.csvLayoutProfile.count({where:{companyId:s.company.id}})).toBe(0);
+    const invalid = await post('ISO');
+    expect(invalid.status).toBe(400);
+    const confirmed = await post('DMY');
+    expect(confirmed.status).toBe(200);
+    const result = await confirmed.json();
+    const rows = await db.bankTransaction.findMany({where:{statementId:result.statementId},orderBy:{date:'asc'}});
+    expect(rows.map(row => [row.date.toISOString(), Number(row.amount)])).toEqual([
+      ['2026-04-03T00:00:00.000Z', -25], ['2026-04-05T00:00:00.000Z', 50],
+    ]);
+    expect(await db.company.findUnique({where:{id:s.company.id},select:{dateFormat:true}})).toEqual({dateFormat:'MDY'});
+    expect(await db.journalEntry.count({where:{companyId:s.company.id}})).toBe(0);
+    const retry = await post('DMY');
+    expect([200,409]).toContain(retry.status);
+    expect(await db.bankTransaction.count({where:{statement:{companyId:s.company.id}}})).toBe(2);
+  });
+
   it('resolves the bank account by accountNumber over a shared bank name', async () => {
     const s = await setup();
 

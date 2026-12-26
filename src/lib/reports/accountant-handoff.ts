@@ -1,3 +1,6 @@
+import { formatAccountingDate } from '@/lib/format';
+import type { CompanyDateFormat } from '@/lib/company-date-format';
+
 type Day = string;
 type Coverage = { id: string; start: Day; end: Day; openingCents: number; closingCents: number };
 type Bank = { id: string; label: string; currency: string; statements: Coverage[] };
@@ -78,26 +81,27 @@ export function prepareAccountantHandoff(input: {
 type Handoff = ReturnType<typeof prepareAccountantHandoff>;
 const exactAmount = (cents: number) => (cents / 100).toFixed(2);
 type Cell = string | { cents: number };
-function displayRows(report: Handoff): Cell[][] {
+function displayRows(report: Handoff, format: CompanyDateFormat = 'ISO'): Cell[][] {
+  const dayText = (day: Day) => formatAccountingDate(day, format);
   const detail = (row: Handoff['pending'][number]): Cell[] => [
     row.pendingReason === null ? 'Movimiento' : 'Pendiente',
-    row.bank, row.currency, row.date, { cents: row.amountCents }, row.ledgerAccount ?? '',
+    row.bank, row.currency, dayText(row.date), { cents: row.amountCents }, row.ledgerAccount ?? '',
     row.id, row.statementId, row.description ?? '',
     [row.pendingReason === 'classification' ? 'Clasificación pendiente' :
       row.pendingReason === 'reconciliation' ? 'Conciliación pendiente' : null, row.statusNote].filter(Boolean).join('; '),
   ];
   return [
-    ['Empresa', report.company], ['Período', report.start, report.end],
+    ['Empresa', report.company], ['Período', dayText(report.start), dayText(report.end)],
     ['Sección','Cuenta bancaria','Moneda','Fecha','Importe','Cuenta contable','ID movimiento','ID extracto','Descripción','Estado'],
     ...report.coverage.flatMap(row => {
       const money = (n: number | null): Cell => n === null ? 'No comparable' : { cents: n };
       return [
         ['Total de movimientos importados',row.bank,row.currency,'',{cents:row.signedCents}],
-        ['Saldo inicial del extracto',row.bank,row.currency,report.start,money(row.openingStatementCents)],
-        ['Saldo final del extracto',row.bank,row.currency,report.end,money(row.closingStatementCents)],
-        ['Saldo calculado con movimientos importados',row.bank,row.currency,report.end,money(row.closingComputedCents)],
-        ['Diferencia: saldo calculado menos extracto',row.bank,row.currency,report.end,money(row.differenceFromStatementCents)],
-        ...row.missing.map(gap => ['Días sin extracto',row.bank,row.currency,gap.start,'','','','','',`Hasta ${gap.end}`]),
+        ['Saldo inicial del extracto',row.bank,row.currency,dayText(report.start),money(row.openingStatementCents)],
+        ['Saldo final del extracto',row.bank,row.currency,dayText(report.end),money(row.closingStatementCents)],
+        ['Saldo calculado con movimientos importados',row.bank,row.currency,dayText(report.end),money(row.closingComputedCents)],
+        ['Diferencia: saldo calculado menos extracto',row.bank,row.currency,dayText(report.end),money(row.differenceFromStatementCents)],
+        ...row.missing.map(gap => ['Días sin extracto',row.bank,row.currency,dayText(gap.start),'','','','','',`Hasta ${dayText(gap.end)}`]),
       ] as Cell[][];
     }),
     ...report.movements.map(detail), ...report.pending.map(detail),
@@ -107,10 +111,10 @@ export function accountantCsv(report: Handoff, csvCell: (value: string) => strin
   return '\uFEFF' + displayRows(report).map(row => row.map(cell =>
     typeof cell === 'string' ? csvCell(cell) : exactAmount(cell.cents)).join(',')).join('\r\n');
 }
-export function accountantPrint(report: Handoff, escapeHtml: (value: string) => string) {
-  const rows = displayRows(report).map(row => '<tr>' + row.map(cell => {
+export function accountantPrint(report: Handoff, escapeHtml: (value: string) => string, dateFormat: CompanyDateFormat = 'ISO') {
+  const rows = displayRows(report, dateFormat).map(row => '<tr>' + row.map(cell => {
     const value = typeof cell === 'string' ? cell : exactAmount(cell.cents);
-    const keepTogether = typeof cell !== 'string' || /^\d{4}-\d{2}-\d{2}$/u.test(value);
+    const keepTogether = typeof cell !== 'string' || /^(?:\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})$/u.test(value);
     return (keepTogether ? '<td class="print-value">' : '<td>') + escapeHtml(value) + '</td>';
   }).join('') + '</tr>').join('');
   return '<!doctype html><html lang="es"><meta charset="utf-8"><title>Informe para contabilidad</title>' +

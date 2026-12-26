@@ -41,6 +41,8 @@ const createPdfItems = (
   const items = [
     { str: bankName, transform: [1, 0, 0, 1, 100, 750], width: 100, height: 10 },
     { str: 'Cuenta: 987-654321', transform: [1, 0, 0, 1, 100, 720], width: 100, height: 10 },
+    // This synthetic statement's real period makes its DMY date unambiguous.
+    { str: '01/05/2026 a 31/05/2026', transform: [1, 0, 0, 1, 100, 710], width: 200, height: 10 },
   ];
   if (balanceStr) {
     const [init, final] = balanceStr.split('|');

@@ -10,8 +10,9 @@ import generatedBackupSchema from '../generated/backup-schema/datamodel.json';
 export const backupSchema = generatedBackupSchema as unknown as typeof Prisma.dmmf.datamodel;
 import { validateCompanyLogo } from './backup-assets';
 
-export const COMPANY_BACKUP_VERSION = '2.1.0';
-export const isCompanyFormat = (version: string) => ['2.0.0', COMPANY_BACKUP_VERSION].includes(version);
+export const COMPANY_BACKUP_VERSION = '2.2.0';
+export const isCompanyFormat = (version: string) => ['2.0.0', '2.1.0', COMPANY_BACKUP_VERSION].includes(version);
+const hasTypedCompanyFidelity = (version: string) => ['2.1.0', COMPANY_BACKUP_VERSION].includes(version);
 
 /** Schema-owned inventory, never taken from archive metadata. FK insertion order. */
 export const RESTORE_MODELS = {
@@ -129,10 +130,10 @@ export async function captureSnapshotFidelity(tx: Prisma.TransactionClient, snap
 
 /** Mandatory new-format provenance; legacy ambiguity is never guessed. Pure validation. */
 export function validateSnapshotFidelity(snapshot: BackupData): void {
-  const modern = snapshot.manifest.version === COMPANY_BACKUP_VERSION;
+  const modern = hasTypedCompanyFidelity(snapshot.manifest.version);
   const fidelity = snapshot.manifest.fidelity;
   if (modern && (!fidelity || Object.keys(fidelity).sort().join(',') !== 'jsonNulls,monetary' ||
-      fidelity.monetary !== 'decimal-18,2' || !Array.isArray(fidelity.jsonNulls))) fidelityError('2.1.0 requires typed monetary and JSON null metadata');
+      fidelity.monetary !== 'decimal-18,2' || !Array.isArray(fidelity.jsonNulls))) fidelityError(snapshot.manifest.version + ' requires typed monetary and JSON null metadata');
   if (!modern && fidelity !== undefined) fidelityError('2.0.0 cannot claim 2.1.0 provenance');
   const refs = modern ? fidelity!.jsonNulls : [];
   const consumed = new Set<JsonNullReference>();
@@ -302,7 +303,7 @@ export interface SnapshotReadOptions {
 export function parseSnapshot(text: string, options?: SnapshotReadOptions): BackupData {
   const snapshot = JSON.parse(text) as BackupData;
   const { manifest, data } = snapshot ?? {};
-  if (!manifest || !data || !['1.0.0', '1.1.0', '2.0.0', COMPANY_BACKUP_VERSION].includes(manifest.version)) {
+  if (!manifest || !data || !(['1.0.0', '1.1.0'].includes(manifest.version) || isCompanyFormat(manifest.version))) {
     throw new Error('Unsupported or invalid backup format');
   }
   if (typeof manifest.companyId !== 'string' || !manifest.companyId ||
@@ -362,6 +363,6 @@ export function parseSnapshot(text: string, options?: SnapshotReadOptions): Back
   if (manifest.companyLogo !== undefined) validateCompanyLogo(data.company[0].logo, manifest.companyLogo);
   // Catalogs retain legacy ambiguous files; only the new format promises this
   // provenance. Restore separately checks whether a legacy source is lossless.
-  if (manifest.version === COMPANY_BACKUP_VERSION) validateSnapshotFidelity(snapshot);
+  if (hasTypedCompanyFidelity(manifest.version)) validateSnapshotFidelity(snapshot);
   return snapshot;
 }

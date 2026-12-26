@@ -1,11 +1,12 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useCallback } from 'react';
 import { Users, UserPlus, Shield, Mail, Calendar, Loader2, CheckCircle2, X } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
-import { formatDate } from '@/lib/format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,6 +69,7 @@ const itemVariants = {
 
 export function UsersPage() {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'name'|'email'|'role'|'joined'|'status'>();
   const user = useAuthStore((s) => s.user);
   const activeCompany = useAuthStore((s) => s.activeCompany);
 
@@ -301,15 +303,15 @@ export function UsersPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t('common.name')}</TableHead>
-                      <TableHead>{t('users.email')}</TableHead>
-                      <TableHead>{t('users.role')}</TableHead>
-                      <TableHead className="hidden md:table-cell">{t('users.joinedAt')}</TableHead>
-                      <TableHead>{t('users.status')}</TableHead>
+                      <SortableTableHead column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.name')} />
+                      <SortableTableHead column="email" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.email')} />
+                      <SortableTableHead column="role" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.role')} />
+                      <SortableTableHead className="hidden md:table-cell" column="joined" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.joinedAt')} />
+                      <SortableTableHead column="status" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('users.status')} />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {users.map((u) => (
+                    {sortListRows(users, tableSort.sort, {name: u => u.fullName, email: u => u.email, role: u => u.role, joined: u => u.joinedAt, status: u => u.isActive}).map((u) => (
                       <TableRow key={u.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
@@ -344,7 +346,7 @@ export function UsersPage() {
                         <TableCell className="hidden md:table-cell text-muted-foreground">
                           <div className="flex items-center gap-1">
                             <Calendar className="size-3" />
-                            {formatDate(u.joinedAt)}
+                            <CompanyDate value={u.joinedAt} kind="event" />
                           </div>
                         </TableCell>
                         <TableCell>

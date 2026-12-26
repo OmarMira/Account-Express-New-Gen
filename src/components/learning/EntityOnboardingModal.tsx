@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
@@ -312,18 +313,6 @@ interface CandidateOperation {
   bankAccountId: string | null;
   reference: string | null;
   currency: string | null;
-}
-
-function formatOperationDate(rawDate: string | null | undefined, es: boolean): string {
-  if (!rawDate || !Number.isFinite(Date.parse(rawDate))) {
-    return es ? 'Fecha no disponible' : 'Date unavailable';
-  }
-  return new Date(rawDate).toLocaleDateString(es ? 'es-ES' : 'en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
 }
 
 function formatOperationAmount(
@@ -2352,7 +2341,7 @@ function CompanyOnboarding({
                                     >
                                       <div className="flex flex-wrap items-center justify-between gap-2">
                                         <span className="font-medium text-foreground" data-testid="back-operation-date">
-                                          {formatOperationDate(op.date, es)}
+                                          {op.date ? <CompanyDate value={op.date} /> : es ? 'Fecha no disponible' : 'Date unavailable'}
                                         </span>
                                         <span className="font-medium text-foreground">
                                           {dirLabel} · {formatOperationAmount(op.amountCents, op.currency, es)}

@@ -121,7 +121,7 @@ describe('company snapshot and publication', () => {
     expect(payloadText).toBe(Buffer.from(result.data, 'base64').toString('utf8'));
     expect(payloadText).toContain('Ñandú 日本 🦜');
     expect(result.size).toBe(Buffer.byteLength(payloadText));
-    expect(body.manifest.version).toBe('2.1.0');
+    expect(body.manifest.version).toBe('2.2.0');
     expect(body.manifest.fidelity).toEqual({ monetary: 'decimal-18,2', jsonNulls: [] });
     // S6 (Wave 5) — the integrity seal is now a SESSION_SECRET-derived HMAC
     // (read-legacy / write-new). The manifest shape assertions above are
@@ -200,7 +200,7 @@ describe('company snapshot and publication', () => {
 
   it('does not make mandatory v2 data silently restorable by the old restore', async () => {
     const body = payload(await createOwnerBackup('tenant'));
-    expect(validateBackup(body)).toEqual({ valid: false, errors: ['Backup format 2.1.0 requires the company recovery implementation; legacy restore is not supported'] });
+    expect(validateBackup(body)).toEqual({ valid: false, errors: ['Backup format 2.2.0 requires the company recovery implementation; legacy restore is not supported'] });
   });
 
   it('admits the company format through the coordinated restore gate while the legacy validator stays fenced', async () => {

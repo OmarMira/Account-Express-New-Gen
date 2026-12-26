@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   Pencil,
   SendHorizontal,
   Ban,
+  ArrowUp, ArrowDown, ArrowUpDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -33,7 +35,6 @@ import {
   ConfirmActionDialog,
   StatusBadge,
   fmt,
-  formatDate,
   type JournalLineData,
 } from './journal';
 import type { GlAccountOption } from './journal/AccountSelector';
@@ -62,6 +63,7 @@ interface JournalEntry {
 }
 
 type ViewMode = 'list' | 'detail';
+type SortColumn = 'date' | 'reference' | 'description' | 'totalDebit' | 'totalCredit' | 'status';
 
 export type { JournalEntry, JournalEntryLine, JournalLineData };
 
@@ -88,6 +90,7 @@ export function JournalPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [sort, setSort] = useState<{ column: SortColumn; order: 'asc' | 'desc' }>({ column: 'date', order: 'desc' });
 
   // Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -131,8 +134,12 @@ export function JournalPage() {
     if (searchQuery) params.set('search', searchQuery);
     if (startDate) params.set('startDate', startDate);
     if (endDate) params.set('endDate', endDate);
+    if (sort.column !== 'date' || sort.order !== 'desc') {
+      params.set('sortBy', sort.column);
+      params.set('sortOrder', sort.order);
+    }
     return params;
-  }, [statusFilter, searchQuery, startDate, endDate]);
+  }, [statusFilter, searchQuery, startDate, endDate, sort]);
 
   const fetchEntries = useCallback(async (cursor = '') => {
     if (!activeCompany) return;
@@ -183,6 +190,20 @@ export function JournalPage() {
   useEffect(() => {
     fetchEntries();
   }, [fetchEntries]);
+
+  function sortHeading(column: SortColumn, label: string, className?: string) {
+    const active = sort.column === column;
+    const Icon = active ? (sort.order === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
+    return (
+      <TableHead className={className} aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
+        <button type="button" className="inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+          disabled={batchLoading || selectingAll || actionLoading}
+          onClick={() => setSort(current => ({ column, order: current.column === column ? (current.order === 'asc' ? 'desc' : 'asc') : ['date', 'totalDebit', 'totalCredit'].includes(column) ? 'desc' : 'asc' }))}>
+          {label}<Icon className="size-3.5" aria-hidden="true" />
+        </button>
+      </TableHead>
+    );
+  }
 
   const isEligibleDraft = (entry: JournalEntry) => entry.companyId === activeCompany?.id && entry.status === 'draft'
     && !isPeriodLocked(new Date(entry.date), fiscalPeriods);
@@ -551,16 +572,12 @@ export function JournalPage() {
                     </label>
                   </div>
                 </TableHead>
-                <TableHead>{t('common.date')}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t('common.reference')}</TableHead>
-                <TableHead>{t('common.description')}</TableHead>
-                <TableHead className="text-right hidden md:table-cell">
-                  {t('journal.debitTotal')}
-                </TableHead>
-                <TableHead className="text-right hidden md:table-cell">
-                  {t('journal.creditTotal')}
-                </TableHead>
-                <TableHead>{t('common.status')}</TableHead>
+                {sortHeading('date', t('common.date'))}
+                {sortHeading('reference', t('common.reference'), 'hidden sm:table-cell')}
+                {sortHeading('description', t('common.description'))}
+                {sortHeading('totalDebit', t('journal.debitTotal'), 'text-right hidden md:table-cell')}
+                {sortHeading('totalCredit', t('journal.creditTotal'), 'text-right hidden md:table-cell')}
+                {sortHeading('status', t('common.status'))}
                 <TableHead className="text-right">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -587,7 +604,7 @@ export function JournalPage() {
                       />
                     )}
                   </TableCell>
-                  <TableCell className="font-medium">{formatDate(entry.date)}</TableCell>
+                  <TableCell className="font-medium"><CompanyDate value={entry.date} /></TableCell>
                   <TableCell className="hidden sm:table-cell text-muted-foreground">
                     {entry.reference || '—'}
                   </TableCell>

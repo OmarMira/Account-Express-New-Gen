@@ -219,4 +219,4 @@ async function start(app, cfg, requestedPort, openBrowser = false) {
     }
   } catch (error) { await stop(); throw error; }
 }
-module.exports = { configure, readConfig, renewMailAuthorization, requestControl, start, environment, MARKER, probeReadiness };
+module.exports = { configure, readConfig, renewMailAuthorization, requestControl, start, environment, MARKER, probeReadiness, restrictDirectory };

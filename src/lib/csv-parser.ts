@@ -8,6 +8,7 @@
 
 import { civilDateFromParts } from './accounting/civil-date';
 import { logger } from '@/lib/logger';
+import { orderedNumericDate, resolveStatementDateOrder, type StatementDateOrder } from './statement-date-order';
 
 export interface ParsedTransaction {
   date: Date;
@@ -139,9 +140,20 @@ export function isCsvLayoutMappingApplicable(
 export function applyCsvLayout(
   content: string,
   mapping: CsvLayoutMapping,
+  explicitDateOrder?: StatementDateOrder,
 ): ParsedTransaction[] {
   const lines = splitIntoLines(content);
   if (lines.length < 2) throw new Error('CSV file must contain at least a header row and one data row');
+  // Inspect the entire mapped date column, not merely the first ambiguous row.
+  const dates = lines.slice(1).flatMap((line) => {
+    if (!line.trim() || /^\s*(?:#|\/\/)/.test(line)) return [];
+    const cols = parseLine(line, mapping.delimiter);
+    const date = cols[mapping.dateColumnIndex]?.trim();
+    const description = cols[mapping.descriptionColumnIndex]?.trim();
+    const amount = cols[mapping.amountColumnIndex]?.trim();
+    return date && description && amount && Number.isFinite(parseAmount(amount)) ? [date] : [];
+  });
+  const dateOrder = resolveStatementDateOrder(dates, explicitDateOrder);
   const transactions: ParsedTransaction[] = [];
   for (let i = 1; i < lines.length; i++) {
     const raw = lines[i]!.trim();
@@ -154,7 +166,7 @@ export function applyCsvLayout(
     const refVal =
       mapping.referenceColumnIndex !== null ? cols[mapping.referenceColumnIndex]?.trim() : undefined;
     if (!dateVal || !descVal || amountVal === undefined || amountVal === '') continue;
-    const date = parseDate(dateVal);
+    const date = parseDate(dateVal, dateOrder);
     if (!date || isNaN(date.getTime())) continue;
     const amount = parseAmount(amountVal);
     if (isNaN(amount)) continue;
@@ -230,7 +242,7 @@ function utf16ByteLayout(bytes: Buffer): 'le' | 'be' | null {
   return null;
 }
 
-export function parseCSV(content: string): ParsedTransaction[] {
+export function parseCSV(content: string, dateOrder?: StatementDateOrder): ParsedTransaction[] {
   // Legacy entry point: same inspection + discovery + application semantics
   // as the exported pair above (single source of truth). Header-alias
   // discovery keeps first priority; content-based inference is the
@@ -245,7 +257,7 @@ export function parseCSV(content: string): ParsedTransaction[] {
       'Could not detect column mapping. Ensure headers include columns for date, description, and amount.',
     );
   }
-  return applyCsvLayout(content, { ...mapping, delimiter: structure.delimiter });
+  return applyCsvLayout(content, { ...mapping, delimiter: structure.delimiter }, dateOrder);
 }
 
 // ─── Line splitting (handles quoted fields) ──────────────────────────
@@ -383,33 +395,21 @@ function mapColumns(headers: string[]): ColumnMapping | null {
 
 // ─── Date parsing ────────────────────────────────────────────────────
 
-function parseDate(val: string): Date | null {
+function parseDate(val: string, order?: StatementDateOrder): Date | null {
   // Remove time portion if present
   const dateStr = val.split(/[T\s]/)[0]!.trim();
 
-  // Try YYYY-MM-DD
-  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(dateStr)) {
-    const parts = dateStr.split('-').map(Number);
-    return civilDateFromParts(parts[0]!, parts[1]!, parts[2]!);
-  }
+  // Year-first dates are structurally unambiguous for all supported separators.
+  const yearFirst = dateStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (yearFirst) return civilDateFromParts(Number(yearFirst[1]), Number(yearFirst[2]), Number(yearFirst[3]));
 
   // Try MM/DD/YYYY or DD/MM/YYYY
   const slashMatch = dateStr.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
   if (slashMatch) {
-    const a = Number(slashMatch[1]);
-    const b = Number(slashMatch[2]);
-    const year = Number(slashMatch[3]);
-
-    // If first part > 12, it must be DD/MM/YYYY
-    if (a > 12) {
-      return civilDateFromParts(year, b, a);
-    }
-    // If second part > 12, it must be MM/DD/YYYY
-    if (b > 12) {
-      return civilDateFromParts(year, a, b);
-    }
-    // Ambiguous — default to MM/DD/YYYY (US convention)
-    return civilDateFromParts(year, a, b);
+    if (order) return orderedNumericDate(dateStr, order);
+    // When discovering a date column, eligibility only needs one valid
+    // interpretation. Application always supplies the proven/confirmed order.
+    return orderedNumericDate(dateStr, 'MDY') ?? orderedNumericDate(dateStr, 'DMY');
   }
 
   // Try DD Mon YYYY (e.g., 15 Jan 2026). Match against the FULL value: the
@@ -437,16 +437,14 @@ function parseDate(val: string): Date | null {
     }
   }
 
-  // Fallback: parse as UTC to avoid JS local-vs-UTC ambiguity
-  // Try ISO-ish format (YYYY-MM-DD) first
-  const isoMatch = val.match(/^\s*(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (isoMatch) {
-    return civilDateFromParts(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+  const monthFirst = val.trim().match(/^([a-zA-Z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (monthFirst) {
+    const monthIdx = monthNames.indexOf(monthFirst[1]!.toLowerCase().slice(0, 3));
+    if (monthIdx !== -1) return civilDateFromParts(Number(monthFirst[3]), monthIdx + 1, Number(monthFirst[2]));
   }
 
-  // Last-resort: JS native parse (local-timezone dependent)
-  const fallback = new Date(val);
-  return isNaN(fallback.getTime()) ? null : fallback;
+  // Never ask the platform's locale-dependent Date parser to guess.
+  return null;
 }
 
 // ─── Amount parsing ──────────────────────────────────────────────────
@@ -521,9 +519,7 @@ const INFERENCE_MAX_YEAR = 2100;
 
 /**
  * Canonical date eligibility: reuses parseDate, bounded to a plausible
- * statement-year window. The raw parseDate fallback accepts bare numbers
- * ("1001" -> year 1001), which must not qualify a column as a date
- * candidate during inference.
+ * statement-year window. Bare numbers are not dates.
  */
 function isPlausibleDate(value: string): boolean {
   const parsed = parseDate(value);

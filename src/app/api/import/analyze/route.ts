@@ -4,7 +4,6 @@ import { apiHandler } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
 import { ValidationError } from '@/lib/api-error';
-import { parseCSV } from '@/lib/csv-parser';
 import { parseOFX } from '@/lib/ofx-parser';
 import { parsePDFAsync } from '@/lib/pdf-processor';
 import { validateFile } from '@/lib/file-validation';
@@ -103,6 +102,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
 
       if (extension === 'pdf') {
         const parsed = await parsePDFAsync(buffer, { fileName, companyId, userId });
+        if (parsed.dateOrderError) baseResult.error = parsed.dateOrderError.message;
         bankName = parsed.bankName || extractBankNameFromFilename(fileName);
         accountNo = parsed.accountNo || null;
         periodStart = parsed.startDate?.toISOString() || null;

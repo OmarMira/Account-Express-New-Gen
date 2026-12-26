@@ -287,3 +287,16 @@ it('uses the active company in the real caller and abandons pending delivery on 
   act(() => useAuthStore.setState((s) => ({ activeCompany: { ...s.activeCompany!, role: 'viewer' } })));
   expect(screen.queryByRole('button', { name: 'Entender movimiento' })).not.toBeInTheDocument();
 });
+
+it('orders the bank detail rows by amount in both directions without a write', () => {
+  const small = {...tx, amount: -2};
+  const large = {...second, amount: 30};
+  render(<BankDetailView account={account} transactions={[small,large]} onBack={vi.fn()} onEdit={vi.fn()} />);
+  const amount = screen.getByRole('button',{name:useLanguageStore.getState().t('common.amount'),exact:true});
+  fireEvent.click(amount);
+  expect(screen.getAllByRole('row').slice(1).map(row=>row.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Movimiento dos'),expect.stringContaining('Movimiento uno')]));
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Movimiento dos');
+  fireEvent.click(amount);
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent('Movimiento uno');
+  expect(fetchMock).not.toHaveBeenCalled();
+});

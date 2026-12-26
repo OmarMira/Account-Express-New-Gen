@@ -1,4 +1,5 @@
 'use client';
+import { useCompanyDates } from '@/hooks/use-company-dates';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AccountSelector, type GlAccountOption } from '@/components/spa/journal/AccountSelector';
@@ -510,6 +511,7 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
 }
 
 export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, onClose, onSuggestRule }: { companyId: string; accounts: GlAccountOption[]; onClose: () => void; onSuggestRule: (draft: StatementRuleSuggestion, onSaved: () => void) => void }) {
+  const { formatAccountingDate } = useCompanyDates();
   const { t, language } = useLanguageStore();
   const [createdAccounts, setCreatedAccounts] = useState<GuidanceAccount[]>([]);
   const accounts = [...baseAccounts, ...createdAccounts.filter(account => !baseAccounts.some(base => base.id === account.id))];
@@ -571,7 +573,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
     };
   }, [companyId, job]);
   const locale = language === 'es' ? 'es-AR' : 'en-US';
-  const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z'));
+  const date = formatAccountingDate;
   const money = (value: number, currency: string) => new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
   const renderSavedRows = (rows: Result[]) => (
       <ul className="divide-y">

@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Search, Loader2, ArrowRight, CalendarDays, FileText, CheckCircle2 } from 'lucide-react';
@@ -13,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useFuzzyMatchAudit } from '@/hooks/useFuzzyMatchAudit';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { useLanguageStore } from '@/store/language-store';
@@ -148,7 +149,7 @@ export function LinkJournalModal({
               </p>
               <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" />
-                {formatAccountingDate(bankTransaction.date)}
+                <CompanyDate value={bankTransaction.date} />
               </p>
             </div>
             <p
@@ -207,7 +208,7 @@ export function LinkJournalModal({
                       <div className="space-y-1">
                         <p className="font-semibold text-sm text-foreground">{entry.description}</p>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                          <span>{formatAccountingDate(entry.date)}</span>
+                          <span><CompanyDate value={entry.date} /></span>
                           {entry.reference && <span>Ref: {entry.reference}</span>}
                         </div>
                       </div>

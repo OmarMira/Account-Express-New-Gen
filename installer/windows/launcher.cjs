@@ -21,6 +21,7 @@ async function main(args) {
   if (!cmd || port !== undefined && (!Number.isSafeInteger(port) || port < 0 || port > 65535) || data && cmd !== '--configure' || relayCodeFile && !['--configure', '--renew-mail-authorization'].includes(cmd) || cmd === '--renew-mail-authorization' && (!relayCodeFile || port !== undefined) || openBrowser && !['--start', '--restart'].includes(cmd)) { console.error('Invalid options; use --help.'); process.exitCode = 2; return; }
   try {
     app = fs.realpathSync.native(app);
+    if (['--start','--restart'].includes(cmd) && fs.existsSync(app + '.aeng-upgrade.json')) throw new Error('An Account Express update is pending; complete recovery before starting.');
     if (cmd === '--configure') { console.log(JSON.stringify(configure(app, data, relayCodeFile))); return; }
     const cfg = readConfig(app);
     if (cmd === '--status') {

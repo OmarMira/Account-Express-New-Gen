@@ -15,7 +15,7 @@ export async function listEntityContexts(
   role?: string,
 ): Promise<PaginatedResult<EntityContextWithGlAccount>> {
   const skip = (page - 1) * limit;
-  const orderBy = { [sortBy]: sortDir };
+  const orderBy = [{ [sortBy]: sortDir }, { id: 'asc' as const }];
 
   const where: Prisma.EntityContextWhereInput = { companyId };
 

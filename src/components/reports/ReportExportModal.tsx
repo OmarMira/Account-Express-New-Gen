@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,6 +51,7 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
   const [loading, setLoading] = useState<boolean>(false);
 
   const handleExport = () => {
+    if (!startDate || !endDate) return;
     setLoading(true);
     const params = new URLSearchParams({
       companyId,
@@ -121,12 +123,11 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
             <Label htmlFor="startDate" className="text-right text-sm font-medium">
               {t('reports.from')}
             </Label>
-            <input
+            <CompanyDateInput
               id="startDate"
-              type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="col-span-3 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              onValueChange={dateValue => setStartDate(dateValue)}
+              className="col-span-3 min-w-0"
             />
           </div>
 
@@ -134,12 +135,11 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
             <Label htmlFor="endDate" className="text-right text-sm font-medium">
               {t('reports.to')}
             </Label>
-            <input
+            <CompanyDateInput
               id="endDate"
-              type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="col-span-3 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              onValueChange={dateValue => setEndDate(dateValue)}
+              className="col-span-3 min-w-0"
             />
           </div>
 
@@ -159,7 +159,7 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
           <Button variant="outline" onClick={onClose} disabled={loading}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={handleExport} disabled={loading} className="gap-2">
+          <Button onClick={handleExport} disabled={loading || !startDate || !endDate} className="gap-2">
             <Download className="w-4 h-4" />
             {loading ? t('reports.exporting') : t('reports.exportReport')}
           </Button>

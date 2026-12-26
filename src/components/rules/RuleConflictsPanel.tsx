@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -69,7 +70,7 @@ export function RuleConflictsPanel({
                 <span className="font-medium truncate">{conflict.transaction.description}</span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {typeof conflict.transaction.date === 'string'
-                    ? conflict.transaction.date.slice(0, 10)
+                    ? <CompanyDate value={conflict.transaction.date} />
                     : ''}{' '}
                   · {conflict.transaction.amount}
                 </span>

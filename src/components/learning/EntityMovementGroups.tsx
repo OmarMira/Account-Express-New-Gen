@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { EntityMovementGroup } from '@/lib/services/entity-movement-groups';
@@ -23,7 +24,7 @@ export function EntityMovementGroups({ groups, locale, compact = false }: { grou
       <p>{es ? 'Concepto pendiente de revisión' : 'Concept awaiting review'}</p>
       {!current.complete && <p>{es ? 'Evidencia incompleta: no está lista para una regla.' : 'Incomplete evidence: not ready for a rule.'}</p>}
       <p>{es ? 'Cuenta' : 'Account'}: {current.bankAccountId || '—'}</p>
-      {current.members.map((member,index) => <p key={`${member.transactionId}-${index}`}>{member.transactionId || '—'} · {member.date} · {compact ? money(member.amountCents) : member.amountCents === null ? '—' : member.amountCents}{compact && ` · ${member.description}`}</p>)}
+      {current.members.map((member,index) => <p key={`${member.transactionId}-${index}`}>{member.transactionId || '—'} · <CompanyDate value={member.date} /> · {compact ? money(member.amountCents) : member.amountCents === null ? '—' : member.amountCents}{compact && ` · ${member.description}`}</p>)}
     </div>}
   </section>;
 }

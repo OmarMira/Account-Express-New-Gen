@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
@@ -33,7 +34,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { containerVariants, itemVariants, formatFileSize, formatDate, type BackupRecord } from '@/lib/types/backup';
+import { containerVariants, itemVariants, formatFileSize, type BackupRecord } from '@/lib/types/backup';
 import { BackupItem } from '@/components/backup/BackupItem';
 import { RestoreDropZone } from '@/components/backup/RestoreDropZone';
 
@@ -543,7 +544,7 @@ export function BackupPage() {
                 {showRestoreHistoryConfirm.companyInfo.legalName}
               </p>
               <p className="text-xs text-muted-foreground">
-                {formatDate(showRestoreHistoryConfirm.createdAt)} &middot;{' '}
+                <CompanyDate value={showRestoreHistoryConfirm.createdAt} kind="event" /> &middot;{' '}
                 {formatFileSize(showRestoreHistoryConfirm.size)}
               </p>
             </div>

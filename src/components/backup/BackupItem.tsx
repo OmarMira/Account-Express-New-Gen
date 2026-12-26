@@ -1,10 +1,11 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { ShieldCheck, Calendar, HardDrive, Download, Loader2, RotateCcw, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useLanguageStore } from '@/store/language-store';
-import { type BackupRecord, formatDate, formatFileSize } from '@/lib/types/backup';
+import { type BackupRecord, formatFileSize } from '@/lib/types/backup';
 
 interface BackupItemProps {
   backup: BackupRecord;
@@ -34,7 +35,7 @@ export function BackupItem({ backup, downloading, restoring, onDownload, onResto
         <div className="flex items-center gap-x-3 text-xs text-muted-foreground mb-1 whitespace-nowrap">
           <span className="text-sm font-medium text-foreground truncate">{backup.companyInfo.legalName}</span>
           <span>archivo: <span className="font-medium text-foreground">{backup.filename}</span></span>
-          <span>creado: <span className="font-medium text-foreground">{formatDate(backup.createdAt)}</span></span>
+          <span>creado: <span className="font-medium text-foreground"><CompanyDate value={backup.createdAt} kind="event" /></span></span>
           <span>tamaño: <span className="font-medium text-foreground">{formatFileSize(backup.size)}</span></span>
           <span>por: <span className="font-medium text-foreground">{backup.createdBy || "system"}</span></span>
           <span className="ml-auto">destino: <span className="font-medium text-foreground">db/backups/</span></span>
@@ -47,7 +48,7 @@ export function BackupItem({ backup, downloading, restoring, onDownload, onResto
         <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <Calendar className="size-3" />
-            {formatDate(backup.createdAt)}
+            <CompanyDate value={backup.createdAt} kind="event" />
           </span>
           <span className="flex items-center gap-1">
             <HardDrive className="size-3" />

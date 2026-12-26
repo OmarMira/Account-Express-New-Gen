@@ -1,4 +1,5 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { useState, useEffect } from 'react';
 import {
@@ -51,6 +52,8 @@ import {
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import { CompanyLinkedPeople } from '@/components/learning/CompanyLinkedPeople';
+import { CompanyDateFormatSetting } from './CompanyDateFormatSetting';
+import { isCompanyDateFormat, type CompanyDateFormat } from '@/lib/company-date-format';
 
 /* ─── Animation Variants ──────────────────────────────────────── */
 
@@ -131,6 +134,7 @@ const US_STATES = [
 
 export function CompanyDataTab() {
   const t = useLanguageStore((s) => s.t);
+  const tableSort = useListSort<'name'|'tax'|'contact'|'status'>();
   const locale = useLanguageStore((s) => s.language);
   const user = useAuthStore((s) => s.user);
   const activeCompany = useAuthStore((s) => s.activeCompany);
@@ -150,6 +154,7 @@ export function CompanyDataTab() {
     logo: '',
     entityFirstMode: false,
   });
+  const [datePreference, setDatePreference] = useState<{ companyId: string; value: CompanyDateFormat } | null>(null);
   const [logoPreview, setLogoPreview] = useState('');
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [editingCompany, setEditingCompany] = useState(false);
@@ -181,6 +186,10 @@ export function CompanyDataTab() {
         if (res.ok && !cancelled) {
           const data = await res.json();
           if (data.company) {
+            if (isCompanyDateFormat(data.company.dateFormat)) {
+              setDatePreference({ companyId, value: data.company.dateFormat });
+              useAuthStore.getState().setActiveCompanyDateFormat(companyId, data.company.dateFormat);
+            }
             setCompanyData({
               legalName: data.company.legalName || '',
               taxId: data.company.taxId || '',
@@ -306,11 +315,10 @@ export function CompanyDataTab() {
         const data = await res.json();
 
         // Update auth-store active company logo & info
-        useAuthStore.getState().setActiveCompany({
-          ...activeCompany!,
-          legalName: companyData.legalName,
-          logo: data.logo || null,
-        });
+        const currentCompany = useAuthStore.getState().activeCompany;
+        if (currentCompany?.id === companyId) {
+          useAuthStore.getState().setActiveCompany({ ...currentCompany, legalName: companyData.legalName, logo: data.logo || null });
+        }
 
         // Update state
         setCompanyData((prev) => ({
@@ -678,6 +686,15 @@ export function CompanyDataTab() {
         </Card>
       </motion.div>
 
+      {companyId && datePreference?.companyId === companyId && (
+        <CompanyDateFormatSetting key={companyId + ':' + datePreference.value} companyId={companyId} initialValue={datePreference.value}
+          canEdit={isSuperAdmin || activeCompany?.role === 'company_admin'}
+          onSaved={(value) => {
+            useAuthStore.getState().setActiveCompanyDateFormat(companyId, value);
+            setDatePreference((previous) => previous?.companyId === companyId ? { companyId, value } : previous);
+          }} />
+      )}
+
       {/* Companies Management Table (super_admin only) */}
       {isSuperAdmin && (
         <motion.div variants={itemVariants}>
@@ -768,21 +785,15 @@ export function CompanyDataTab() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="font-semibold">{t('settings.company')}</TableHead>
-                        <TableHead className="font-semibold">
-                          {t('settings.companies.ein')}
-                        </TableHead>
-                        <TableHead className="font-semibold">
-                          {t('settings.companies.contact')}
-                        </TableHead>
-                        <TableHead className="font-semibold">
-                          {t('settings.companies.status')}
-                        </TableHead>
+                        <SortableTableHead className="font-semibold" column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.company')} />
+                        <SortableTableHead className="font-semibold" column="tax" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.companies.ein')} />
+                        <SortableTableHead className="font-semibold" column="contact" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.companies.contact')} />
+                        <SortableTableHead className="font-semibold" column="status" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('settings.companies.status')} />
                         <TableHead className="font-semibold w-12"></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {companies.map((company) => (
+                      {sortListRows(companies, tableSort.sort, {name: c => c.legalName, tax: c => c.taxId, contact: c => c.email, status: c => c.isActive}).map((company) => (
                         <TableRow key={company.id}>
                           <TableCell className="font-medium">{company.legalName}</TableCell>
                           <TableCell>{company.taxId || '—'}</TableCell>

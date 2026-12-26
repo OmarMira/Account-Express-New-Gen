@@ -1,20 +1,20 @@
 'use client';
+import { useCompanyDates } from '@/hooks/use-company-dates';
 
 import { Card, CardContent } from '@/components/ui/card';
-import { formatCurrency } from '@/lib/format';
+import { formatCurrency, formatAccountingDate as formatCivil } from '@/lib/format';
 import type { StatementOption, Transaction } from '@/lib/types/reconciliation';
 import { useLanguageStore } from '@/store/language-store';
 
 // Statement dates are calendar dates in UTC, independent of the browser timezone.
 export function formatStatementDate(value: string, language: string) {
-  return new Intl.DateTimeFormat(language === 'es' ? 'es-ES' : 'en-US', {
-    timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric',
-  }).format(new Date(value));
+  return formatCivil(value, language === 'es' ? 'DMY' : 'MDY');
 }
 
 export function BalanceCutoff({ date, showTime = false }: { date?: string; showTime?: boolean }) {
-  const { t, language } = useLanguageStore();
-  const caption = date ? formatStatementDate(date, language) : t('reconciliation.report.noCutoff');
+  const { t } = useLanguageStore();
+  const { formatAccountingDate } = useCompanyDates();
+  const caption = date ? formatAccountingDate(date) : t('reconciliation.report.noCutoff');
   return (
     <p className="text-xs text-muted-foreground mt-1">
       {t('reconciliation.report.cutoff', { date: caption })}
@@ -29,7 +29,8 @@ export function PreparationContext({ statements, transactions, totalTransactions
   totalTransactions: number;
   currency: string;
 }) {
-  const { t, language } = useLanguageStore();
+  const { t } = useLanguageStore();
+  const { formatAccountingDate } = useCompanyDates();
   const ordered = [...statements].sort((a, b) => a.startDate.localeCompare(b.startDate));
   const first = ordered[0];
   const last = [...ordered].sort((a, b) => b.endDate.localeCompare(a.endDate))[0];
@@ -48,7 +49,7 @@ export function PreparationContext({ statements, transactions, totalTransactions
           </div>
           {first && last ? (
             <p className="font-medium">
-              {t('reconciliation.report.statementPeriod')}: {formatStatementDate(first.startDate, language)} — {formatStatementDate(last.endDate, language)}
+              {t('reconciliation.report.statementPeriod')}: {formatAccountingDate(first.startDate)} — {formatAccountingDate(last.endDate)}
             </p>
           ) : <p className="text-sm">{t('reconciliation.report.noStatements')}</p>}
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">

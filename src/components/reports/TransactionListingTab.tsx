@@ -1,10 +1,13 @@
 'use client';
+import { SortableTableHead, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Download, FileText, RefreshCw } from 'lucide-react';
 import { useLanguageStore } from '@/store/language-store';
-import { formatCurrency, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,6 +31,8 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
   const [glAccountId, setGlAccountId] = useState('');
   const [includeDescriptions, setIncludeDescriptions] = useState(false);
   const [page, setPage] = useState(1);
+  const entrySort = useListSort<'date' | 'reference' | 'description'>({ column: 'date', order: 'desc' });
+  const toggleEntrySort: typeof entrySort.toggle = (column, first) => { setPage(1); entrySort.toggle(column, first); };
   const [data, setData] = useState<TransactionResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [glAccounts, setGlAccounts] = useState<GlAccount[]>([]);
@@ -46,23 +51,24 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
   }, [companyId]);
 
   useEffect(() => {
-    if (!companyId) return;
+    if (!companyId || !startDate || !endDate) return;
     let cancelled = false;
     setLoading(true);
     (async () => {
       try {
         const params = new URLSearchParams({ companyId, startDate, endDate, page: String(page), limit: '25' });
         if (glAccountId) params.set('glAccountId', glAccountId);
+        if (entrySort.sort) { params.set('sortBy', entrySort.sort.column); params.set('sortOrder', entrySort.sort.order); }
         const res = await fetch(`/api/reports/transactions?${params}`);
         if (res.ok && !cancelled) setData(await res.json());
       } catch { /* ignore */ }
       if (!cancelled) setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [companyId, startDate, endDate, glAccountId, page, refreshKey]);
+  }, [companyId, startDate, endDate, glAccountId, page, refreshKey, entrySort.sort]);
 
   function handleExport(format: 'csv' | 'pdf', type: 'transactions' | 'accountant_handoff' = 'transactions') {
-    if (!companyId) return;
+    if (!companyId || !startDate || !endDate) return;
     const base = format === 'csv' ? '/api/export/csv' : '/api/export/pdf';
     const params = new URLSearchParams({ type, companyId, startDate, endDate });
     if (type === 'transactions' && glAccountId) params.set('glAccountId', glAccountId);
@@ -84,7 +90,7 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <CardTitle>{t('reports.transactionListing')}</CardTitle>
-              <CardDescription>{startDate} — {endDate}</CardDescription>
+              <CardDescription><CompanyDate value={startDate} /> — <CompanyDate value={endDate} /></CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => handleExport('csv')}>
@@ -115,11 +121,11 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
           <div className="flex flex-wrap gap-3">
             <div className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.from')}</Label>
-              <Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(1); }} className="w-36" />
+              <CompanyDateInput value={startDate} onValueChange={dateValue => { setStartDate(dateValue); setPage(1); }} className="w-36" />
             </div>
             <div className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.to')}</Label>
-              <Input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(1); }} className="w-36" />
+              <CompanyDateInput value={endDate} onValueChange={dateValue => { setEndDate(dateValue); setPage(1); }} className="w-36" />
             </div>
             <div className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.glAccountFilter')}</Label>
@@ -153,9 +159,9 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[100px]">{t('common.date')}</TableHead>
-                    <TableHead className="w-[100px]">{t('common.reference')}</TableHead>
-                    <TableHead>{t('common.description')}</TableHead>
+                    <SortableTableHead className="w-[100px]" column="date" first="desc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.date')} />
+                    <SortableTableHead className="w-[100px]" column="reference" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.reference')} />
+                    <SortableTableHead column="description" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.description')} />
                     <TableHead className="w-[100px]">{t('accounts.accountCode')}</TableHead>
                     <TableHead className="hidden lg:table-cell">{t('accounts.accountName')}</TableHead>
                     <TableHead className="text-right w-[110px]">{t('accounts.debit')}</TableHead>
@@ -165,7 +171,7 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
                 <TableBody>
                   {flatRows.map((row) => (
                     <TableRow key={row.id}>
-                      <TableCell className="whitespace-nowrap">{formatAccountingDate(row.entryDate)}</TableCell>
+                      <TableCell className="whitespace-nowrap"><CompanyDate value={row.entryDate} /></TableCell>
                       <TableCell className="font-mono text-muted-foreground">{row.entryRef || '—'}</TableCell>
                       <TableCell className="max-w-[200px] truncate">{row.entryDesc}</TableCell>
                       <TableCell className="font-mono text-primary-text">{row.accountCode}</TableCell>

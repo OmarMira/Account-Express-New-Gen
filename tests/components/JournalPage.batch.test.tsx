@@ -83,3 +83,18 @@ it('opens the existing journal with draft filter from reconciliation without pos
   expect(screen.getByRole('button', { name: 'Confirmar borradores seleccionados (0)' })).toBeDisabled();
   expect(posted).toEqual([]);
 });
+it('orders each header in both directions through the API and never posts an entry', async () => {
+  const { user, posted } = setup();
+  await screen.findByRole('button', { name: 'Fecha' });
+  expect(screen.getByRole('columnheader', { name: 'Fecha' })).toHaveAttribute('aria-sort', 'descending');
+  const columns = [['Fecha','date','asc'],['Referencia','reference','asc'],['Descripción','description','asc'],['Total Destinos','totalDebit','desc'],['Total Orígenes','totalCredit','desc'],['Estado','status','asc']];
+  for (const [label,key,initial] of columns) {
+    await user.click(await screen.findByRole('button', { name: label, exact: true }));
+    await waitFor(() => expect(screen.getByRole('columnheader',{name:label})).toHaveAttribute('aria-sort',initial==='asc'?'ascending':'descending'));
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('sortBy='+key+'&sortOrder='+initial));
+    await user.click(await screen.findByRole('button', { name: label, exact: true }));
+    await waitFor(() => expect(screen.getByRole('columnheader',{name:label})).toHaveAttribute('aria-sort',initial==='asc'?'descending':'ascending'));
+    if (key!=='date') expect(fetch).toHaveBeenCalledWith(expect.stringContaining('sortBy='+key+'&sortOrder='+(initial==='asc'?'desc':'asc')));
+  }
+  expect(posted).toEqual([]);
+});

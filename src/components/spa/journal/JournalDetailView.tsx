@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { ArrowLeft, Pencil, SendHorizontal, Ban, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ import { useLanguageStore } from '@/store/language-store';
 import type { JournalEntry, JournalEntryLine } from '../JournalPage';
 import { StatusBadge } from './StatusBadge';
 import { BalanceIndicator } from './BalanceIndicator';
-import { fmt, formatDate } from './journal-utils';
+import { fmt } from './journal-utils';
 
 interface JournalDetailViewProps {
   entry: JournalEntry;
@@ -56,7 +57,7 @@ export function JournalDetailView({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" />
-                {formatDate(entry.date)}
+                <CompanyDate value={entry.date} />
               </span>
               {entry.reference && (
                 <span>

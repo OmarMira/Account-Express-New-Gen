@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { csvCell } from '@/lib/csv-cell';
 import { escapeHtml } from '@/lib/html-escape';
+import { resolveCompanyDateFormat } from '@/lib/company-date-format';
 import { recordDirectReportExport } from '@/lib/reports/direct-export-audit';
 import { accountantCsv, accountantPrint, prepareAccountantHandoff } from '@/lib/reports/accountant-handoff';
 
@@ -35,7 +36,7 @@ export async function exportAccountantHandoff(
   const dateRange = { gte: start, lt: endExclusive };
   const statementScope = { companyId, ...(requestedAccount ? { bankAccountId: requestedAccount } : {}) };
   const [company, accounts, statements, items] = await Promise.all([
-    db.company.findUnique({ where: { id: companyId }, select: { legalName: true } }),
+    db.company.findUnique({ where: { id: companyId }, select: { legalName: true, dateFormat: true } }),
     db.bankAccount.findMany({
       where: { companyId, ...(requestedAccount ? { id: requestedAccount } : {}) },
       select: { id: true, accountName: true, bankName: true, currency: true },
@@ -97,7 +98,7 @@ export async function exportAccountantHandoff(
     return NextResponse.json({ error: 'Un importe del informe no se pudo representar con precisión.' }, { status: 422 });
   }
 
-  const contents = format === 'csv' ? accountantCsv(report, csvCell) : accountantPrint(report, escapeHtml);
+  const contents = format === 'csv' ? accountantCsv(report, csvCell) : accountantPrint(report, escapeHtml, resolveCompanyDateFormat(company));
   await recordDirectReportExport(actor, 'accountant_handoff', format, contents, params);
   const filename = `informe-contable-${isoDay(start)}_${isoDay(end)}.${format === 'csv' ? 'csv' : 'html'}`;
   return new NextResponse(contents, { headers: {

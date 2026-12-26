@@ -16,6 +16,7 @@ import {
 import { findByCompanyAndFingerprint, persistSuccessfulMapping } from '@/lib/csv-layout-profile-service';
 import { parseOFX } from '@/lib/ofx-parser';
 import { parsePDFAsync } from '@/lib/pdf-processor';
+import { StatementDateOrderError, type StatementDateOrder } from '@/lib/statement-date-order';
 import type { ParsedPDFResult } from '@/lib/pdf-parser';
 import { createBankProfileProposal, resolveApprovedBankProfile } from '@/lib/services/bank-profile-proposal.service';
 import { ImportAiError } from '@/lib/ai-import-error';
@@ -652,6 +653,7 @@ export class ImportService {
     userId,
     bypassHolderValidation = false,
     approvedProposalId,
+    statementDateOrder,
   }: {
     companyId: string;
     bankAccountId: string | null;
@@ -662,6 +664,7 @@ export class ImportService {
     userId: string;
     bypassHolderValidation?: boolean;
     approvedProposalId?: string;
+    statementDateOrder?: StatementDateOrder;
   }): Promise<ImportResult> {
     if (approvedProposalId && extension !== 'pdf') {
       throw new AppError(400, 'La aprobación solo corresponde a un extracto PDF.', 'BANK_PROFILE_APPROVAL_INVALID');
@@ -690,7 +693,7 @@ export class ImportService {
       try {
         const pdfStart = performance.now();
         logger.info('Starting PDF parse', { fileName });
-        const parsed = await parsePDFAsync(buffer, { fileName, companyId, userId, ...(approvedProfile ? { approvedProfile } : {}) });
+        const parsed = await parsePDFAsync(buffer, { fileName, companyId, userId, ...(approvedProfile ? { approvedProfile } : {}), statementDateOrder });
         trackPDFParseDuration(fileName, performance.now() - pdfStart);
         logger.info('PDF parsed', {
           fileName,
@@ -704,6 +707,7 @@ export class ImportService {
           });
         }
 
+        if (parsed.dateOrderError) throw parsed.dateOrderError;
         transactions = parsed.transactions;
         bankName = parsed.bankName || this.extractBankNameFromFilename(fileName);
         accountNo = parsed.accountNo;
@@ -717,6 +721,7 @@ export class ImportService {
         profilePreview = parsed.profilePreview;
         profileWarnings = parsed.warnings;
       } catch (parseError) {
+        if (parseError instanceof StatementDateOrderError) throw parseError;
         if (parseError instanceof MathMismatchError) {
           throw parseError;
         }
@@ -902,8 +907,9 @@ export class ImportService {
           isCsvLayoutMappingApplicable(persistedMapping, headerCount)
         ) {
           try {
-            transactions = applyCsvLayout(content, persistedMapping);
-          } catch {
+            transactions = applyCsvLayout(content, persistedMapping, statementDateOrder);
+          } catch (error) {
+            if (error instanceof StatementDateOrderError) throw error;
             // Stale/invalid mapping: rejected, fall through to discovery.
             transactions = [];
           }
@@ -927,12 +933,13 @@ export class ImportService {
             ...discovered,
             delimiter: structure.delimiter,
           };
-          transactions = applyCsvLayout(content, discoveredMapping);
+          transactions = applyCsvLayout(content, discoveredMapping, statementDateOrder);
           await persistSuccessfulMapping(companyId, fingerprint, discoveredMapping);
         }
 
         bankName = this.extractBankNameFromFilename(fileName);
       } catch (parseError) {
+        if (parseError instanceof StatementDateOrderError) throw parseError;
         if (parseError instanceof ImportAiError) {
           // A provider outage/config problem is a 503 with a typed code, not a client validation error.
           throw parseError;

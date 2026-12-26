@@ -1,4 +1,18 @@
 # Verificación de CI aislada / Isolated CI verification
+
+## 26/12/2026 - comprobación local del instalador reducido
+
+- Instalación limpia 1m04s y actualización 4m14s; SHA y alcance en [estado del instalador](../installer/windows/STATUS.md). 43 pruebas de instalador aprobadas; 10 comprobaciones adicionales del paquete real y reproducción exacta del contenido por hash.
+- No se ha publicado esta revisión ni ejecutado su CI integral. Las ejecuciones anteriores no certifican el nuevo conjunto de cambios.
+
+
+## Formato de fecha por empresa (26/12/2026)
+
+- El contrato y las verificaciones dirigidas de los puntos 1–7 se registran en [Formato de fecha por empresa](company-date-format.md).
+- La última CI integral previa al cambio de fechas fue [51961558841](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51961558841), 7.348 aprobadas, cero fallos y 29 omisiones previstas. No certifica las modificaciones posteriores.
+- Aceptación local 0.2.1: compilación de producción, instalación limpia, actualización protegida, reversión del fallo SQL, misma versión sin escrituras, 39 migraciones, reinicio y retención al desinstalar aprobados. 120 estados de asistentes y 12 recorridos de fecha, sin errores de página. 41 pruebas de instalador y 246 de regresión de listados aprobadas. El [estado del instalador](../installer/windows/STATUS.md) registra el SHA y los tiempos.
+- CI integral de los cambios de fechas, ordenamiento y actualizador aún pendiente; las CI previas son evidencia histórica y no certifican estos cambios.
+
 ## Aceptación en Windows limpio (26/12/2026, 09:23 EST)
 
 - **Resultado: ACCEPTANCE PASS.** Instalador reconstruido con las correcciones CSV y PDF, sobre la base local de c400df21dd2d7445a036de06ea315901853bda1a. Tamaño: **271.463.394 bytes**; SHA-256: 89910c27e2379843fec475109ecbb50ba799d3cb2ffe9b22f4ec0087afb668b3. El ejecutable permanece local.

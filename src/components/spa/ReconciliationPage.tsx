@@ -1,4 +1,7 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
+import { useCompanyDates } from '@/hooks/use-company-dates';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -21,7 +24,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { formatCurrency, formatDate, formatAccountingDate } from '@/lib/format';
+import { formatCurrency } from '@/lib/format';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -59,7 +62,7 @@ import {
   AdjustmentDialog,
   HistoryDialog,
 } from '@/components/reconciliation/ReconciliationDialogs';
-import { BalanceCutoff, PreparationContext, formatStatementDate } from '@/components/reconciliation/PreparationContext';
+import { BalanceCutoff, PreparationContext } from '@/components/reconciliation/PreparationContext';
 import type {
   BankAccountOption,
   StatementOption,
@@ -73,6 +76,7 @@ import type {
 const statusTabClass = 'min-h-9 flex-none cursor-pointer whitespace-normal rounded-md border-muted-foreground/50 bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-accent dark:bg-card dark:text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:border-primary dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground';
 
 export function ReconciliationPage() {
+  const { formatDate, formatAccountingDate } = useCompanyDates();
   const t = useLanguageStore((s) => s.t);
   const language = useLanguageStore((s) => s.language);
   const activeCompany = useAuthStore((s) => s.activeCompany);
@@ -157,11 +161,25 @@ export function ReconciliationPage() {
     { glAccountId: string; amount: number; description: string }[]
   >([]);
 
+  type ReconSort = 'date' | 'description' | 'amount' | 'counterpart' | 'matchedRule';
+  const depositSort = useListSort<ReconSort>();
+  const paymentSort = useListSort<ReconSort>();
+  const sortValues = { date: (tx: Transaction) => tx.date, description: (tx: Transaction) => tx.description,
+    amount: (tx: Transaction) => tx.amount,
+    counterpart: (tx: Transaction) => {
+      const account = accounts.find(a => a.id === (txGlAssignments[tx.id] || tx.glAccountId)) ?? tx.glAccount;
+      return account ? `${account.code} ${account.name}` : null;
+    },
+    matchedRule: (tx: Transaction) => tx.matchedRule?.name,
+  };
+  const sortedDeposits = sortListRows(deposits, depositSort.sort, sortValues);
+  const sortedPayments = sortListRows(payments, paymentSort.sort, sortValues);
+
   // Refs & Virtualizers for table virtualization
   const depositsParentRef = useRef<HTMLDivElement>(null);
    
   const depositsVirtualizer = useVirtualizer({
-    count: deposits.length,
+    count: sortedDeposits.length,
     getScrollElement: () => depositsParentRef.current,
     estimateSize: () => 53, // Estimated height of TableRow (53px)
     overscan: 5,
@@ -169,7 +187,7 @@ export function ReconciliationPage() {
 
   const paymentsParentRef = useRef<HTMLDivElement>(null);
   const paymentsVirtualizer = useVirtualizer({
-    count: payments.length,
+    count: sortedPayments.length,
     getScrollElement: () => paymentsParentRef.current,
     estimateSize: () => 53, // Estimated height of TableRow (53px)
     overscan: 5,
@@ -515,6 +533,7 @@ export function ReconciliationPage() {
   const handleAdjustment = async () => {
     if (!activeCompany?.id || !selectedAccountId) return;
     if (
+      !adjustForm.date ||
       !adjustForm.description ||
       !adjustForm.debitAccountId ||
       !adjustForm.creditAccountId ||
@@ -602,7 +621,7 @@ export function ReconciliationPage() {
     ];
     const lines = [
       `Bank Reconciliation Report - ${bankAccountInfo.accountName}`,
-      `Generated: ${new Date().toLocaleDateString()}`,
+      `Generated: ${formatDate(new Date())}`,
       '',
       `Statement Balance: ${formatCurrency(summary.statementBalance)}`,
       `Book Balance: ${formatCurrency(summary.bookBalance)}`,
@@ -1103,19 +1122,17 @@ export function ReconciliationPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Filter className="size-3.5 text-muted-foreground" />
-                  <Input
-                    type="date"
+                  <CompanyDateInput retainOnInvalid
                     aria-label={t('reconciliation.report.from')}
                     value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
+                    onValueChange={dateValue => setStartDate(dateValue)}
                     className="h-8 w-36"
                   />
                   <span className="text-xs text-muted-foreground">—</span>
-                  <Input
-                    type="date"
+                  <CompanyDateInput retainOnInvalid
                     aria-label={t('reconciliation.report.until')}
                     value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
+                    onValueChange={dateValue => setEndDate(dateValue)}
                     className="h-8 w-36"
                   />
                 </div>
@@ -1128,8 +1145,8 @@ export function ReconciliationPage() {
                       <SelectItem value="all">{t('reconciliation.allStatements')}</SelectItem>
                       {statements.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
-                          {formatStatementDate(s.startDate, language)} {t('reconciliation.endDateFrom')}{' '}
-                          {formatStatementDate(s.endDate, language)}
+                          {formatAccountingDate(s.startDate)} {t('reconciliation.endDateFrom')}{' '}
+                          {formatAccountingDate(s.endDate)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1249,11 +1266,11 @@ export function ReconciliationPage() {
                     <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
                       <TableRow>
                         <TableHead className="w-10" />
-                        <TableHead>{t('common.date')}</TableHead>
-                        <TableHead>{t('common.description')}</TableHead>
-                        <TableHead className="text-right">{t('common.amount')}</TableHead>
-                        <TableHead>{t('reconciliation.report.counterpart')}</TableHead>
-                        <TableHead>{t('reconciliation.matchedRule')}</TableHead>
+                        <SortableTableHead column="date" first="desc" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.date')} />
+                        <SortableTableHead column="description" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.description')} />
+                        <SortableTableHead column="amount" first="desc" className="text-right" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.amount')} />
+                        <SortableTableHead column="counterpart" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.report.counterpart')} />
+                        <SortableTableHead column="matchedRule" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.matchedRule')} />
                         {statusFilter !== 'unreconciled' && (
                           <TableHead className="w-[100px]">Reconciled</TableHead>
                         )}
@@ -1266,7 +1283,7 @@ export function ReconciliationPage() {
                       }}
                     >
                       {depositsVirtualizer.getVirtualItems().map((virtualRow) => {
-                        const tx = deposits[virtualRow.index];
+                        const tx = sortedDeposits[virtualRow.index];
                         return (
                           <TxRow
                             key={tx.id}
@@ -1336,11 +1353,11 @@ export function ReconciliationPage() {
                     <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
                       <TableRow>
                         <TableHead className="w-10" />
-                        <TableHead>{t('common.date')}</TableHead>
-                        <TableHead>{t('common.description')}</TableHead>
-                        <TableHead className="text-right">{t('common.amount')}</TableHead>
-                        <TableHead>{t('reconciliation.report.counterpart')}</TableHead>
-                        <TableHead>{t('reconciliation.matchedRule')}</TableHead>
+                        <SortableTableHead column="date" first="desc" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.date')} />
+                        <SortableTableHead column="description" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.description')} />
+                        <SortableTableHead column="amount" first="desc" className="text-right" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.amount')} />
+                        <SortableTableHead column="counterpart" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.report.counterpart')} />
+                        <SortableTableHead column="matchedRule" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.matchedRule')} />
                         {statusFilter !== 'unreconciled' && (
                           <TableHead className="w-[100px]">Reconciled</TableHead>
                         )}
@@ -1353,7 +1370,7 @@ export function ReconciliationPage() {
                       }}
                     >
                       {paymentsVirtualizer.getVirtualItems().map((virtualRow) => {
-                        const tx = payments[virtualRow.index];
+                        const tx = sortedPayments[virtualRow.index];
                         return (
                           <TxRow
                             key={tx.id}

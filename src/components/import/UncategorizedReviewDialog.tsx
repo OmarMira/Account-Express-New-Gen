@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, ClipboardList, Loader2, Tag } from 'lucide-react';
@@ -284,7 +285,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
                         onClick={() => handleSelectTx(tx)}
                       >
                         <TableCell className="whitespace-nowrap">
-                          {new Date(tx.date).toLocaleDateString(undefined, { timeZone: 'UTC' })}
+                          <CompanyDate value={tx.date} />
                         </TableCell>
                         <TableCell className="max-w-[220px] truncate">
                           <span className="block truncate">{tx.description}</span>
@@ -345,7 +346,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
                   {t('banks.importReview.classifyTitle')}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {new Date(selectedTx.date).toLocaleDateString(undefined, { timeZone: 'UTC' })} · {selectedTx.description} ·{' '}
+                  <CompanyDate value={selectedTx.date} /> · {selectedTx.description} ·{' '}
                   {selectedTx.amount.toFixed(2)}
                 </p>
                 {!selectedTx.isReconciled && requiresMovementBreakdown(selectedTx.description) ? (

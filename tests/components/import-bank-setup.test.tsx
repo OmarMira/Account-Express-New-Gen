@@ -497,3 +497,24 @@ it('preserves EntityAccountGuidance preview and creation under its selected pare
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-locale': 'en' }, body: JSON.stringify(payload),
   });
 });
+
+
+it('pauses only the ambiguous file and does not carry its date order to the next file', async () => {
+  const { fixture, user, startImport } = setupBankImport({
+    respondToImport: (data) => {
+      const name = (data.get('file') as File).name;
+      if (name === 'ambiguous.csv' && !data.get('statementDateOrder')) {
+        return Response.json({code:'STATEMENT_DATE_ORDER_REQUIRED', details:{example:'03/04/2026'}}, {status:422});
+      }
+      return imported(2, 0, 0);
+    },
+  });
+  await startImport(['ambiguous.csv','next.csv'].map(syntheticFile));
+  const dialog = within(await screen.findByRole('dialog', {name:'importPage.dateOrderTitle'}));
+  expect(fixture.imports).toHaveLength(1);
+  await user.click(dialog.getByRole('button', {name:'importPage.dateOrderDMY'}));
+  expect(await screen.findByRole('dialog', {name:'banks.importSuccess'})).toBeVisible();
+  expect(fixture.imports.map(data => [(data.get('file') as File).name, data.get('statementDateOrder')])).toEqual([
+    ['ambiguous.csv',null], ['ambiguous.csv','DMY'], ['next.csv',null],
+  ]);
+});

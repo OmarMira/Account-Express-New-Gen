@@ -1,5 +1,10 @@
 # AccountExpress single-PC Windows installer
 
+## 2026-12-26 - reduced runtime payload
+
+The build produces a reduced distribution from the actual Next.js standalone file trace plus dependency closures for dynamically loaded runtime paths (Prisma CLI/client/adapter, PDF worker, Sharp, bcrypt and mail). It keeps native binaries, WASM, runtime assets, migrations and license/notice files. It does not ship the npm/Corepack toolchain or PostgreSQL compile-only `.lib` files. A separately retained full candidate provides rollback evidence; the reduced payload was independently reproduced byte-for-byte by tree manifest. Native installation and upgrade measurements and the exact candidate SHA are in [STATUS.md](STATUS.md). No accounting code or upgrade safeguards were removed.
+
+
 The installer includes its own Node.js and PostgreSQL. Customers do **not** need Inno Setup, Node.js, npm, Docker or a separate PostgreSQL installation. If the required Microsoft Visual C++ x64 runtime is missing or outdated, setup opens the official bundled Microsoft installer before writing AccountExpress files; Windows may request administrator consent. Cancellation or failure stops setup. Inno Setup is a developer build tool only. See [STATUS.md](STATUS.md) for observed verification; source code or a successful prerequisite check is not installed-product proof.
 
 **Acceptance:** see [STATUS.md](STATUS.md). On 2026-12-25, the optimized executable passed native isolated Windows acceptance in 3 min 30 s; real registration and recovery mail, password reset, new login and consumed-token rejection passed in the installed laboratory. A completely clean Windows guest has not been certified.
@@ -9,12 +14,14 @@ The installer includes its own Node.js and PostgreSQL. Customers do **not** need
 1. Open the delivered `AccountExpress-Setup.exe` and select Spanish or English.
 2. Choose an empty program directory, then a **separate empty data directory**. Existing files, accounting data, junctions, overlapping paths, unsafe paths, insufficient space and unwritable locations are rejected instead of overwritten.
 3. Start AccountExpress using its Start-menu shortcut or `start.cmd` in the selected program folder. The owned runtime starts PostgreSQL and opens the application in the browser only after its bootstrap endpoint responds successfully.
-4. Paste the individually issued mail authorization code in the installer; no file copy or shared owner key is required. Then follow the company, fiscal period, administrator, review and email verification screens. No global opening balance is requested. The account/company are created by the existing verification transaction, not a local completion flag.
+4. Paste the individually issued mail authorization code in the installer; no file copy or shared owner key is required. Then choose the company date format (MDY, DMY or ISO) beside the currency and follow the company, fiscal period, administrator, review and email verification screens. No global opening balance is requested. The account/company are created by the existing verification transaction, not a local completion flag.
 5. Use the Stop shortcut or `stop.cmd` before shutting down the runtime. While the foreground launcher is running, keep its console open.
 
 Program files and durable data remain separate. This single-user installation does not create Windows services, install global Node.js or PostgreSQL runtimes, or change machine-wide application registry settings. It registers the application for the current Windows user. Windows Settings/Programs and Features or its Start-menu Uninstall shortcut (or `unins000.exe`) removes installed files **but retains the selected data directory**. The installer is unsigned; Windows may show an unknown-publisher warning. No trusted signing is claimed.
 
-An existing installation/data directory requires an explicit upgrade/recovery procedure; this first-install package does not silently migrate, reset, merge or overwrite existing accounting data.
+For release 0.2.1 and later, the installer distinguishes a clean install, an already installed identical version (notice and no changes), and a newer version (verified update). A registered installation must match its own marker and data directory. An older package, unrecognized or retained data directory, and ambiguous installation are rejected. Updates preserve the old program and the original data directory, apply pending migrations to a verified cold copy, and switch only after validation. An interrupted update must be recovered before startup; do not manually delete the previous program or data backup. See [safe-update contract](../../docs/windows-safe-upgrade.md). This same-disk backup protects against a failed upgrade, not physical disk loss. See [acceptance status](STATUS.md) for evidence for the exact executable.
+
+Date preferences affect presentation only; see [the company date contract](../../docs/company-date-format.md).
 
 The fresh-start action uses the operational `InstallationWizard`, not the standalone design HTML. Passwords and verification codes remain in component memory; after verification it completes onboarding and checks the authoritative company via `/api/auth/me` before entering the application. Retrying a failed company completion does not re-verify an already consumed code.
 

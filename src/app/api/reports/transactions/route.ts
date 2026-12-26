@@ -36,6 +36,13 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
   const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') ?? '25', 10) || 25));
   const offset = (page - 1) * limit;
+  const sortBy = searchParams.get('sortBy') ?? 'date';
+  const sortOrder = searchParams.get('sortOrder') ?? 'desc';
+  if (!['date', 'reference', 'description'].includes(sortBy) || !['asc', 'desc'].includes(sortOrder)) {
+    return NextResponse.json({ error: 'Invalid transaction sort' }, { status: 400 });
+  }
+  const sortColumn = sortBy === 'reference' ? Prisma.sql`reference` : sortBy === 'description' ? Prisma.sql`description` : Prisma.sql`date`;
+  const direction = sortOrder === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
 
   const startDate = startDateParam ? new Date(startDateParam + 'T00:00:00.000Z') : null;
   const endDate = endDateParam ? new Date(endDateParam + 'T23:59:59.999Z') : null;
@@ -75,14 +82,14 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
     : Prisma.empty;
 
   const unified = Prisma.sql`
-    SELECT je.id AS id, je."date" AS date, 'journal'::text AS source
+    SELECT je.id AS id, je."date" AS date, je.reference AS reference, je.description AS description, 'journal'::text AS source
     FROM "JournalEntry" je
     WHERE je."companyId" = ${companyId}
       AND je."status" = 'posted'
       ${journalDateFilter}
       ${journalGlFilter}
     UNION ALL
-    SELECT bt.id AS id, bt."date" AS date, 'bank'::text AS source
+    SELECT bt.id AS id, bt."date" AS date, bt.reference AS reference, bt.description AS description, 'bank'::text AS source
     FROM "BankTransaction" bt
     JOIN "BankStatement" bs ON bs.id = bt."statementId"
     JOIN "BankAccount" ba ON ba.id = bs."bankAccountId"
@@ -97,7 +104,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
   const [pageRows, countRows] = await Promise.all([
     db.$queryRaw<Array<{ id: string; date: Date; source: string }>>`
       SELECT id, date, source FROM (${unified}) unified
-      ORDER BY date DESC, id DESC
+      ORDER BY ${sortColumn} ${direction} NULLS LAST, id DESC, source ASC
       LIMIT ${limit} OFFSET ${offset}
     `,
     db.$queryRaw<Array<{ total: bigint }>>`

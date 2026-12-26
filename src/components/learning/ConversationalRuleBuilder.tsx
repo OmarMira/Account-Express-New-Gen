@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLanguageStore } from '@/store/language-store';
@@ -1838,7 +1839,7 @@ function StandaloneRuleBuilder({
                                           </p>
                                           <div className="flex items-center gap-2 text-muted-foreground text-[10px]">
                                             <span>
-                                              {new Date(sample.date).toLocaleDateString()}
+                                              <CompanyDate value={sample.date} />
                                             </span>
                                             {sample.reference && (
                                               <>

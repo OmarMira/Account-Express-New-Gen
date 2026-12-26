@@ -30,7 +30,7 @@ describe('parseCSV()', () => {
       '03/02/2025;AMAZON;89.99',
     ].join('\n');
 
-    const result = parseCSV(csv);
+    const result = parseCSV(csv, 'MDY');
     expect(result).toHaveLength(2);
     expect(result[0].amount).toBe(150.75);
     expect(result[1].amount).toBe(89.99);
@@ -369,7 +369,7 @@ describe('parseCSV()', () => {
       '01/05/2025,FREELANCE INCOME,750.00',
     ].join('\n');
 
-    const result = parseCSV(csv);
+    const result = parseCSV(csv, 'MDY');
     expect(result).toHaveLength(5);
     expect(result.reduce((sum, t) => sum + t.amount, 0)).toBeCloseTo(4135.01, 2);
   });
@@ -528,4 +528,37 @@ describe('inferCsvMappingFromContent() — deterministic unknown-header inferenc
     expect(infer(csv).mapping).toBeNull();
     expect(infer(csv).reason).toBe('insufficient_data');
   });
+});
+
+
+describe('source date order (independent from presentation)', () => {
+  const csv = (dates: string[]) => ['Date,Description,Amount', ...dates.map((date, i) => date + ',Synthetic ' + i + ',1.00')].join('\n');
+  const days = (dates: string[], order?: 'MDY' | 'DMY') =>
+    parseCSV(csv(dates), order).map(row => row.date.toISOString().slice(0, 10));
+  it('uses later DMY evidence for ambiguous earlier rows', () => {
+    expect(days(['03/04/2026', '15/04/2026'])).toEqual(['2026-04-03','2026-04-15']);
+  });
+  it('uses later MDY evidence for ambiguous earlier rows', () => {
+    expect(days(['03/04/2026', '03/15/2026'])).toEqual(['2026-03-04','2026-03-15']);
+  });
+  it('requires explicit confirmation rather than assuming US order', () => {
+    expect(() => days(['03/04/2026','05/04/2026'])).toThrow(expect.objectContaining({code:'STATEMENT_DATE_ORDER_REQUIRED',details:{example:'03/04/2026'}}));
+    expect(days(['03/04/2026','05/04/2026'], 'DMY')).toEqual(['2026-04-03','2026-04-05']);
+    expect(days(['03/04/2026','05/04/2026'], 'MDY')).toEqual(['2026-03-04','2026-05-04']);
+  });
+  it('refuses mixed evidence and a contradictory choice', () => {
+    expect(() => days(['15/04/2026','03/15/2026'])).toThrow(expect.objectContaining({code:'STATEMENT_DATE_ORDER_CONFLICT'}));
+    expect(() => days(['15/04/2026'],'MDY')).toThrow(expect.objectContaining({code:'STATEMENT_DATE_ORDER_CONFLICT'}));
+  });
+  it('does not ask when the date is identical in both orders or ISO', () => {
+    expect(days(['03/03/2026','2026-04-01'])).toEqual(['2026-03-03','2026-04-01']);
+  });
+});
+
+
+it('preserves unambiguous previously supported year-first and written-month dates', () => {
+  const csv = 'Date,Description,Amount\n2026/04/03,Synthetic,1\n"April 5, 2026",Synthetic,2';
+  expect(parseCSV(csv).map(row=>row.date.toISOString())).toEqual([
+    '2026-04-03T00:00:00.000Z','2026-04-05T00:00:00.000Z',
+  ]);
 });

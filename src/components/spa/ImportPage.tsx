@@ -1,4 +1,6 @@
 'use client';
+import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import React, { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import {
@@ -58,9 +60,9 @@ import {
   CURRENCIES,
   getFileIcon,
   getFormatBadge,
-  formatDateShort,
 } from '@/lib/types/import-page';
 import { translateApiError } from '@/i18n/errors';
+import type { StatementDateOrder } from '@/lib/statement-date-order';
 
 const BANK_GL_PARENT_CODE = '1010';
 const STALE_CHILD_CODE_ERROR = 'Child account code is stale or invalid';
@@ -96,6 +98,7 @@ type ImportRun = {
   // These two fields belong only to the file at index.
   bankAccountId?: string;
   approvedProposalId?: string;
+  statementDateOrder?: StatementDateOrder;
   skippedMonths: string[];
   result: ImportResult;
 };
@@ -116,6 +119,8 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
   // State
   const [, setBankAccounts] = useState<BankAccountOption[]>([]);
   const [history, setHistory] = useState<ImportStatement[]>([]);
+  const historySort = useListSort<'date' | 'name' | 'type' | 'bank' | 'count' | 'percent'>();
+  const visibleHistory = sortListRows(history, historySort.sort, { date: stmt => stmt.createdAt, name: stmt => stmt.fileName, type: stmt => stmt.format, bank: stmt => stmt.bankAccount.accountName, count: stmt => stmt.transactionCount, percent: stmt => stmt.autoCategorizedPercent });
   const [loadingHistory, setLoadingHistory] = useState(true);
 
   // Bank Account Creation Modal State (when required by the import)
@@ -145,6 +150,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
   const [profileNotice, setProfileNotice] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
   const [pendingProfile, setPendingProfile] = useState<{ run: ImportRun; approvalId: string; digest: string; preview: BankProfilePreview } | null>(null);
+  const [pendingDateOrder, setPendingDateOrder] = useState<{ run: ImportRun; index: number; example: string } | null>(null);
   const importRun = useRef<ImportRun | null>(null);
 
   useLayoutEffect(() => () => {
@@ -260,6 +266,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
     setFormError('');
     setMismatchModalOpen(false);
     setPendingProfile(null);
+    setPendingDateOrder(null);
     setProfileNotice('');
     setUploadError('');
   }
@@ -338,8 +345,17 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
     }
   }
 
+  function confirmStatementDateOrder(order: StatementDateOrder) {
+    if (!pendingDateOrder || !isCurrentRun(pendingDateOrder.run) ||
+        pendingDateOrder.index !== pendingDateOrder.run.index) return;
+    const { run } = pendingDateOrder;
+    run.statementDateOrder = order;
+    setPendingDateOrder(null);
+    void processImport(run);
+  }
+
   async function handleUpload() {
-    if (!companyId || selectedFiles.length === 0 || bankSetup || pendingProfile || mismatchModalOpen) return;
+    if (!companyId || selectedFiles.length === 0 || bankSetup || pendingProfile || pendingDateOrder || mismatchModalOpen) return;
     if (importRun.current) {
       // The file selection and company have not changed. Retry at the saved cursor.
       return processImport(importRun.current);
@@ -395,6 +411,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
     run.index++;
     run.bankAccountId = undefined;
     run.approvedProposalId = undefined;
+    run.statementDateOrder = undefined;
   }
 
   async function processImport(run: ImportRun) {
@@ -413,6 +430,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
         formData.append('file', file);
         formData.append('companyId', run.companyId);
         if (run.approvedProposalId) formData.append('approvedProposalId', run.approvedProposalId);
+        if (run.statementDateOrder) formData.append('statementDateOrder', run.statementDateOrder);
         if (run.holderApproved) formData.append('bypassHolderValidation', 'true');
         if (run.bankAccountId) formData.append('bankAccountId', run.bankAccountId);
 
@@ -429,6 +447,18 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
 
           const err = await res.json();
           if (!isCurrentRun(run)) return;
+
+          if (err.code === 'STATEMENT_DATE_ORDER_REQUIRED') {
+            const example = err.details?.example;
+            if (typeof example !== 'string' || !/^\d{1,2}[/.-]\d{1,2}(?:[/.-](?:\d{2}|\d{4}))?$/.test(example)) {
+              throw new Error(t('importPage.dateOrderConflict'));
+            }
+            setPendingDateOrder({ run, index: run.index, example });
+            return;
+          }
+          if (err.code === 'STATEMENT_DATE_ORDER_CONFLICT') {
+            throw new Error(t('importPage.dateOrderConflict'));
+          }
 
           if (err.code === 'BANK_PROFILE_APPROVAL_REQUIRED') {
             const detail = err.details;
@@ -709,21 +739,19 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t('common.date')}</TableHead>
-                    <TableHead>{t('common.name')}</TableHead>
-                    <TableHead>{t('common.type')}</TableHead>
-                    <TableHead className="hidden sm:table-cell">{t('banks.title')}</TableHead>
-                    <TableHead className="text-center">{t('banks.transactionsImported')}</TableHead>
-                    <TableHead className="text-center hidden md:table-cell">
-                      {t('banks.autoCategorized')}
-                    </TableHead>
+                    <SortableTableHead column="date" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.date')} />
+                    <SortableTableHead column="name" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.name')} />
+                    <SortableTableHead column="type" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.type')} />
+                    <SortableTableHead className="hidden sm:table-cell" column="bank" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.title')} />
+                    <SortableTableHead className="text-center" column="count" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.transactionsImported')} />
+                    <SortableTableHead className="text-center hidden md:table-cell" column="percent" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.autoCategorized')} />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {history.map((stmt) => (
+                  {visibleHistory.map((stmt) => (
                     <TableRow key={stmt.id}>
                       <TableCell className="font-medium text-sm whitespace-nowrap">
-                        {formatDateShort(stmt.createdAt)}
+                        <CompanyDate value={stmt.createdAt} kind="event" />
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -770,6 +798,26 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
           )}
         </CardContent>
       </Card>
+
+      {pendingDateOrder && (
+        <Dialog open onOpenChange={(open) => { if (!open) setPendingDateOrder(null); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('importPage.dateOrderTitle')}</DialogTitle>
+              <DialogDescription>{t('importPage.dateOrderDescription')}</DialogDescription>
+            </DialogHeader>
+            <p className="text-sm font-medium">{pendingDateOrder.run.files[pendingDateOrder.index]?.name}</p>
+            <p className="text-sm">{t('importPage.dateOrderExample').replace('{example}', pendingDateOrder.example)}</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button variant="outline" onClick={() => confirmStatementDateOrder('MDY')}>{t('importPage.dateOrderMDY')}</Button>
+              <Button variant="outline" onClick={() => confirmStatementDateOrder('DMY')}>{t('importPage.dateOrderDMY')}</Button>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPendingDateOrder(null)}>{t('common.cancel')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       {pendingProfile && <BankProfilePreviewDialog open busy={profileBusy} preview={pendingProfile.preview}
         onClose={() => setPendingProfile(null)} onDecision={(decision) => { void handleProfileDecision(decision); }} />}

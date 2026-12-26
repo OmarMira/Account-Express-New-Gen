@@ -5,7 +5,7 @@ import { ReconciliationPage } from '@/components/spa/ReconciliationPage';
 import { useLanguageStore } from '@/store/language-store';
 import { toast } from 'sonner';
 
-const state = vi.hoisted(() => ({ activeCompany: { id: 'company-test' }, setCurrentView: vi.fn(), startProcessing: vi.fn(), stopProcessing: vi.fn() }));
+const state = vi.hoisted(() => ({ activeCompany: { id: 'company-test', dateFormat: 'DMY' as const }, setCurrentView: vi.fn(), startProcessing: vi.fn(), stopProcessing: vi.fn() }));
 vi.mock('@/store/auth-store', () => ({ useAuthStore: (select: (s: typeof state) => unknown) => select(state) }));
 vi.mock('@tanstack/react-virtual', () => ({ useVirtualizer: ({ count }: { count: number }) => ({
   getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * 53, end: (index + 1) * 53, size: 53 })),
@@ -64,7 +64,7 @@ it('explains both cutoffs and the real difference without treating it as an impo
   expect(screen.getByText(/Una diferencia no implica por sí sola un error de importación/)).toBeTruthy();
   expect(screen.getByText('$0.00')).toBeTruthy();
   expect(screen.getAllByText('$9,652.70')).toHaveLength(2);
-  fireEvent.change(screen.getByLabelText('Hasta (movimientos)'), { target: { value: '2025-06-30' } });
+  fireEvent.change(screen.getByLabelText('Hasta (movimientos)'), { target: { value: '30/06/2025' } });
   await waitFor(() => expect(screen.getByText(/Fecha de corte: 30\/06\/2025/)).toBeTruthy());
   expect(screen.getByText(/Los saldos tienen fechas de corte distintas/)).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('endDate=2025-06-30'));

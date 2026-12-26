@@ -8,6 +8,9 @@ import { aggregateFinancialData } from '@/lib/reports/aggregation';
 import { exportToCSVContent, type TrialBalanceData, type IncomeStatementData, type BalanceSheetData } from '@/lib/reports/export-csv';
 import { generateHash } from '@/lib/reports/integrity';
 import { escapeHtml } from '@/lib/html-escape';
+import { db } from '@/lib/db';
+import { resolveCompanyDateFormat, type CompanyDateFormat } from '@/lib/company-date-format';
+import { formatAccountingDate, formatDate } from '@/lib/format';
 
 /**
  * S23b — the "PDF" export used to answer `Content-Type: application/pdf` with
@@ -57,7 +60,9 @@ export const GET = apiHandler(async (req: NextRequest) => {
       response.headers.set('Content-Type', 'text/csv; charset=utf-8');
       response.headers.set('Content-Disposition', 'attachment; filename="reporte-' + type + '-' + companyId + '-' + Date.now() + '.csv"');
     } else {
-      const html = renderPrintableReport({ type, companyId, data: data as TrialBalanceData | IncomeStatementData | BalanceSheetData, hash, startDate, endDate });
+      const company = await db.company.findUnique({ where: { id: companyId }, select: { dateFormat: true } });
+      const dateFormat = resolveCompanyDateFormat(company);
+      const html = renderPrintableReport({ type, companyId, data: data as TrialBalanceData | IncomeStatementData | BalanceSheetData, hash, startDate, endDate, dateFormat });
       response = new NextResponse(html);
       response.headers.set('Content-Type', 'text/html; charset=utf-8');
       response.headers.set('Content-Disposition', 'inline; filename="reporte-' + type + '-' + companyId + '-' + Date.now() + '.html"');
@@ -146,8 +151,10 @@ function renderPrintableReport(params: {
   hash: string;
   startDate: Date;
   endDate: Date;
+  dateFormat: CompanyDateFormat;
 }): string {
-  const { type, companyId, data, hash, startDate, endDate } = params;
+  const { type, companyId, data, hash, startDate, endDate, dateFormat } = params;
+  const generatedAt = new Date();
   const title = REPORT_TITLES[type] ?? type;
   return `<!doctype html>
 <html lang="es">
@@ -175,9 +182,9 @@ function renderPrintableReport(params: {
 <body>
   <h1>${escapeHtml(title)}</h1>
   <p class="meta">Empresa: ${escapeHtml(companyId)} · Período: ${escapeHtml(
-    startDate.toISOString().slice(0, 10),
-  )} a ${escapeHtml(endDate.toISOString().slice(0, 10))} · Generado: ${escapeHtml(
-    new Date().toISOString(),
+    formatAccountingDate(startDate, dateFormat),
+  )} a ${escapeHtml(formatAccountingDate(endDate, dateFormat))} · Generado: ${escapeHtml(
+    formatDate(generatedAt, dateFormat, 'UTC') + ' ' + generatedAt.toISOString().slice(11, 19) + ' UTC',
   )}</p>
   <p class="meta">Huella de integridad SHA-256: ${escapeHtml(hash)}</p>
   ${renderReportSections(type, data)}

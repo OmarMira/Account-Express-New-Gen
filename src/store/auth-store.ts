@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isCompanyDateFormat, type CompanyDateFormat } from '@/lib/company-date-format';
 import { persist } from 'zustand/middleware';
 import { isSidebarWorkspaceView } from '@/lib/constants/app-navigation';
 
@@ -18,6 +19,7 @@ export interface Company {
   legalName: string;
   taxId: string | null;
   isOnboardingComplete: boolean;
+  dateFormat?: CompanyDateFormat;
   logo?: string | null;
   role?: TenantRole | null;
 }
@@ -69,6 +71,7 @@ interface AuthState {
   setUser: (user: User | null) => void;
   logout: () => void;
   setActiveCompany: (company: Company | null) => void;
+  setActiveCompanyDateFormat: (companyId: string, format: CompanyDateFormat) => void;
   setCurrentView: (view: ViewName, journalStatusFilter?: 'all' | 'draft') => void;
   setSidebarOpen: (open: boolean) => void;
   setAiAssistantOpen: (open: boolean) => void;
@@ -121,6 +124,10 @@ export const useAuthStore = create<AuthState>()(
         }),
 
       setActiveCompany: (company: Company | null) => set({ activeCompany: company }),
+      // A delayed settings response from tenant A must not alter tenant B.
+      setActiveCompanyDateFormat: (companyId, format) => set((state) =>
+        state.activeCompany?.id === companyId && isCompanyDateFormat(format)
+          ? { activeCompany: { ...state.activeCompany, dateFormat: format } } : state),
 
       setCurrentView: (view: ViewName, journalStatusFilter = 'all') => set({ currentView: view, journalInitialStatusFilter: view === 'journal' ? journalStatusFilter : 'all' }),
 
@@ -140,6 +147,8 @@ export const useAuthStore = create<AuthState>()(
       activeCompanyRole: () => get().activeCompany?.role ?? null,
 
       hydrate: async () => {
+        // Avoid overwriting an acknowledged preference with an older in-flight response.
+        const companyAtRequest = get().activeCompany;
         try {
           const res = await fetch('/api/auth/me', {
             credentials: 'include',
@@ -177,7 +186,9 @@ export const useAuthStore = create<AuthState>()(
             // Route changes back from the chart of accounts remount the home page.
             // Keep the sidebar destination instead of overwriting it during session refresh.
             set({
-              activeCompany: ownedCompany,
+              activeCompany: persistedCompany?.id === ownedCompany.id && isCompanyDateFormat(persistedCompany.dateFormat) &&
+                (companyAtRequest?.id !== persistedCompany.id || persistedCompany.dateFormat !== companyAtRequest.dateFormat)
+                ? { ...ownedCompany, dateFormat: persistedCompany.dateFormat } : ownedCompany,
               currentView: isSidebarWorkspaceView(currentStore.currentView) ? currentStore.currentView : 'dashboard',
             });
           } else {

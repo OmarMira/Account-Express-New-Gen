@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -86,7 +87,7 @@ function CandidateEvidence({ candidate, currency, labels }: { candidate: Candida
       <p className="font-medium">{candidate.explanation}</p>
       <ul className="list-disc pl-5 text-muted-foreground">
         {evidence.map(item => <li key={item.transactionId}>
-          <time dateTime={item.date}>{item.date.slice(0, 10)}</time> · {item.description} · {labels[item.direction]} · {item.amount} {currency}
+          <time dateTime={item.date}><CompanyDate value={item.date} /></time> · {item.description} · {labels[item.direction]} · {item.amount} {currency}
         </li>)}
       </ul>
     </div>
@@ -234,7 +235,7 @@ export function EconomicMovementPanel({ companyId, accountId, movementId, transa
                   if (checked) next.add(tx.id); else next.delete(tx.id);
                   return next;
                 })} />
-              {tx.id === movementId && `${labels.original}: `}{tx.description} · {tx.date.slice(0, 10)} · {tx.amount} {suggestion.movement.currency} · {tx.amount < 0 ? labels.debit : tx.amount > 0 ? labels.credit : labels.neutral} · {tx.id}
+              {tx.id === movementId && `${labels.original}: `}{tx.description} · <CompanyDate value={tx.date} /> · {tx.amount} {suggestion.movement.currency} · {tx.amount < 0 ? labels.debit : tx.amount > 0 ? labels.credit : labels.neutral} · {tx.id}
             </label>)}
             <p>{labels.included}: {included.size}</p>
           </fieldset>}

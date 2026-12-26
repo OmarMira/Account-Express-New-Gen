@@ -27,7 +27,7 @@ function localPath(input) {
   if (inside(result, system)) throw new CheckError('invalid_path');
   return result.replace(/\\+$/, '');
 }
-function inspect(input, role) {
+function inspect(input, role, allowExisting = false) {
   const selected = localPath(input), parsed = path.parse(selected);
   let existing = parsed.root, remainder = [];
   const parts = selected.slice(parsed.root.length).split('\\');
@@ -45,7 +45,7 @@ function inspect(input, role) {
   }
   const ancestor = fs.realpathSync.native(existing);
   const resolved = localPath(path.join(ancestor, ...remainder));
-  if (!remainder.length) {
+  if (!remainder.length && !allowExisting) {
     const entries = fs.readdirSync(resolved);
     if (role === 'program' && entries.includes('.accountexpress-install.json')) throw new CheckError('already_installed');
     if (entries.length) throw new CheckError(role === 'program' ? 'destination_not_empty' : 'existing_data');
@@ -108,7 +108,7 @@ function main(args) {
   process.stdout.write(JSON.stringify(result) + '\n');
   process.exitCode = result.ok ? 0 : 1;
 }
-module.exports = { preflight };
+module.exports = { preflight, inspect, availableBytes };
 if (require.main === module) {
   try { main(process.argv.slice(2)); }
   catch { process.stderr.write('Invalid options; use --help.\n'); process.exitCode = 2; }

@@ -14,7 +14,7 @@ const modules: Record<string, string> = {};
 for (const name of [
   'bank-profile-onboarding', 'pdf-parser', 'bank-profile-schema', 'api-error',
   'security/bank-profile-regex', 'security/bank-profile-regex-worker',
-  'security/bank-profile-parse', 'accounting/civil-date',
+  'security/bank-profile-parse', 'accounting/civil-date', 'statement-date-order',
 ]) {
   const file = path.resolve('src/lib', `${name}.ts`);
   if (existsSync(file)) modules[name] = ts.transpileModule(readFileSync(file, 'utf8'), {

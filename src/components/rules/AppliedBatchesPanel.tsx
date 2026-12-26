@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
@@ -171,7 +172,7 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
                       {batch.ruleName ?? t('bankRules.appliedBatches.unknownRule')}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground min-w-[180px] whitespace-normal">
-                      {new Date(batch.appliedAt).toLocaleString()}
+                      <CompanyDate value={batch.appliedAt} kind="timestamp" />
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge variant="secondary" className="font-mono">

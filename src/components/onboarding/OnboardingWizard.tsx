@@ -33,6 +33,7 @@ import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
 import { logger } from '@/lib/logger';
 import { CompanyLinkedPeople } from '@/components/learning/CompanyLinkedPeople';
+import { COMPANY_DATE_FORMATS, COMPANY_DATE_FORMAT_EXAMPLES, DEFAULT_COMPANY_DATE_FORMAT, isCompanyDateFormat } from '@/lib/company-date-format';
 
 // Pasos del Wizard
 const STEPS = [
@@ -57,6 +58,7 @@ export function OnboardingWizard() {
   const [formData, setFormData] = useState({
     legalName: activeCompany?.legalName || '',
     currency: 'USD',
+    dateFormat: activeCompany?.dateFormat ?? DEFAULT_COMPANY_DATE_FORMAT,
     fiscalStartYear: '',
     fiscalStartMonth: '',
     periodType: 'CALENDAR',
@@ -92,6 +94,7 @@ export function OnboardingWizard() {
           companyId: activeCompany.id,
           legalName: formData.legalName,
           currency: formData.currency,
+          dateFormat: formData.dateFormat,
           fiscalYearStartMonth: parseInt(formData.fiscalStartMonth, 10),
           fiscalYearStartYear: parseInt(formData.fiscalStartYear, 10),
           periodType: formData.periodType,
@@ -201,6 +204,13 @@ export function OnboardingWizard() {
                 </SelectContent>
               </Select>
             </div>
+            <div>
+              <Label htmlFor="onboarding-date-format">{t('settings.dateFormat')}</Label>
+              <select id="onboarding-date-format" className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm" value={formData.dateFormat}
+                onChange={(e) => { if (isCompanyDateFormat(e.target.value)) setFormData({ ...formData, dateFormat: e.target.value }); }}>
+                {COMPANY_DATE_FORMATS.map(value => <option key={value} value={value}>{t('settings.dateFormat' + value)} · {COMPANY_DATE_FORMAT_EXAMPLES[value]}</option>)}
+              </select>
+            </div>
             {activeCompany?.id && <CompanyLinkedPeople key={activeCompany.id} companyId={activeCompany.id} locale={locale} />}
           </div>
         );
@@ -292,6 +302,7 @@ export function OnboardingWizard() {
             <p className="text-sm text-muted-foreground leading-relaxed">
               {t('onboarding.step6.confirm')}
             </p>
+            <p className="text-sm">{t('settings.dateFormat')}: {COMPANY_DATE_FORMAT_EXAMPLES[formData.dateFormat]}</p>
             <div className="rounded-lg border bg-muted/20 p-4 text-left space-y-2">
               <p className="font-semibold text-sm">{t('onboarding.bankBalances.title')}</p>
               <p className="text-sm text-muted-foreground">{t('onboarding.bankBalances.description')}</p>

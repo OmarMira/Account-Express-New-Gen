@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDate } from '@/components/ui/company-date';
 
 import { useEffect, useState } from 'react';
 import { Loader2, RefreshCcw } from 'lucide-react';
@@ -217,7 +218,7 @@ export function ReclassifyDialog({
             <div className="space-y-1 rounded-md border p-3 text-sm">
               <p className="font-medium">{transaction.description}</p>
               <p className="text-xs text-muted-foreground">
-                {new Date(transaction.date).toLocaleDateString(undefined, { timeZone: 'UTC' })} ·{' '}
+                <CompanyDate value={transaction.date} /> ·{' '}
                 {transaction.amount.toFixed(2)}
               </p>
               {decisionExplanation && (

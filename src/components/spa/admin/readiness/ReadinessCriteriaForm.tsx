@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
 
 import {
   Accordion,
@@ -73,21 +74,19 @@ export default function ReadinessCriteriaForm({
 
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">{t('admin.readiness.from')}</label>
-          <input
-            type="date"
+          <CompanyDateInput formatOverride="ISO"
             value={draftForm.from ?? ''}
-            onChange={(e) => onFieldChange('from', e.target.value)}
-            className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            onValueChange={dateValue => onFieldChange('from', dateValue)}
+            className="w-full"
           />
         </div>
 
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">{t('admin.readiness.to')}</label>
-          <input
-            type="date"
+          <CompanyDateInput formatOverride="ISO"
             value={draftForm.to ?? ''}
-            onChange={(e) => onFieldChange('to', e.target.value)}
-            className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            onValueChange={dateValue => onFieldChange('to', dateValue)}
+            className="w-full"
           />
         </div>
       </div>

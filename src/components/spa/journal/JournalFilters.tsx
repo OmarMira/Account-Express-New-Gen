@@ -1,4 +1,5 @@
 'use client';
+import { CompanyDateInput } from '@/components/ui/company-date-input';
 
 import { Search, Filter, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -63,16 +64,14 @@ export function JournalFilters({
         </SelectContent>
       </Select>
 
-      <Input
-        type="date"
+      <CompanyDateInput retainOnInvalid
         value={startDate}
-        onChange={(e) => onStartDateChange(e.target.value)}
+        onValueChange={dateValue => onStartDateChange(dateValue)}
         className="w-[150px] h-9"
       />
-      <Input
-        type="date"
+      <CompanyDateInput retainOnInvalid
         value={endDate}
-        onChange={(e) => onEndDateChange(e.target.value)}
+        onValueChange={dateValue => onEndDateChange(dateValue)}
         className="w-[150px] h-9"
       />
       {hasActiveFilters && (

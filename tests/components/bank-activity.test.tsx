@@ -6,7 +6,7 @@ import { useLanguageStore } from '@/store/language-store';
 const state = vi.hoisted(() => ({
   activeCompany: {
     id: 'company-test',
-    legalName: 'Example LLC'
+    legalName: 'Example LLC', dateFormat: 'DMY' as const
   },
   setCurrentView: vi.fn()
 }));
@@ -259,7 +259,7 @@ it('keeps source balances separate from filtered subtotals, supports dates/statu
   expect(screen.getByRole('region', { name: 'Saldos de los extractos' }).textContent).toContain('$9,652.70');
   openTab('Movimientos');
   fireEvent.click(screen.getByRole('button', { name: 'Restablecer filtros' }));
-  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2025-12-01' } });
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '01/12/2025' } });
   expect(screen.getByText(/25 de 302 movimientos/)).toBeTruthy();
   expect(screen.getByText(/Los filtros cambian las entradas y salidas/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Restablecer filtros' }));
@@ -285,7 +285,7 @@ it('reports loading failures and invalid dates instead of presenting zero activi
   openTab('Movimientos');
   fireEvent.change(screen.getByLabelText('Desde'), {
     target: {
-      value: '2026-01-01'
+      value: '01/01/2026'
     }
   });
   expect(screen.getByRole('alert').textContent).toContain('La fecha inicial no puede ser posterior');

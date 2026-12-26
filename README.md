@@ -4,6 +4,8 @@ Sistema de gestión contable y bancaria local para Windows. Importa extractos, a
 
 ## 1. Estado de la versión
 
+**Versión local 0.2.1:** formato de fecha por empresa, listados ordenables, actualizador seguro y empaquetado reducido verificados en laboratorio (instalación limpia 1m04s; actualización 4m14s). Véanse [formato de fechas](docs/company-date-format.md), [listados](docs/sortable-lists.md), [actualización segura](docs/windows-safe-upgrade.md) y [aceptación del instalador](installer/windows/STATUS.md). Falta publicar y correr la CI integral de este conjunto. La tabla siguiente conserva la certificación histórica de su revisión.
+
 | Control | Resultado al 25/12/2026 |
 |---|---|
 | Base técnica | Paquete 0.2.0, Prisma 7.10.1 y PostgreSQL |
@@ -33,6 +35,7 @@ Evidencia: [CI integral aprobada](https://github.com/OmarMira/Account-Express-Ne
 |---|---|
 | Entender el producto o su flujo contable | [Guía técnica y funcional](docs/ACCOUNT-EXPRESS-NEW-GEN.md) |
 | Conocer la arquitectura, módulos, datos y permisos | [Arquitectura, sección 2](docs/ACCOUNT-EXPRESS-NEW-GEN.md#2-arquitectura-y-componentes) |
+| Configurar el formato de fecha | [Fecha por empresa, importación y trazabilidad](docs/company-date-format.md) |
 | Preparar un entorno de desarrollo | [Instalación de desarrollo](docs/ACCOUNT-EXPRESS-NEW-GEN.md#6-instalación-de-desarrollo-windows) |
 | Construir o instalar en Windows | [Instalador](installer/windows/README.md) · [estado de verificaciones históricas](installer/windows/STATUS.md) |
 | Configurar el correo de registro y recuperación | [Relay de correo](installer/mail-relay/README.md) |

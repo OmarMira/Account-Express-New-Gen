@@ -163,7 +163,7 @@ it.each(['9999999999999999.99', '-9999999999999999.99'])('public export keeps ex
   expect((failure as Error).message).toMatch(/9007199254740991/);
   // Nothing was silently coerced: the exact string still round-trips through backup/restore.
   const saved = await createOwnerBackup('tenant'), source = body(saved);
-  expect(source.manifest.version).toBe('2.1.0');
+  expect(source.manifest.version).toBe('2.2.0');
   expect(source.data.glAccounts[0].balance).toBe(amount);
   expect(state.options).toEqual([{ isolationLevel: 'RepeatableRead' }]);
   await previewCompanyRestore('tenant', JSON.stringify(source));
@@ -178,7 +178,7 @@ it.each(['0.01', '-0.01', '0.00'])('public export -> JSON -> preview/restore pre
   state.rows.glAccount[0].balance = amount;
   expect(typeof (await db.glAccount.findMany())[0].balance).toBe('number');
   const saved = await createOwnerBackup('tenant'), source = body(saved);
-  expect(source.manifest.version).toBe('2.1.0');
+  expect(source.manifest.version).toBe('2.2.0');
   expect(source.data.glAccounts[0].balance).toBe(amount);
   expect(state.options).toEqual([{ isolationLevel: 'RepeatableRead' }]);
   expect(getBackupFile(saved.filename)?.data).toBe(Buffer.from(saved.data, 'base64').toString('utf8'));
@@ -346,4 +346,30 @@ it('raw internal transaction preserves options, lease lifetime, denial and owned
   expect(state.rows.company[0].legalName).toBe('owned recovery');
   expect(state.gate.status()).toEqual({ marked: true, leases: 0 });
   owner.release();
+});
+
+it('restores pre-preference company snapshots without altering the sealed archive', async () => {
+  state.rows.company[0].dateFormat = 'DMY';
+  const current = body(await createOwnerBackup('tenant'));
+  expect(current.manifest.version).toBe('2.2.0');
+  expect(current.data.company[0].dateFormat).toBe('DMY');
+  const old = structuredClone(current);
+  old.manifest.version = '2.1.0';
+  delete old.data.company[0].dateFormat;
+  const oldText = text(old);
+  await previewCompanyRestore('tenant', oldText);
+  const restored = await restoreAsOwner('tenant', oldText);
+  expect(restored.status).toBe('committed');
+  expect(state.writes.find(([model]) => model === 'company')[1].dateFormat).toBe('MDY');
+  expect(JSON.parse(oldText).data.company[0]).not.toHaveProperty('dateFormat');
+});
+
+it('preserves the chosen company date format on export and restore', async () => {
+  state.rows.company[0].dateFormat = 'DMY';
+  const current = body(await createOwnerBackup('tenant'));
+  expect(current.manifest.version).toBe('2.2.0');
+  expect(current.data.company[0].dateFormat).toBe('DMY');
+  const restored = await restoreAsOwner('tenant', JSON.stringify(current));
+  expect(restored.status).toBe('committed');
+  expect(state.writes.find(([model]) => model === 'company')[1].dateFormat).toBe('DMY');
 });
