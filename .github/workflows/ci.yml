@@ -141,6 +141,8 @@ jobs:
       - name: Full Vitest suite
         if: steps.scope.outputs.mode == 'full'
         env:
+          # Allow a slow runner to finish the complete suite without weakening per-test timeouts.
+          CI_STAGE_TIMEOUT_MS: '1500000'
           DATABASE_URL: postgresql://postgres:postgrespassword@localhost:5432/accountexpress_test?schema=public
           HMAC_SECRET: ci-test-hmac-secret-not-production
           SESSION_SECRET: ci-test-session-secret-not-production
