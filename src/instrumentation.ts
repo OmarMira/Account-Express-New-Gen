@@ -3,15 +3,23 @@
 // See: https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
 
 import * as Sentry from '@sentry/nextjs';
+import { privateSentryOptions } from './lib/sentry-privacy';
+import { privateSentryTransport } from './lib/sentry-transport';
+
+function initDiagnosticSentry(runtime: 'edge' | 'nodejs') {
+  try {
+    const dsn = process.env.SENTRY_DSN;
+    Sentry.init({ ...privateSentryOptions(dsn, runtime), transport: privateSentryTransport(dsn, runtime, (options, request) => Sentry.createTransport(options, request)) });
+  } catch {
+    // Monitoring failures must not stop startup or accounting operations.
+  }
+}
 
 // Next.js 15+ soporta register() async
 export async function register() {
   // 1️⃣ Sentry Edge Config
   if (process.env.NEXT_RUNTIME === 'edge') {
-    Sentry.init({
-      dsn: process.env.SENTRY_DSN,
-      tracesSampleRate: 0.1,
-    });
+    initDiagnosticSentry('edge');
   }
 
   // 2️⃣ Node.js Runtime Config & Setup
@@ -42,10 +50,7 @@ async function registerNodeRuntime() {
   await ensureStartupMigrations();
 
   // Sentry Server Config
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    tracesSampleRate: 0.1,
-  });
+  initDiagnosticSentry('nodejs');
 
   // POLYFILL: Debe ejecutarse ANTES de que cualquier módulo importe pdfjs-dist
   if (typeof globalThis.DOMMatrix === 'undefined') {

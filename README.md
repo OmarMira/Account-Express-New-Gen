@@ -13,7 +13,7 @@ Sistema de gestión contable y bancaria local para Windows. Importa extractos, a
 | Compilación de producción | Aprobada; advertencias de empaquetado por revisar |
 | Instalación nativa aislada | Aprobada en 3 min 30 s |
 | Correo real: registro y recuperación | Aprobado de punta a punta |
-| Sentry | Opcional, postergado |
+| Sentry | [Diagnóstico remoto activo en configuración local](docs/sentry-privacidad.md); servidor y navegador verificados |
 
 Evidencia: [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), commit `12a8ee59bd3748855713abac8a020820d354345b`. Ver [resultado vigente](docs/ci-verification.md), con pruebas omitidas y límites.
 
@@ -66,4 +66,4 @@ Desarrollo: http://127.0.0.1:3000. Las migraciones se aplican primero en el dest
 - Conservar confirmaciones y permisos separados. No activar reglas, conciliar o publicar asientos por navegar.
 - No presentar una CI verde como certificación de venta o de instalación.
 
-**Estado:** los bloques de auditoría están verificados según el alcance acordado; Sentry queda postergado. Una instalación en Windows completamente limpio sigue sin demostrarse.
+**Estado:** los bloques de auditoría están verificados según el alcance acordado; Sentry quedó configurado en local con privacidad y recepción real validada. Una instalación en Windows completamente limpio sigue sin demostrarse.

@@ -1,17 +1,10 @@
 import * as Sentry from '@sentry/nextjs';
+import { privateSentryOptions } from './lib/sentry-privacy';
+import { privateSentryTransport } from './lib/sentry-transport';
 
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  tracesSampleRate: 0.1, // Captura el 10% de las transacciones para balancear costo/visibilidad
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1.0, // Captura el 100% de sesiones con error
-  integrations: [
-    Sentry.replayIntegration({
-      maskAllText: false, // Permitir ver texto en replays para debugging contable
-      blockAllMedia: true,
-    }),
-  ],
-});
-
-// Instrument client-side navigation transitions
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+try {
+  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+  Sentry.init({ ...privateSentryOptions(dsn, 'browser'), transport: privateSentryTransport(dsn, 'browser', (options, request) => Sentry.createTransport(options, request)) });
+} catch {
+  // Diagnostics must never prevent the application from loading.
+}

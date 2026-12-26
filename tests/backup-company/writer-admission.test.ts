@@ -28,6 +28,7 @@ vi.mock('../../src/lib/chart-of-accounts', () => ({ CHART_OF_ACCOUNTS: [], seedC
 vi.mock('../../src/lib/fiscal-period/strategies', () => ({ getPeriodStrategy: () => ({ calculate: () => [] }) }));
 vi.mock('@sentry/nextjs', () => ({ init: () => state.effects.push('sentry'), captureRequestError: vi.fn() }));
 vi.mock('../../src/lib/env/server', () => ({ validateEnv: () => state.effects.push('validate') }));
+vi.mock('../../src/lib/startup-migrations', () => ({ ensureStartupMigrations: async () => { state.effects.push('migrations'); } }));
 vi.mock('../../src/lib/pdf-worker', () => ({ initPdfWorker: async () => { state.effects.push('pdf'); } }));
 vi.mock('../../src/lib/crypto', () => ({ decrypt: () => 'unused' }));
 vi.mock('@prisma/client', () => {
@@ -231,6 +232,7 @@ it('startup refuses before runtime files, imports with effects or cleanup timers
   expect(initRuntimeData()).toBeUndefined(); await register();
   expect(fs.readFileSync(path.join(root, 'company-config.json'), 'utf8')).toBe(''); expect(interval).toHaveBeenCalledOnce();
   expect(state.effects).toContain('pdf'); expect(state.effects).toContain('metrics');
+  expect(state.effects.indexOf('migrations')).toBeGreaterThanOrEqual(0); expect(state.effects.indexOf('sentry')).toBeGreaterThan(state.effects.indexOf('migrations'));
 });
 it('direct logout acquires before token/session changes and preserves unmarked response/cookie', async () => {
   const { POST } = await import('../../src/app/api/auth/logout/route'); const { NextRequest } = await import('next/server');

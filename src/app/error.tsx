@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { logger } from '@/lib/logger';
+import { reportSentryException } from '@/lib/sentry-report';
 import type { Locale } from '@/lib/i18n';
 
 const LANGUAGE_STORAGE_KEY = 'accountexpress-language';
@@ -57,6 +58,7 @@ export default function AppError({
   const [language, setLanguage] = useState<Locale>('es');
 
   useEffect(() => {
+    reportSentryException(error);
     logger.error('Route error boundary caught an error:', {
       error: String(error),
       digest: error.digest ?? null,
