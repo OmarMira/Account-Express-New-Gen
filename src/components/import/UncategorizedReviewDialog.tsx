@@ -195,7 +195,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle data-context-help="imports.review" className="flex items-center gap-2">
             <ClipboardList className="size-5" />
             {t('banks.importReview.title')}
           </DialogTitle>
@@ -230,7 +230,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
         {fetchState === 'error' && (
           <div className="py-10 text-center space-y-3">
             <p className="text-sm text-destructive">{t('banks.importReview.loadError')}</p>
-            <Button variant="outline" onClick={() => void fetchQueue()}>
+            <Button variant="outline" data-context-help="imports.refresh" onClick={() => void fetchQueue()}>
               {t('banks.importReview.retry')}
             </Button>
           </div>
@@ -282,7 +282,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
                               ? 'bg-primary/5 cursor-pointer'
                               : 'cursor-pointer'
                         }
-                        onClick={() => handleSelectTx(tx)}
+                        data-context-help="imports.review" onClick={() => handleSelectTx(tx)}
                       >
                         <TableCell className="whitespace-nowrap">
                           <CompanyDate value={tx.date} />
@@ -362,7 +362,7 @@ export function UncategorizedReviewDialog({ open, onOpenChange }: ReviewDialogPr
                 <DialogFooter>
                   <Button
                     data-testid="confirm-classify-btn"
-                    onClick={() => void handleConfirm()}
+                    data-context-help="banks.reclassify" onClick={() => void handleConfirm()}
                     disabled={!selectedGlId || submittingId !== null}
                   >
                     {submittingId ? (

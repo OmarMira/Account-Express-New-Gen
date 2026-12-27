@@ -238,7 +238,7 @@ export function ExportPage() {
     >
       {/* Header */}
       <motion.div variants={itemVariants}>
-        <h1 className="text-2xl font-bold tracking-tight">{t('exportData.title')}</h1>
+        <h1 data-context-help="exports.heading" className="text-2xl font-bold tracking-tight">{t('exportData.title')}</h1>
         <p className="text-sm text-muted-foreground mt-1">{t('exportData.subtitle')}</p>
       </motion.div>
 
@@ -246,7 +246,7 @@ export function ExportPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {exportOptions.map((opt) => (
           <motion.div key={opt.key} variants={itemVariants}>
-            <Card className="h-full flex flex-col">
+            <Card data-context-help={opt.key === 'all_data' ? "exports.allData" : "translated"} data-context-help-title-key={opt.key === 'all_data' ? undefined : opt.titleKey} data-context-help-body-key={opt.key === 'all_data' ? undefined : opt.descKey} className="h-full flex flex-col">
               <CardHeader className="pb-3">
                 <div className="flex items-center gap-3">
                   <div
@@ -267,7 +267,7 @@ export function ExportPage() {
                   <Label className="text-xs whitespace-nowrap">{t('exportData.format')}</Label>
                   <div className="flex rounded-md border">
                     <button
-                      onClick={() => setFormats((prev) => ({ ...prev, [opt.key]: 'csv' }))}
+                      data-context-help="exports.csv" onClick={() => setFormats((prev) => ({ ...prev, [opt.key]: 'csv' }))}
                       className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-l-md ${
                         formats[opt.key] === 'csv'
                           ? 'bg-primary text-white'
@@ -277,7 +277,7 @@ export function ExportPage() {
                       CSV
                     </button>
                     <button
-                      onClick={() => setFormats((prev) => ({ ...prev, [opt.key]: 'pdf' }))}
+                      data-context-help="exports.pdf" onClick={() => setFormats((prev) => ({ ...prev, [opt.key]: 'pdf' }))}
                       className={`px-3 py-1.5 text-xs font-medium transition-colors rounded-r-md ${
                         formats[opt.key] === 'pdf'
                           ? 'bg-primary text-white'
@@ -292,7 +292,7 @@ export function ExportPage() {
                 {/* Date range filter */}
                 {opt.hasDateRange && (
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
+                    <div data-context-help="exports.from" className="space-y-1">
                       <Label className="text-xs">{t('exportData.startDate')}</Label>
                       <CompanyDateInput
                         value={startDates[opt.key] || ''}
@@ -303,7 +303,7 @@ export function ExportPage() {
                         className="h-8 text-xs"
                       />
                     </div>
-                    <div className="space-y-1">
+                    <div data-context-help="exports.to" className="space-y-1">
                       <Label className="text-xs">{t('exportData.endDate')}</Label>
                       <CompanyDateInput
                         value={endDates[opt.key] || ''}
@@ -319,7 +319,7 @@ export function ExportPage() {
 
                 {/* As-of date filter */}
                 {opt.hasAsOfDate && (
-                  <div className="space-y-1">
+                  <div data-context-help="reports.asOf" className="space-y-1">
                     <Label className="text-xs">{t('exportData.asOf')}</Label>
                     <CompanyDateInput
                       value={asOfDates[opt.key] || ''}
@@ -342,7 +342,7 @@ export function ExportPage() {
                         setBankAccountIds((prev) => ({ ...prev, [opt.key]: v }))
                       }
                     >
-                      <SelectTrigger className="h-8 text-xs">
+                      <SelectTrigger data-context-help="reconcile.account" className="h-8 text-xs">
                         <SelectValue placeholder={t('exportData.selectBankAccount')} />
                       </SelectTrigger>
                       <SelectContent>
@@ -360,7 +360,7 @@ export function ExportPage() {
                 <div className="mt-auto pt-2">
                   <Button
                     className="w-full"
-                    onClick={() => startExport(opt.key)}
+                    data-context-help={opt.key === 'all_data' ? "exports.allData" : "exports.generate"} data-context-help-detail={t(opt.titleKey) + " · " + (opt.key === 'all_data' ? "CSV" : (formats[opt.key] || "csv").toUpperCase())} onClick={() => startExport(opt.key)}
                     disabled={
                       exporting[opt.key] || hasDateError(opt.key) || (opt.hasBankAccount && !bankAccountIds[opt.key])
                     }
@@ -388,7 +388,7 @@ export function ExportPage() {
       <motion.div variants={itemVariants}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle data-context-help="exports.history" className="text-base flex items-center gap-2">
               <Clock className="size-4 text-muted-foreground" />
               {t('exportData.recentExports')}
             </CardTitle>

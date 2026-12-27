@@ -14,6 +14,7 @@ import { useAuthStore, type ViewName } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
 import { useNavEntitlements } from '@/hooks/use-nav-entitlements';
 import { resolveNavRenderDecision } from '@/lib/nav-entitlements';
+import { HelpNavButton } from '@/components/app/ContextualHelp';
 
 export function DesktopNavItems({ collapsed }: { collapsed: boolean }) {
   const t = useLanguageStore((s) => s.t);
@@ -52,6 +53,7 @@ export function DesktopNavItems({ collapsed }: { collapsed: boolean }) {
           <Tooltip key={item.view}>
             <TooltipTrigger asChild>
               <button
+                data-context-help="translated" data-context-help-title-key={item.labelKey} data-context-help-body-key={item.tooltipKey}
                 onClick={itemDisabled ? undefined : () => handleNav(item.view)}
                 disabled={itemDisabled}
                 aria-disabled={itemDisabled}
@@ -79,10 +81,11 @@ export function DesktopNavItems({ collapsed }: { collapsed: boolean }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <button
+            data-context-help="translated" data-context-help-title-key="aiAssistant.title" data-context-help-body-key="sidebar.aiAssistantTooltip"
             onClick={() => setAiAssistantOpen(true)}
             aria-label={collapsed ? t('aiAssistant.title') : undefined}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-purple-500/10 hover:text-purple-500 transition-colors',
+              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors',
               collapsed ? 'justify-center' : 'w-full',
             )}
           >
@@ -94,6 +97,7 @@ export function DesktopNavItems({ collapsed }: { collapsed: boolean }) {
           <p>{t('sidebar.aiAssistantTooltip')}</p>
         </TooltipContent>
       </Tooltip>
+      <HelpNavButton collapsed={collapsed} />
     </TooltipProvider>
   );
 }

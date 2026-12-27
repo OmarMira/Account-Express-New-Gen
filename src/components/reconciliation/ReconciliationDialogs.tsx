@@ -50,7 +50,7 @@ export function SplitTransactionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t('reconciliation.splitTransaction')}</DialogTitle>
+          <DialogTitle data-context-help="reconcile.split">{t('reconciliation.splitTransaction')}</DialogTitle>
           <DialogDescription>
             {t('reconciliation.splitTransactionDesc').replace(
               '{amount}',
@@ -86,7 +86,7 @@ export function SplitTransactionDialog({
                   </Label>
                   <Input
                     type="number"
-                    value={split.amount}
+                    data-context-help="reconcile.amount" value={split.amount}
                     onChange={(e) => {
                       const next = [...currentSplits];
                       next[index].amount = parseFloat(e.target.value) || 0;
@@ -100,7 +100,7 @@ export function SplitTransactionDialog({
                     Descripción
                   </Label>
                   <Input
-                    value={split.description}
+                    data-context-help="reconcile.description" value={split.description}
                     onChange={(e) => {
                       const next = [...currentSplits];
                       next[index].description = e.target.value;
@@ -112,7 +112,7 @@ export function SplitTransactionDialog({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="mt-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50"
+                  data-context-help="reconcile.split" className="mt-6 text-rose-500 hover:text-rose-600 hover:bg-rose-50"
                   onClick={() => {
                     if (currentSplits.length > 1) {
                       setCurrentSplits(currentSplits.filter((_, i) => i !== index));
@@ -128,7 +128,7 @@ export function SplitTransactionDialog({
           <Button
             variant="outline"
             size="sm"
-            className="w-full gap-2 border-dashed"
+            data-context-help="reconcile.split" className="w-full gap-2 border-dashed"
             onClick={() => {
               setCurrentSplits([
                 ...currentSplits,
@@ -170,11 +170,11 @@ export function SplitTransactionDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
-            onClick={onSave}
+            data-context-help="settings.save" onClick={onSave}
             disabled={
               Math.abs(
                 Math.abs(splittingTx?.amount || 0) -
@@ -220,7 +220,7 @@ export function AutoMatchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>{t('reconciliation.autoMatchTitle')}</DialogTitle>
+          <DialogTitle data-context-help="reconcile.auto">{t('reconciliation.autoMatchTitle')}</DialogTitle>
           <DialogDescription>{t('reconciliation.autoMatchDesc')}</DialogDescription>
         </DialogHeader>
         {createJournalEntries && (
@@ -258,15 +258,15 @@ export function AutoMatchDialog({
               </CardContent>
             </Card>
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)}>{t('common.confirm')}</Button>
+              <Button data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>{t('common.confirm')}</Button>
             </DialogFooter>
           </div>
         ) : (
           <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={onConfirm} disabled={autoMatching} className="gap-2">
+            <Button data-context-help="reconcile.auto" onClick={onConfirm} disabled={autoMatching} className="gap-2">
               {autoMatching && <Loader2 className="size-4 animate-spin" />}
               <Play className="size-4" />
               {t('reconciliation.autoMatch')}
@@ -305,7 +305,7 @@ export function ReconcileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[420px]">
         <DialogHeader>
-          <DialogTitle>{t('reconciliation.confirmReconcile')}</DialogTitle>
+          <DialogTitle data-context-help="reconcile.reconcile">{t('reconciliation.confirmReconcile')}</DialogTitle>
           <DialogDescription>
             {t('reconciliation.confirmReconcileDesc').replace(
               '{count}',
@@ -334,15 +334,15 @@ export function ReconcileDialog({
               </CardContent>
             </Card>
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)}>{t('common.confirm')}</Button>
+              <Button data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>{t('common.confirm')}</Button>
             </DialogFooter>
           </div>
         ) : (
           <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={onConfirm} disabled={reconciling} className="gap-2">
+            <Button data-context-help="reconcile.reconcile" onClick={onConfirm} disabled={reconciling} className="gap-2">
               {reconciling && <Loader2 className="size-4 animate-spin" />}
               <Check className="size-4" />
               {t('reconciliation.reconcileSelected')} ({selectedCount})
@@ -379,7 +379,7 @@ export function UnreconcileDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[420px]">
         <DialogHeader>
-          <DialogTitle>{t('reconciliation.confirmUnreconcile')}</DialogTitle>
+          <DialogTitle data-context-help="reconcile.unreconcile">{t('reconciliation.confirmUnreconcile')}</DialogTitle>
           <DialogDescription>
             {t('reconciliation.confirmUnreconcileDesc').replace(
               '{count}',
@@ -400,18 +400,18 @@ export function UnreconcileDialog({
               </CardContent>
             </Card>
             <DialogFooter>
-              <Button onClick={() => onOpenChange(false)}>
+              <Button data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
                 {t('common.confirm')}
               </Button>
             </DialogFooter>
           </div>
         ) : (
           <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
             <Button
-              onClick={onConfirm}
+              data-context-help="reconcile.unreconcile" onClick={onConfirm}
               disabled={unreconciling}
               className="gap-2"
               variant="destructive"
@@ -454,7 +454,7 @@ export function AdjustmentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle data-context-help="reconcile.adjust" className="flex items-center gap-2">
             <PlusCircle className="size-5" />
             {t('reconciliation.adjustmentTitle')}
           </DialogTitle>
@@ -475,7 +475,7 @@ export function AdjustmentDialog({
                 type="number"
                 step="0.01"
                 placeholder="0.00"
-                value={adjustForm.amount}
+                data-context-help="reconcile.amount" value={adjustForm.amount}
                 onChange={(e) => onFormChange({ ...adjustForm, amount: e.target.value })}
               />
             </div>
@@ -484,7 +484,7 @@ export function AdjustmentDialog({
             <Label className="text-sm">{t('reconciliation.adjustmentDescription')}</Label>
             <Input
               placeholder="e.g., Bank fee adjustment"
-              value={adjustForm.description}
+              data-context-help="reconcile.description" value={adjustForm.description}
               onChange={(e) => onFormChange({ ...adjustForm, description: e.target.value })}
             />
           </div>
@@ -512,18 +512,18 @@ export function AdjustmentDialog({
             <Label className="text-sm">{t('reconciliation.adjustmentNotes')}</Label>
             <Textarea
               placeholder={t('reconciliation.adjustmentNotes')}
-              value={adjustForm.notes}
+              data-context-help="reconcile.description" value={adjustForm.notes}
               onChange={(e) => onFormChange({ ...adjustForm, notes: e.target.value })}
               rows={2}
             />
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" data-context-help="reconcile.cancel" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
-            onClick={onSave}
+            data-context-help="settings.save" onClick={onSave}
             disabled={
               adjusting ||
               !adjustForm.date ||

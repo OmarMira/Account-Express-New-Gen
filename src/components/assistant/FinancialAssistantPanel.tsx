@@ -78,10 +78,10 @@ export function FinancialAssistantPanel({ companyId }: { companyId: string }) {
 
   if (!canView) return null;
   if (isLoading)
-    return <div className="p-6 text-muted-foreground animate-pulse">{translations.loading}</div>;
+    return <div data-context-help="dashboard.assistant" className="p-6 text-muted-foreground animate-pulse">{translations.loading}</div>;
   if (!data?.insights?.length)
     return (
-      <div className="p-6 text-muted-foreground flex items-center gap-2">
+      <div data-context-help="dashboard.assistant" className="p-6 text-muted-foreground flex items-center gap-2">
         <CheckCircle className="text-success-text size-5" /> {translations.noAlerts}
       </div>
     );
@@ -99,7 +99,7 @@ export function FinancialAssistantPanel({ companyId }: { companyId: string }) {
   } as const;
 
   return (
-    <Card>
+    <Card data-context-help="dashboard.assistant">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-lg font-bold">
           <TrendingUp className="size-5 text-primary" /> {translations.title}
@@ -111,7 +111,7 @@ export function FinancialAssistantPanel({ companyId }: { companyId: string }) {
             severityConfig[insight.severity as keyof typeof severityConfig] || severityConfig.info;
           return (
             <div
-              key={insight.id}
+              key={insight.id} data-context-help="dashboard.insight" data-context-help-detail={insight.message}
               className="flex items-start gap-3 p-3 rounded-md border bg-card hover:bg-muted/50 transition-colors"
             >
               {cfg.icon}
@@ -123,7 +123,7 @@ export function FinancialAssistantPanel({ companyId }: { companyId: string }) {
                   </p>
                 )}
               </div>
-              <Badge variant={cfg.badge} className="shrink-0 font-semibold">
+              <Badge data-context-help="dashboard.severity" variant={cfg.badge} className="shrink-0 font-semibold">
                 {(
                   translations.severity[
                     insight.severity as keyof typeof translations.severity

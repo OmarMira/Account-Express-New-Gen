@@ -133,7 +133,7 @@ export function SettingsPage() {
             <Settings className="size-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{t('settings.systemTitle')}</h1>
+            <h1 data-context-help="settings.heading" className="text-2xl font-bold tracking-tight">{t('settings.systemTitle')}</h1>
             {subtitle && <p className="text-sm text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
         </div>
@@ -155,6 +155,7 @@ export function SettingsPage() {
                   <TooltipTrigger asChild>
                 <button
                   key={item.id}
+                  data-context-help="translated" data-context-help-title-key={item.labelKey} data-context-help-body-key={item.tooltipKey}
                   onClick={() => setActiveTab(item.id)}
                   className={cn(
                     'flex items-center gap-3 w-full rounded-lg px-3 py-2.5 text-sm font-medium transition-all text-left',
@@ -182,6 +183,7 @@ export function SettingsPage() {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
+              data-context-help="translated" data-help-region="" data-context-help-title-key={navItems.find(item => item.id === activeTab)?.labelKey ?? "settings.userProfile"} data-context-help-body-key={navItems.find(item => item.id === activeTab)?.tooltipKey ?? "settings.userProfileTooltip"}
               variants={contentVariants}
               initial="hidden"
               animate="visible"

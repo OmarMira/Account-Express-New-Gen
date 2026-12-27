@@ -62,16 +62,16 @@ export function FlowKpiCards({
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
+          <h3 data-context-help="dashboard.flow" className="text-sm font-semibold tracking-wide uppercase text-muted-foreground">
             {dt.title}
           </h3>
-          <p className="text-xs text-muted-foreground">{dt.subtitle}</p>
+          <p data-context-help="dashboard.flow" className="text-xs text-muted-foreground">{dt.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           {companyId && startDate && endDate && (
             <a
               href={`/api/accounting-flow/export?companyId=${companyId}&startDate=${startDate}&endDate=${endDate}`}
-              download
+              data-context-help="dashboard.exportFlow" download
               className="flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-all hover:bg-accent hover:text-accent-foreground"
             >
               <Download className="size-3 text-muted-foreground" />
@@ -80,7 +80,7 @@ export function FlowKpiCards({
           )}
           {onRefresh && (
             <button
-              onClick={onRefresh}
+              data-context-help="dashboard.refreshFlow" onClick={onRefresh}
               disabled={isLoading}
               className="flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground transition-all hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
             >
@@ -99,7 +99,7 @@ export function FlowKpiCards({
       >
         {/* Inflows */}
         <motion.div variants={cardVariants}>
-          <Card className="relative overflow-hidden border-success/10 dark:border-success/5 bg-gradient-to-br from-card to-success/[0.02]">
+          <Card data-context-help="dashboard.inflows" data-context-help-detail={formatCurrency(totalInflows)} className="relative overflow-hidden border-success/10 dark:border-success/5 bg-gradient-to-br from-card to-success/[0.02]">
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
@@ -120,7 +120,7 @@ export function FlowKpiCards({
 
         {/* Outflows */}
         <motion.div variants={cardVariants}>
-          <Card className="relative overflow-hidden border-rose-500/10 dark:border-rose-500/5 bg-gradient-to-br from-card to-rose-500/[0.02]">
+          <Card data-context-help="dashboard.outflows" data-context-help-detail={formatCurrency(totalOutflows)} className="relative overflow-hidden border-rose-500/10 dark:border-rose-500/5 bg-gradient-to-br from-card to-rose-500/[0.02]">
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
@@ -142,7 +142,7 @@ export function FlowKpiCards({
         {/* Net Flow */}
         <motion.div variants={cardVariants}>
           <Card
-            className={`relative overflow-hidden border-primary/10 bg-gradient-to-br from-card to-primary/[0.01]`}
+            data-context-help="dashboard.netFlow" data-context-help-detail={formatCurrency(netFlow)} className={`relative overflow-hidden border-primary/10 bg-gradient-to-br from-card to-primary/[0.01]`}
           >
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
@@ -168,7 +168,7 @@ export function FlowKpiCards({
 
         {/* Tx Count */}
         <motion.div variants={cardVariants}>
-          <Card className="relative overflow-hidden border-primary/10 dark:border-primary/5 bg-gradient-to-br from-card to-primary/[0.01]">
+          <Card data-context-help="dashboard.flowCount" data-context-help-detail={String(transactionCount)} className="relative overflow-hidden border-primary/10 dark:border-primary/5 bg-gradient-to-br from-card to-primary/[0.01]">
             <CardContent className="p-5">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">

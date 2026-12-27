@@ -135,12 +135,12 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
   if (batches.length === 0) return null;
 
   return (
-    <div className="space-y-3" data-testid="applied-batches">
+    <div className="space-y-3" data-context-help="rules.recent" data-help-region data-testid="applied-batches">
       <div>
-        <h3 className="text-lg font-semibold tracking-tight">
+        <h3 data-context-help="rules.recent" className="text-lg font-semibold tracking-tight">
           {t('bankRules.appliedBatches.title')}
         </h3>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p data-context-help="rules.recent" className="text-sm text-muted-foreground mt-1">
           {t('bankRules.appliedBatches.description')}
         </p>
       </div>
@@ -151,16 +151,16 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
             <Table className="min-w-max">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="min-w-[240px] whitespace-normal">
+                  <TableHead data-context-help="rules.recentRule" className="min-w-[240px] whitespace-normal">
                     {t('bankRules.appliedBatches.ruleLabel')}
                   </TableHead>
-                  <TableHead className="min-w-[180px] whitespace-normal">
+                  <TableHead data-context-help="rules.when" className="min-w-[180px] whitespace-normal">
                     {t('bankRules.appliedBatches.appliedAtLabel')}
                   </TableHead>
-                  <TableHead className="text-center whitespace-nowrap min-w-[120px]">
+                  <TableHead data-context-help="rules.movements" className="text-center whitespace-nowrap min-w-[120px]">
                     {t('bankRules.appliedBatches.movementsLabel')}
                   </TableHead>
-                  <TableHead className="text-right whitespace-nowrap min-w-[180px]">
+                  <TableHead data-context-help="rules.undo" className="text-right whitespace-nowrap min-w-[180px]">
                     {t('common.actions')}
                   </TableHead>
                 </TableRow>
@@ -168,13 +168,13 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
               <TableBody>
                 {batches.map((batch) => (
                   <TableRow key={batch.id} data-testid={`applied-batch-${batch.id}`}>
-                    <TableCell className="font-medium min-w-[240px] whitespace-normal">
+                    <TableCell data-context-help="rules.recentRule" className="font-medium min-w-[240px] whitespace-normal">
                       {batch.ruleName ?? t('bankRules.appliedBatches.unknownRule')}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground min-w-[180px] whitespace-normal">
+                    <TableCell data-context-help="rules.when" className="text-sm text-muted-foreground min-w-[180px] whitespace-normal">
                       <CompanyDate value={batch.appliedAt} kind="timestamp" />
                     </TableCell>
-                    <TableCell className="text-center">
+                    <TableCell data-context-help="rules.movements" data-context-help-detail={String(batch.transactionCount)} className="text-center">
                       <Badge variant="secondary" className="font-mono">
                         {batch.transactionCount}
                       </Badge>
@@ -185,7 +185,7 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
                           variant="outline"
                           size="sm"
                           className="gap-2"
-                          data-testid={`undo-application-${batch.id}`}
+                          data-context-help="rules.undo" data-testid={`undo-application-${batch.id}`}
                           onClick={() => {
                             setUndoError(null);
                             setConfirmBatch(batch);
@@ -212,7 +212,7 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
           if (!open) closeConfirmation();
         }}
       >
-        <AlertDialogContent data-testid="undo-application-confirm">
+        <AlertDialogContent data-context-help="rules.confirmation" data-testid="undo-application-confirm">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('bankRules.appliedBatches.undoConfirmTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -233,7 +233,7 @@ export function AppliedBatchesPanel({ refreshToken = 0 }: { refreshToken?: numbe
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <Button
-              data-testid="undo-application-confirm-btn"
+              data-context-help="rules.undo" data-testid="undo-application-confirm-btn"
               onClick={handleUndo}
               disabled={undoing}
               className="gap-2"

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
+import { TrialBalanceTab } from '@/components/reports/TrialBalanceTab';
 import { ReportExportModal } from '@/components/reports/ReportExportModal';
 
 afterEach(cleanup);
@@ -16,6 +18,28 @@ function currentUtcMonthRange() {
   };
 }
 
+it('F1 explains the balance and blocks report downloads and print', async () => {
+  const rect = vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  const open = vi.spyOn(window,'open').mockReturnValue(null);
+  const print = vi.spyOn(window,'print').mockImplementation(() => {});
+  const fetchMock = vi.fn(async () => ({ok:true,json:async()=>({accounts:[],totalDebits:0,totalCredits:0})}));
+  vi.stubGlobal('fetch',fetchMock);
+  try {
+    render(<ContextualHelpProvider available scope="reports"><HelpNavButton/><TrialBalanceTab companyId="test"/></ContextualHelpProvider>);
+    const target = (key:string) => document.querySelector<HTMLElement>(`[data-context-help="reports.${key}"]`)!;
+    await waitFor(() => expect(target('refresh')).not.toBeDisabled());
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(target('csv'));
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Descargar CSV');
+    fireEvent.click(target('pdf'));
+    fireEvent.click(target('print'));
+    expect(open).not.toHaveBeenCalled();
+    expect(print).not.toHaveBeenCalled();
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(target('csv'));
+    expect(open).toHaveBeenCalledOnce();
+  } finally { cleanup(); vi.unstubAllGlobals(); rect.mockRestore(); open.mockRestore(); print.mockRestore(); }
+});
 describe('ReportExportModal default export window', () => {
   it('opens on the current UTC calendar month instead of a hardcoded 2025 window', () => {
     render(<ReportExportModal isOpen onClose={() => {}} companyId="c1" />);

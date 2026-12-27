@@ -329,7 +329,7 @@ export function FiscalPeriodsTab() {
           <CardHeader className="bg-muted/30 border-b border-border/40 py-5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <CardTitle className="text-lg flex items-center gap-2 font-semibold">
+                <CardTitle data-context-help="settings.periods" className="text-lg flex items-center gap-2 font-semibold">
                   <Calendar className="size-5 text-primary-text" />
                   {t('settings.fiscalPeriodsTab')}
                 </CardTitle>
@@ -362,14 +362,14 @@ export function FiscalPeriodsTab() {
                           <Label>{dt.fiscalYear}</Label>
                           <Input
                             type="number"
-                            value={genYear}
+                            data-context-help="settings.year" value={genYear}
                             onChange={(e) => setGenYear(Number(e.target.value))}
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label>{dt.closingAccount}</Label>
                           <Input
-                            value={closingAccountCode}
+                            data-context-help="settings.closingAccount" value={closingAccountCode}
                             onChange={(e) => setClosingAccountCode(e.target.value)}
                             placeholder={t('settings.periods.closingAccountPlaceholder')}
                           />
@@ -378,7 +378,7 @@ export function FiscalPeriodsTab() {
                       <div className="space-y-1.5">
                         <Label>{dt.calculationStrategy}</Label>
                         <Select value={genType} onValueChange={(v) => setGenType(v as 'CALENDAR' | 'CUSTOM_MONTHS' | 'WEEK_52_53')}>
-                          <SelectTrigger>
+                          <SelectTrigger data-context-help="settings.strategy">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -395,7 +395,7 @@ export function FiscalPeriodsTab() {
                             type="number"
                             min={1}
                             max={12}
-                            value={startMonth}
+                            data-context-help="settings.month" value={startMonth}
                             onChange={(e) => setStartMonth(Number(e.target.value))}
                           />
                         </div>
@@ -406,7 +406,7 @@ export function FiscalPeriodsTab() {
                         {t('common.cancel')}
                       </Button>
                       <Button
-                        onClick={handleGeneratePeriods}
+                        data-context-help="settings.generate" onClick={handleGeneratePeriods}
                         disabled={generating}
                         className="bg-primary hover:bg-primary/90"
                       >
@@ -442,7 +442,7 @@ export function FiscalPeriodsTab() {
                         <Label>{dt.yearToClose}</Label>
                         <Input
                           type="number"
-                          value={closeYear}
+                          data-context-help="settings.year" value={closeYear}
                           onChange={(e) => setCloseYear(Number(e.target.value))}
                         />
                       </div>
@@ -457,7 +457,7 @@ export function FiscalPeriodsTab() {
                         {t('common.cancel')}
                       </Button>
                       <Button
-                        onClick={handleYearEndClose}
+                        data-context-help="settings.closeYear" onClick={handleYearEndClose}
                         disabled={closing}
                         className="bg-warning hover:bg-warning/90 text-white"
                       >
@@ -471,7 +471,7 @@ export function FiscalPeriodsTab() {
                 {/* Add Manual Button */}
                 <Dialog open={addOpen} onOpenChange={setAddOpen}>
                   <DialogTrigger asChild>
-                    <Button size="sm">
+                    <Button data-context-help="settings.newPeriod" size="sm">
                       <Plus className="size-3.5 mr-1" />
                       {t('settings.periods.addPeriod')}
                     </Button>
@@ -485,7 +485,7 @@ export function FiscalPeriodsTab() {
                       <div className="space-y-1.5">
                         <Label>{t('settings.periods.periodName')}</Label>
                         <Input
-                          value={newPeriod.name}
+                          data-context-help="settings.periodName" value={newPeriod.name}
                           onChange={(e) => setNewPeriod((p) => ({ ...p, name: e.target.value }))}
                           placeholder={t('settings.periods.periodNamePlaceholder')}
                         />
@@ -516,7 +516,7 @@ export function FiscalPeriodsTab() {
                         {t('common.cancel')}
                       </Button>
                       <Button
-                        onClick={handleAddPeriod}
+                        data-context-help="settings.newPeriod" onClick={handleAddPeriod}
                         disabled={
                           adding || !newPeriod.name || !newPeriod.startDate || !newPeriod.endDate
                         }
@@ -589,7 +589,7 @@ export function FiscalPeriodsTab() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => setLockTarget(period)}
+                            data-context-help="settings.lock" onClick={() => setLockTarget(period)}
                             disabled={toggling}
                             className="text-xs text-warning hover:bg-warning/20"
                           >
@@ -633,7 +633,7 @@ export function FiscalPeriodsTab() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => lockTarget && handleLockPeriod(lockTarget)}
+              data-context-help="settings.lock" onClick={() => lockTarget && handleLockPeriod(lockTarget)}
               className="bg-warning hover:bg-warning/90 text-white"
             >
               {dt.confirmLock}

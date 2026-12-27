@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { FinancialDashboardPage } from '@/components/spa/FinancialDashboardPage';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 import { useLanguageStore } from '@/store/language-store';
 const state = vi.hoisted(() => ({
   activeCompany: {
@@ -102,6 +103,49 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+it('explains filtered versus original bank balances and prevents actions during help in both languages', async () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 100, 32));
+  render(<ContextualHelpProvider available scope="activity"><HelpNavButton /><FinancialDashboardPage /></ContextualHelpProvider>);
+  await screen.findByRole('region', { name: 'Actividad bancaria del período' });
+  const target = (key: string) => document.querySelector<HTMLElement>(`[data-context-help="activity.${key}"]`)!;
+  const bubble = () => screen.getByTestId('context-help-popover');
+  const calls = fetchMock.mock.calls.length;
+  fireEvent.keyDown(window, { key: 'F1' });
+  fireEvent.click(target('opening'));
+  expect(bubble().textContent).toContain('sin aplicar filtros');
+  expect(bubble().textContent).toContain('$32,615.55');
+  fireEvent.click(target('incoming'));
+  expect(bubble().textContent).toContain('no significa necesariamente ingresos contables');
+  fireEvent.click(target('refresh'));
+  openTab('Movimientos');
+  expect(screen.getByRole('tab', { name: 'Resumen' }).getAttribute('aria-selected')).toBe('true');
+  expect(fetchMock.mock.calls.length).toBe(calls);
+  fireEvent.keyDown(window, { key: 'Escape' });
+  openTab('Movimientos');
+  const create = vi.fn(() => 'blob:test');
+  Object.defineProperty(URL, 'createObjectURL', { value: create, configurable:true });
+  Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable:true });
+  const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const filter = target('monthFilter').querySelector('input')!;
+  expect(filter.checked).toBe(true);
+  fireEvent.keyDown(window, { key: 'F1' });
+  fireEvent.click(filter);
+  expect(filter.checked).toBe(true);
+  fireEvent.click(target('exportRows'));
+  expect(bubble().textContent).toContain('filtros actuales');
+  expect(create).not.toHaveBeenCalled();
+  expect(anchorClick).not.toHaveBeenCalled();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  fireEvent.click(target('exportRows'));
+  expect(create).toHaveBeenCalledOnce();
+  fireEvent.keyDown(window, { key: 'F1' });
+  useLanguageStore.getState().setLanguage('en');
+  await waitFor(() => expect(screen.getByTestId('context-help-toggle').textContent).toContain('Help'));
+  fireEvent.click(target('exportRows'));
+  expect(bubble().textContent).toContain('current filters');
+  expect(bubble().textContent).not.toContain('filtros actuales');
+  fireEvent.keyDown(window, { key: 'Escape' });
 });
 async function open() {
   render(<FinancialDashboardPage />);

@@ -32,7 +32,7 @@ export function ThemeToggle() {
           size="icon"
           className="size-9"
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-          aria-label={t('common.themeToggleHint')}
+          data-context-help="theme" aria-label={t('common.themeToggleHint')}
         >
       {resolvedTheme === 'dark' ? (
         <Sun className="size-[1.2rem]" />

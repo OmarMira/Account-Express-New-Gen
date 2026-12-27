@@ -117,9 +117,9 @@ describe('Workflow Status API Integration Tests', () => {
     // Check that other steps are completed: false with count: 0
     expect(body.banks).toEqual({ completed: false, count: 0 });
     expect(body.import).toEqual({ completed: false, count: 0 });
-    expect(body.rules).toEqual({ completed: false, count: 0 });
-    expect(body.reconciliation).toEqual({ completed: false, count: 0 });
-    expect(body.journal).toEqual({ completed: false, count: 0 });
+    expect(body.rules).toEqual({ completed: false, count: 0, total: 0 });
+    expect(body.reconciliation).toEqual({ completed: false, count: 0, total: 0 });
+    expect(body.journal).toEqual({ completed: false, count: 0, total: 0, pendingEntries: 0, postedEntries: 0 });
     expect(body.reports).toEqual({ completed: false, count: 0 });
   });
 });

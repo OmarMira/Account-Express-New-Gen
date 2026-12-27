@@ -118,7 +118,7 @@ export function AccountFormClientDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle data-context-help="accounts.form">
             {editingAccount ? t('accounts.editAccount') : t(formData.parentId !== 'none' && formData.parentId ? 'accounts.newSubaccount' : 'accounts.newAccount')}
           </DialogTitle>
           <DialogDescription>
@@ -143,13 +143,13 @@ export function AccountFormClientDialog({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label
-                htmlFor="account-code"
+                data-context-help="accounts.code" htmlFor="account-code"
                 className="flex items-center gap-1 font-semibold text-foreground text-sm"
               >
                 {t('accounts.accountCode')} <span className="text-red-500">*</span>
               </Label>
               <Input
-                id="account-code"
+                data-context-help="accounts.code" data-context-help-detail={formData.code} id="account-code"
                 placeholder="1000"
                 value={formData.code}
                 onChange={(e) => onFormChange({ code: e.target.value })}
@@ -161,13 +161,13 @@ export function AccountFormClientDialog({
             </div>
             <div className="space-y-2">
               <Label
-                htmlFor="account-name"
+                data-context-help="accounts.name" htmlFor="account-name"
                 className="flex items-center gap-1 font-semibold text-foreground text-sm"
               >
                 {t('accounts.accountName')} <span className="text-red-500">*</span>
               </Label>
               <Input
-                id="account-name"
+                data-context-help="accounts.name" data-context-help-detail={formData.name} id="account-name"
                 placeholder={language === 'es' ? 'Efectivo' : 'Cash'}
                 value={formData.name}
                 onChange={(e) => onFormChange({ name: e.target.value })}
@@ -189,7 +189,7 @@ export function AccountFormClientDialog({
                 value={formData.accountType}
                 onValueChange={(v) => onFormChange({ accountType: v })}
               >
-                <SelectTrigger className={formErrors.accountType ? 'border-rose-500' : ''}>
+                <SelectTrigger data-context-help="accounts.accountType" className={formErrors.accountType ? 'border-rose-500' : ''}>
                   <SelectValue placeholder={t('accounts.accountType')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -217,7 +217,7 @@ export function AccountFormClientDialog({
                 value={formData.normalBalance}
                 onValueChange={(v) => onFormChange({ normalBalance: v })}
               >
-                <SelectTrigger className={formErrors.normalBalance ? 'border-rose-500' : ''}>
+                <SelectTrigger data-context-help="accounts.normalBalance" className={formErrors.normalBalance ? 'border-rose-500' : ''}>
                   <SelectValue placeholder={t('accounts.normalBalance')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -242,7 +242,7 @@ export function AccountFormClientDialog({
               {t('accounts.parentAccount')}
             </Label>
             <Select value={formData.parentId} onValueChange={(v) => onFormChange({ parentId: v })}>
-              <SelectTrigger>
+              <SelectTrigger data-context-help="accounts.parent">
                 <SelectValue placeholder="—" />
               </SelectTrigger>
               <SelectContent>
@@ -269,10 +269,11 @@ export function AccountFormClientDialog({
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button data-context-help="accounts.cancel" variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
           <Button
+            data-context-help="accounts.save"
             onClick={onSubmit}
             disabled={submitting}
             className="bg-primary hover:bg-primary/90 text-white"

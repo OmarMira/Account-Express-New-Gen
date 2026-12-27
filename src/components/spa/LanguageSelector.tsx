@@ -26,7 +26,7 @@ export function LanguageSelector() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="gap-1.5" aria-label={t('common.languageHint')}>
+            <Button variant="ghost" size="sm" className="gap-1.5" data-context-help="language" aria-label={t('common.languageHint')}>
               <Globe className="size-4" />
               <span className="hidden sm:inline">
                 {current.flag} {current.label}

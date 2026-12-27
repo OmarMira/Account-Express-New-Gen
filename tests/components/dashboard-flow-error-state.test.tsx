@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { DashboardPage } from '@/components/spa/DashboardPage';
 import { AccountingFlowQueryError } from '@/hooks/useAccountingFlow';
@@ -81,6 +81,8 @@ beforeEach(() => {
     refetch: vi.fn(),
   };
 });
+
+afterEach(cleanup);
 
 describe('DashboardPage — accounting flow error state', () => {
   it('renders the error card with code and a retry action when the query failed with no data', () => {

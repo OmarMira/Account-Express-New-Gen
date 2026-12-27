@@ -33,13 +33,13 @@ export function useListSort<K extends string>(initial: ListSort<K> | null = null
   return { sort, toggle };
 }
 
-export function SortableTableHead<K extends string>({ column, sort, toggle, first = 'asc', label, className, disabled }: {
+export function SortableTableHead<K extends string>({ column, sort, toggle, first = 'asc', label, className, disabled, helpKey }: {
   column: K; sort: ListSort<K> | null; toggle: (column: K, first: SortOrder) => void;
-  label: string; first?: SortOrder; className?: string; disabled?: boolean;
+  label: string; first?: SortOrder; className?: string; disabled?: boolean; helpKey?: string;
 }) {
   const active = sort?.column === column;
   const Icon = active ? (sort.order === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
-  return <TableHead className={className} aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
+  return <TableHead data-context-help={helpKey} className={className} aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
     <button type="button" className="inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:text-primary focus-visible:outline-2 focus-visible:outline-primary" disabled={disabled} onClick={() => toggle(column, first)}>
       {label}<Icon className="size-3.5" aria-hidden="true" />
     </button>

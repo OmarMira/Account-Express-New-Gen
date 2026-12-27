@@ -252,7 +252,7 @@ export default function AdminCompanyDetailPage() {
             : dt.errorNotFound}
         </p>
         <Button
-          onClick={() => setCurrentView('admin-companies')}
+          data-context-help="admin.companies" onClick={() => setCurrentView('admin-companies')}
           className="mt-6 bg-primary hover:bg-primary/90 text-white shadow-md"
         >
           {dt.backBtn}
@@ -268,7 +268,7 @@ export default function AdminCompanyDetailPage() {
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Back button */}
       <button
-        onClick={() => setCurrentView('admin-companies')}
+        data-context-help="admin.companies" onClick={() => setCurrentView('admin-companies')}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
       >
         <ArrowLeft className="size-4" />
@@ -282,7 +282,7 @@ export default function AdminCompanyDetailPage() {
             <Building2 className="size-8 text-primary-text" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground leading-snug">{company.legalName}</h1>
+            <h1 data-context-help="adminCompanies.access" data-context-help-detail={company.legalName} className="text-2xl font-bold text-foreground leading-snug">{company.legalName}</h1>
             <div className="flex items-center gap-2 mt-1">
               <Badge className="bg-success/15 text-success-text border border-success/20">
                 {company.isActive ? dt.statusActive : dt.statusInactive}
@@ -296,7 +296,7 @@ export default function AdminCompanyDetailPage() {
           </div>
         </div>
         <Button
-          onClick={() => setAssignOpen(true)}
+          data-context-help="adminCompanies.assign" onClick={() => setAssignOpen(true)}
           className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-lg shadow-indigo-500/20 gap-2"
         >
           <UserPlus className="size-4.5" />
@@ -342,7 +342,7 @@ export default function AdminCompanyDetailPage() {
         {/* Right column: Assigned Users Table */}
         <div className="lg:col-span-2 space-y-4">
           <div className="p-6 bg-card text-card-foreground rounded-2xl border shadow-sm">
-            <h2 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
+            <h2 data-context-help="adminCompanies.access" data-context-help-detail={String(members.length)} className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
               <Key className="size-5.5 text-primary-text" />
               {dt.authorizedAccessTitle.replace('{count}', members.length.toString())}
             </h2>
@@ -352,9 +352,9 @@ export default function AdminCompanyDetailPage() {
                 <table className="min-w-full divide-y divide-border">
                   <thead className="bg-muted/50">
                     <tr>
-                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="name" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thUser} />
-                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="email" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thEmail} />
-                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="role" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thRole} />
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="settings.name" column="name" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thUser} />
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="settings.email" column="email" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thEmail} />
+                      <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="settings.role" column="role" sort={tableSort.sort} toggle={tableSort.toggle} label={dt.thRole} />
                       <th className="px-6 py-3.5 text-right text-xs font-bold text-muted-foreground uppercase tracking-wider">
                         {dt.thActions}
                       </th>
@@ -386,7 +386,7 @@ export default function AdminCompanyDetailPage() {
                             size="sm"
                             disabled={revokingId === member.user.id}
                             className="text-rose-600 hover:text-white hover:bg-rose-600 rounded-lg gap-1.5 transition-colors"
-                            onClick={() => handleRevoke(member.user.id)}
+                            data-context-help="adminCompanies.revoke" onClick={() => handleRevoke(member.user.id)}
                           >
                             {revokingId === member.user.id ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -427,7 +427,7 @@ export default function AdminCompanyDetailPage() {
               </Label>
               <select
                 required
-                value={selectedUserId}
+                data-context-help="adminCompanies.chooseUser" value={selectedUserId}
                 onChange={(e) => setSelectedUserId(e.target.value)}
                 className="block w-full rounded-xl border border-inverse-border bg-inverse text-inverse-foreground px-4 py-2.5 text-sm focus:ring-ring outline-none cursor-pointer"
               >
@@ -445,7 +445,7 @@ export default function AdminCompanyDetailPage() {
               </Label>
               <select
                 required
-                value={selectedRole}
+                data-context-help="settings.role" value={selectedRole}
                 onChange={(e) => setSelectedRole(e.target.value)}
                 className="block w-full rounded-xl border border-inverse-border bg-inverse text-inverse-foreground px-4 py-2.5 text-sm focus:ring-ring outline-none cursor-pointer"
               >
@@ -458,13 +458,13 @@ export default function AdminCompanyDetailPage() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setAssignOpen(false)}
+                data-context-help="settings.cancel" onClick={() => setAssignOpen(false)}
                 className="text-inverse-muted-foreground hover:text-inverse-foreground rounded-xl"
               >
                 {dt.cancelBtn}
               </Button>
               <Button
-                type="submit"
+                data-context-help="adminCompanies.assign" type="submit"
                 disabled={assigning || !selectedUserId}
                 className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/20"
               >

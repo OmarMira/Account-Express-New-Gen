@@ -20,6 +20,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
   await requireModuleEntitlement('banking');
   const statementIds = [...new Set(request.nextUrl.searchParams.getAll('statementId'))];
   const all = request.nextUrl.searchParams.get('all') === '1';
+  const summaryOnly = request.nextUrl.searchParams.get('summary') === '1';
   if (all && statementIds.length > 0) return NextResponse.json({ error: 'Select one scope' }, { status: 400 });
   if (!all && statementIds.length === 0) {
     const statements = await db.bankStatement.findMany({
@@ -100,7 +101,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
     amountCents: toCents(tx.amount),
     date: tx.date.toISOString(),
   })), loadConfig(), identities, { includeMatchedTransactionIds: true });
-  const remembered = await readBankRelationships(companyId, [...new Set(candidates.map(candidate => candidate.canonicalName))]);
+  const remembered = summaryOnly ? new Map<string, string>() : await readBankRelationships(companyId, [...new Set(candidates.map(candidate => candidate.canonicalName))]);
   for (const candidate of candidates) {
     const ids = candidate.identityStatus === 'KNOWN'
       ? candidate.movementGroups?.flatMap(group => group.members.map(member => member.transactionId))
@@ -137,6 +138,24 @@ export const GET = apiHandler(async (request: NextRequest) => {
     }
     return { ...row, state: 'pending' as const };
   });
+  // Identical summary for the diagram and the detailed analysis. An entity
+  // with unresolved rows stays pending, even if it already has some coverage.
+  const groups = new Map<string | null, boolean>();
+  for (const row of results) {
+    if (row.state === 'ignored') continue;
+    const key = row.entity?.id ?? null;
+    const unresolved = row.state === 'conflict'
+      || (row.state === 'pending' && !('draftRule' in row && row.draftRule));
+    groups.set(key, (groups.get(key) ?? false) || unresolved);
+  }
+  const summary = {
+    rulesCreated: rules.length,
+    pendingGroups: [...groups.values()].filter(Boolean).length,
+    totalGroups: groups.size,
+  };
+  if (summaryOnly) {
+    return NextResponse.json(summary, { headers: { 'Cache-Control': 'no-store' } });
+  }
   const bankNames = [...new Set(selectedStatements.map(s => s.bankAccount.bankName?.trim() || s.bankAccount.accountName))];
-  return NextResponse.json({ results, balances, statementCount: selectedStatements.length, bankNames });
+  return NextResponse.json({ results, balances, statementCount: selectedStatements.length, bankNames, summary }, { headers: { 'Cache-Control': 'no-store' } });
 });

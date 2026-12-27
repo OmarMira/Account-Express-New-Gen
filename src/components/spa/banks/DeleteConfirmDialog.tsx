@@ -36,7 +36,7 @@ export function DeleteConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('banks.deactivateTitle')}</AlertDialogTitle>
+          <AlertDialogTitle data-context-help="banks.deactivate">{t('banks.deactivateTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
             {t('banks.deactivateDesc')
               .replace('{name}', accountName)
@@ -44,9 +44,9 @@ export function DeleteConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
+          <AlertDialogCancel data-context-help="banks.cancel" disabled={deleting}>{t('common.cancel')}</AlertDialogCancel>
           <AlertDialogAction
-            onClick={onConfirm}
+            data-context-help="banks.deactivate" onClick={onConfirm}
             disabled={deleting}
             className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
           >

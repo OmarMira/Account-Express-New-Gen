@@ -48,7 +48,7 @@ export function ConfirmActionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[400px]">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle data-context-help={isVoid ? "journal.voidAction" : "journal.post"}>
             {action === 'post' ? t('journal.confirmPost') : t('journal.confirmVoid')}
           </DialogTitle>
           <DialogDescription>
@@ -64,7 +64,7 @@ export function ConfirmActionDialog({
               <span aria-hidden="true" className="text-destructive"> *</span>
             </label>
             <Input
-              id="journal-void-reason"
+              data-context-help="journal.reason" id="journal-void-reason"
               value={reason}
               onChange={(event) => onReasonChange?.(event.target.value)}
               placeholder={t('journal.voidReasonPlaceholder')}
@@ -84,14 +84,14 @@ export function ConfirmActionDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            data-context-help="journal.cancel" onClick={() => onOpenChange(false)}
             disabled={loading}
           >
             {t('common.cancel')}
           </Button>
           <Button
             variant={action === 'void' ? 'destructive' : 'default'}
-            onClick={onConfirm}
+            data-context-help={isVoid ? "journal.voidAction" : "journal.post"} onClick={onConfirm}
             disabled={loading || !voidReasonValid}
           >
             {loading && <Loader2 className="size-4 mr-1 animate-spin" />}

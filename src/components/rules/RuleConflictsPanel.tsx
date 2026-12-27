@@ -45,7 +45,7 @@ export function RuleConflictsPanel({
   if (conflicts.length === 0) return null;
 
   return (
-    <Card data-testid="rule-conflicts-panel" className="border-warning/50 bg-warning/5">
+    <Card data-context-help="rules.conflicts" data-testid="rule-conflicts-panel" className="border-warning/50 bg-warning/5">
       <CardContent className="p-4 space-y-3">
         <div className="flex items-start gap-2">
           <AlertTriangle className="size-4 shrink-0 mt-0.5 text-warning" />
@@ -55,7 +55,7 @@ export function RuleConflictsPanel({
           </div>
         </div>
 
-        <p data-testid="rule-conflicts-count" className="text-sm font-medium">
+        <p data-context-help="rules.conflicts" data-testid="rule-conflicts-count" className="text-sm font-medium">
           {t('bankRules.conflicts.blockedCount', { count: conflicts.length })}
         </p>
 
@@ -83,7 +83,7 @@ export function RuleConflictsPanel({
                     <Button
                       size="sm"
                       variant="outline"
-                      data-testid={`conflict-keep-${rule.id}`}
+                      data-context-help="rules.keep" data-testid={`conflict-keep-${rule.id}`}
                       disabled={resolvingTransactionId === conflict.transaction.id}
                       onClick={() => onChooseRule(conflict, rule.id)}
                     >

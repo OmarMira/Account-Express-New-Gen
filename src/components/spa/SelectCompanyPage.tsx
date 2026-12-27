@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ContextualHelpProvider, HelpNavButton } from "@/components/app/ContextualHelp";
 import { ThemeToggle } from '@/components/spa/ThemeToggle';
 import { LanguageSelector } from '@/components/spa/LanguageSelector';
 import { useLanguageStore } from '@/store/language-store';
@@ -89,7 +90,7 @@ export function SelectCompanyPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <ContextualHelpProvider available scope="select-company"><div className="flex min-h-screen flex-col">
       {/* Top bar */}
       <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -111,7 +112,7 @@ export function SelectCompanyPage() {
         <div className="w-full max-w-lg">
           <Card>
             <CardHeader className="text-center">
-              <CardTitle className="text-2xl">{t('auth.selectCompany')}</CardTitle>
+              <CardTitle data-context-help="selection.heading" data-context-help-default="" className="text-2xl">{t('auth.selectCompany')}</CardTitle>
               <CardDescription>{t('selectCompany.subtitle')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -142,7 +143,7 @@ export function SelectCompanyPage() {
               ) : loadFailed ? (
                 <div role="alert" className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-4 text-center">
                   <p className="text-sm text-destructive">{t('selectCompany.loadFailed')}</p>
-                  <Button type="button" variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                  <Button type="button" variant="outline" data-context-help="selection.retry" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
                     {t('common.retry')}
                   </Button>
                 </div>
@@ -166,7 +167,7 @@ export function SelectCompanyPage() {
                     <div className="space-y-1.5">
                       <Label htmlFor="create-legalName">{t('selectCompany.companyName')}</Label>
                       <Input
-                        id="create-legalName"
+                        data-context-help="settings.legal" id="create-legalName"
                         value={legalName}
                         onChange={(e) => setLegalName(e.target.value)}
                         required
@@ -179,13 +180,13 @@ export function SelectCompanyPage() {
                         {t('auth.taxId')} ({t('common.optional') || 'Opcional'})
                       </Label>
                       <Input
-                        id="create-taxId"
+                        data-context-help="settings.tax" id="create-taxId"
                         value={taxId}
                         onChange={(e) => setTaxId(e.target.value)}
                         placeholder={t('selectCompany.taxIdPlaceholder')}
                       />
                     </div>
-                    <Button type="submit" className="w-full mt-2" disabled={creating}>
+                    <Button data-context-help="selection.create" type="submit" className="w-full mt-2" disabled={creating}>
                       {creating && <Loader2 className="size-4 animate-spin mr-2" />}
                       {t('selectCompany.createCompanyBtn')}
                     </Button>
@@ -200,7 +201,7 @@ export function SelectCompanyPage() {
                       initial={{ opacity: 0, x: -12 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.08, duration: 0.3 }}
-                      onClick={() => handleSelectCompany(company)}
+                      data-context-help="selection.choose" data-context-help-detail={company.legalName} onClick={() => handleSelectCompany(company)}
                       className="flex w-full items-center gap-3 rounded-lg border p-4 text-left transition-colors hover:bg-accent hover:border-primary/50 group"
                     >
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-muted/20 overflow-hidden">
@@ -227,7 +228,7 @@ export function SelectCompanyPage() {
               {user?.role === 'super_admin' && (
                 <div className="mt-6 pt-4 border-t border-dashed border-border">
                   <button
-                    onClick={() => setCurrentView('admin-dashboard')}
+                    data-context-help="selection.console" onClick={() => setCurrentView('admin-dashboard')}
                     className="flex w-full items-center gap-3 rounded-xl border border-primary/20 bg-primary/10 hover:bg-primary/15 p-4 text-left transition-all duration-300 group hover:shadow-lg hover:shadow-primary/5 hover:border-primary/40 cursor-pointer"
                   >
                     <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text group-hover:scale-105 transition-transform duration-300">
@@ -246,8 +247,9 @@ export function SelectCompanyPage() {
                 </div>
               )}
 
-              <div className="pt-4 border-t">
-                <Button variant="outline" size="sm" className="w-full gap-2" onClick={handleLogout}>
+              <div className="pt-4 border-t space-y-2">
+                <HelpNavButton />
+                <Button variant="outline" size="sm" className="w-full gap-2" data-context-help="selection.logout" onClick={handleLogout}>
                   <LogOut className="size-4" />
                   {t('auth.logout')}
                 </Button>
@@ -265,6 +267,6 @@ export function SelectCompanyPage() {
           </p>
         </div>
       </footer>
-    </div>
+    </div></ContextualHelpProvider>
   );
 }

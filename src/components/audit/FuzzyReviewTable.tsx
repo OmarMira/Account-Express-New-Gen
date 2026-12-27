@@ -138,7 +138,7 @@ export function FuzzyReviewTable({
   return (
     <div className="space-y-4">
       <div className="rounded-lg border bg-card overflow-hidden">
-        <Table>
+        <Table data-context-help="dashboard.auditTable">
           <TableHeader>
             <TableRow>
               <TableHead className="w-[12%]">Fecha</TableHead>
@@ -173,7 +173,7 @@ export function FuzzyReviewTable({
                           variant="outline"
                           size="sm"
                           disabled={isSearching}
-                          onClick={() => handleSearchMatches(tx)}
+                          data-context-help="dashboard.searchMatches" onClick={() => handleSearchMatches(tx)}
                           className="h-8 gap-1.5"
                         >
                           {isSearching ? (
@@ -186,7 +186,7 @@ export function FuzzyReviewTable({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleOpenManualLink(tx)}
+                          data-context-help="dashboard.manualLink" onClick={() => handleOpenManualLink(tx)}
                           className="h-8 gap-1 px-2.5 text-muted-foreground hover:text-primary"
                         >
                           <Link className="size-3.5" />
@@ -220,7 +220,7 @@ export function FuzzyReviewTable({
 
                                 return (
                                   <div
-                                    key={match.id}
+                                    key={match.id} data-context-help="dashboard.match"
                                     className={`flex flex-col justify-between rounded-lg border bg-card p-3.5 transition-all ${
                                       isHighConfidence
                                         ? 'border-success/20 bg-success/[0.01]'
@@ -231,7 +231,7 @@ export function FuzzyReviewTable({
                                   >
                                     <div className="space-y-1.5">
                                       <div className="flex items-center justify-between gap-2">
-                                        <Badge
+                                        <Badge data-context-help="dashboard.confidence"
                                           variant="secondary"
                                           className={`text-[10px] font-bold tracking-wider ${
                                             isHighConfidence
@@ -269,7 +269,7 @@ export function FuzzyReviewTable({
                                       {match.journalLineId ? (
                                         <Button
                                           size="sm"
-                                          disabled={isLinking}
+                                          data-context-help="dashboard.autoLink" disabled={isLinking}
                                           onClick={() =>
                                             handleQuickLink(tx.id, match.journalLineId!)
                                           }

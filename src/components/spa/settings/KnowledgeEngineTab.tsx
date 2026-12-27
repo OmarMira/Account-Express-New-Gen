@@ -76,7 +76,7 @@ export function KnowledgeEngineTab() {
               href={companyQuery ? `${surface.href}?${companyQuery}` : undefined}
               aria-disabled={!companyQuery || undefined}
               tabIndex={companyQuery ? undefined : -1}
-              data-testid={surface.testId}
+              data-context-help="translated" data-context-help-title-key={surface.titleKey} data-context-help-body-key={surface.descKey} data-testid={surface.testId}
               className={`flex items-start gap-3 rounded-xl border bg-card p-4 transition-colors ${companyQuery ? 'hover:bg-muted/50' : 'opacity-60 cursor-not-allowed'}`}
             >
               <div className="flex items-center justify-center size-9 rounded-lg bg-primary/10 shrink-0">

@@ -1,13 +1,20 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AccountsClient } from '@/components/spa/AccountsClient';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
+import { AccountFormClientDialog } from '@/components/spa/accounts/AccountFormClientDialog';
+import { AccountDeleteClientDialog } from '@/components/spa/accounts/AccountDeleteClientDialog';
+import en from '@/i18n/locales/en';
 
 afterEach(() => cleanup());
 
-const tFn = (key: string) => key;
+const tFn = (key: string) => {
+  if (!key.startsWith('contextHelp.')) return key;
+  return key.split('.').reduce<unknown>((value, part) => (value as Record<string, unknown>)?.[part], en) as string ?? key;
+};
 const mockLangState = { t: tFn, language: 'en' };
 vi.mock('@/store/language-store', () => ({
   useLanguageStore: (selector: (s: any) => any) => selector(mockLangState),
@@ -107,6 +114,55 @@ function setupFetchSuccess(accounts = mockAccounts) {
   });
 }
 
+it('F1 explains the chart and prevents selection, shortcuts and mutations', async () => {
+  mockFetch.mockClear();
+  setupFetchStub();
+  setupFetchSuccess();
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  try {
+    render(<ContextualHelpProvider available scope="accounts"><HelpNavButton/><AccountsClient /></ContextualHelpProvider>);
+    const name = await screen.findByText('Cash');
+    const row = name.closest('[data-context-help="accounts.row"]')!;
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(name);
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Account name');
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Cash');
+    expect(row).not.toHaveAttribute('data-selected','true');
+    fireEvent.click(row.querySelector('[data-context-help="accounts.deactivate"]')!);
+    fireEvent.click(row.querySelector('[data-context-help="accounts.delete"]')!);
+    fireEvent.click(screen.getByText('accounts.newAccount'));
+    fireEvent.keyDown(row,{key:'Insert'});
+    fireEvent.keyDown(row,{key:'Delete'});
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockFetch.mock.calls.every(([, options]) => !options?.method)).toBe(true);
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(name);
+    expect(row).toHaveAttribute('data-selected','true');
+  } finally { cleanup(); rect.mockRestore(); }
+});
+
+it('explains account forms and blocks save and deletion confirmation', () => {
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  const submit = vi.fn();
+  const change = vi.fn();
+  const remove = vi.fn();
+  try {
+    const v = render(<ContextualHelpProvider available scope="accounts"><HelpNavButton/><AccountFormClientDialog open onOpenChange={vi.fn()} editingAccount={null} formData={{ code:'1010', name:'Cash', accountType:'asset', normalBalance:'debit', parentId:'none' }} formErrors={{}} submitting={false} allAccountsForSelect={[]} onFormChange={change} onSubmit={submit}/></ContextualHelpProvider>);
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(document.querySelector('[data-context-help="accounts.normalBalance"]')!);
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Normal balance');
+    fireEvent.click(document.querySelector('[data-context-help="accounts.save"]')!);
+    expect(submit).not.toHaveBeenCalled();
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(document.querySelector('[data-context-help="accounts.save"]')!);
+    expect(submit).toHaveBeenCalledOnce();
+    v.rerender(<ContextualHelpProvider available scope="accounts-delete"><HelpNavButton/><AccountDeleteClientDialog target={mockAccounts[0] as never} deleteError="" deleting={false} onOpenChange={vi.fn()} onConfirm={remove}/></ContextualHelpProvider>);
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(document.querySelector('[data-context-help="accounts.confirmDelete"]')!);
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Confirm deletion');
+    expect(remove).not.toHaveBeenCalled();
+  } finally { cleanup(); rect.mockRestore(); }
+});
 describe('AccountsClient', () => {
   beforeEach(() => {
     vi.clearAllMocks();

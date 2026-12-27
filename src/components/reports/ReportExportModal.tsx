@@ -71,7 +71,7 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+          <DialogTitle data-context-help="reports.generate" className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary" />
             {t('reports.exportModalTitle')}
           </DialogTitle>
@@ -88,7 +88,7 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
             </Label>
             <div className="col-span-3">
               <Select value={type} onValueChange={setType}>
-                <SelectTrigger id="type">
+                <SelectTrigger data-context-help="reports.type" id="type">
                   <SelectValue placeholder={t('reports.reportTypePlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -107,7 +107,7 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
             </Label>
             <div className="col-span-3">
               <Select value={format} onValueChange={setFormat}>
-                <SelectTrigger id="format">
+                <SelectTrigger data-context-help="reports.format" id="format">
                   <SelectValue placeholder={t('reports.formatPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -156,10 +156,10 @@ export function ReportExportModal({ isOpen, onClose, companyId }: ReportExportMo
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={loading}>
+          <Button variant="outline" data-context-help="journal.cancel" onClick={onClose} disabled={loading}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={handleExport} disabled={loading || !startDate || !endDate} className="gap-2">
+          <Button data-context-help="reports.generate" onClick={handleExport} disabled={loading || !startDate || !endDate} className="gap-2">
             <Download className="w-4 h-4" />
             {loading ? t('reports.exporting') : t('reports.exportReport')}
           </Button>

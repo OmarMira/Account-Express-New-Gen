@@ -44,7 +44,7 @@ export function ImportResultDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 leading-normal">
+          <DialogTitle data-context-help="imports.result" className="flex items-center gap-2 leading-normal">
             <div className="flex size-8 items-center justify-center rounded-full bg-success/15">
               <CheckCircle2 className="size-5 text-success-text" />
             </div>
@@ -151,7 +151,7 @@ export function ImportResultDialog({
                       variant="outline"
                       size="sm"
                       data-testid="review-uncategorized-btn"
-                      onClick={onReviewUncategorized}
+                      data-context-help="imports.review" onClick={onReviewUncategorized}
                       className="w-full"
                     >
                       <ClipboardList className="size-4 mr-1 shrink-0" />
@@ -174,14 +174,14 @@ export function ImportResultDialog({
           </Button>
           <Button
             variant="outline"
-            onClick={onClassifyEntities}
+            data-context-help="imports.classify" onClick={onClassifyEntities}
             className="w-full sm:flex-1"
           >
             <Sparkles className="size-4 mr-1 shrink-0" />
             <span className="truncate">{t('learning.classifyEntities')}</span>
           </Button>
           <Button
-            onClick={onGoToReconciliation}
+            data-context-help="imports.reconcile" onClick={onGoToReconciliation}
             className="w-full sm:w-auto"
           >
             <ArrowLeftRight className="size-4 mr-1" />

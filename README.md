@@ -4,7 +4,7 @@ Sistema de gestión contable y bancaria local para Windows. Importa extractos, a
 
 ## 1. Estado de la versión
 
-**Versión local 0.2.1:** formato de fecha por empresa, listados ordenables, actualizador seguro y empaquetado reducido verificados en laboratorio (instalación limpia 1m04s; actualización 4m14s). Véanse [formato de fechas](docs/company-date-format.md), [listados](docs/sortable-lists.md), [actualización segura](docs/windows-safe-upgrade.md) y [aceptación del instalador](installer/windows/STATUS.md). Falta publicar y correr la CI integral de este conjunto. La tabla siguiente conserva la certificación histórica de su revisión.
+**Base verificada 0.2.1:** formato de fecha por empresa, listados ordenables, actualizador seguro y empaquetado reducido verificados en laboratorio (instalación limpia 1m04s; actualización 4m14s). Véanse [formato de fechas](docs/company-date-format.md), [listados](docs/sortable-lists.md), [actualización segura](docs/windows-safe-upgrade.md) y [aceptación del instalador](installer/windows/STATUS.md). La CI integral de 0.2.1 aprobó. La versión 0.2.2 incorpora la ayuda contextual bilingüe, el flujo contable corregido y el resumen dinámico de estructura empresarial; su aceptación se verifica por separado. La tabla siguiente conserva la certificación histórica de su revisión.
 
 | Control | Resultado al 25/12/2026 |
 |---|---|

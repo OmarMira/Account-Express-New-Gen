@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { JournalPage } from '@/components/spa/JournalPage';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 
 const auth = { activeCompany: { id: 'co' }, journalInitialStatusFilter: 'all' };
 vi.mock('@/store/auth-store', () => ({
@@ -12,7 +13,7 @@ vi.mock('@/store/auth-store', () => ({
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); auth.journalInitialStatusFilter = 'all'; });
 
-function setup(paginated = false, fail = false) {
+function setup(paginated = false, fail = false, help = false) {
   const rows = [
     { id: 'a', description: 'Primer borrador', status: 'draft' },
     { id: 'b', description: 'Segundo borrador', status: 'draft' },
@@ -36,10 +37,30 @@ function setup(paginated = false, fail = false) {
     if (paginated) return Response.json({ data: rows.slice(0, 1), nextCursor: 'a' });
     return Response.json({ data: rows, nextCursor: null });
   }));
-  render(<JournalPage />);
+  render(help ? <ContextualHelpProvider available scope="journal"><HelpNavButton/><JournalPage/></ContextualHelpProvider> : <JournalPage />);
   return { user: userEvent.setup(), posted };
 }
 
+it('F1 explains draft selection and prevents posting or opening the form', async () => {
+  const rect = vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  try {
+    const {user, posted} = setup(false,false,true);
+    const checkbox = await screen.findByRole('checkbox',{name:'Seleccionar borrador: Primer borrador'});
+    await user.click(checkbox);
+    const target = (key:string) => document.querySelector<HTMLElement>(`[data-context-help="journal.${key}"]`)!;
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(target('batch'));
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Confirmar seleccionados');
+    fireEvent.click(target('newEntry'));
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+    expect(posted).toEqual([]);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.keyDown(window,{key:'Escape'});
+    await user.click(target('batch'));
+    await waitFor(() => expect(posted).toEqual(['a']));
+  } finally { cleanup(); rect.mockRestore(); }
+});
 it('no escribe al seleccionar y confirma solo la fila tildada en un clic', async () => {
   const { user, posted } = setup();
   await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar borrador: Primer borrador' }));

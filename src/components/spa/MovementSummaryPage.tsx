@@ -191,7 +191,7 @@ export function MovementSummaryPage() {
       {/* Header */}
       <motion.div variants={itemVariants}>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('movementSummary.title')}</h1>
+          <h1 data-context-help="movements.heading" className="text-2xl font-bold tracking-tight">{t('movementSummary.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t('movementSummary.subtitle')}</p>
         </div>
       </motion.div>
@@ -206,7 +206,7 @@ export function MovementSummaryPage() {
               variant="outline"
               size="sm"
               className="ml-auto shrink-0"
-              onClick={() => setRefreshKey((k) => k + 1)}
+              data-context-help="movements.retry" onClick={() => setRefreshKey((k) => k + 1)}
             >
               <RefreshCw className="size-3 mr-1" />
               {t('common.retry')}
@@ -220,7 +220,7 @@ export function MovementSummaryPage() {
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:flex-wrap">
-              <div className="flex items-center gap-2">
+              <div data-context-help="movements.from" className="flex items-center gap-2">
                 <Label className="text-sm whitespace-nowrap">{t('movementSummary.fromDate')}</Label>
                 <CompanyDateInput retainOnInvalid
                   value={fromDate}
@@ -228,7 +228,7 @@ export function MovementSummaryPage() {
                   className="w-40"
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div data-context-help="movements.to" className="flex items-center gap-2">
                 <Label className="text-sm whitespace-nowrap">{t('movementSummary.toDate')}</Label>
                 <CompanyDateInput retainOnInvalid
                   value={toDate}
@@ -239,7 +239,7 @@ export function MovementSummaryPage() {
               <div className="flex items-center gap-2">
                 <Label className="text-sm whitespace-nowrap">{t('movementSummary.account')}</Label>
                 <Select value={accountId || '__all__'} onValueChange={setAccountId}>
-                  <SelectTrigger className="w-56">
+                  <SelectTrigger data-context-help="movements.account" className="w-56">
                     <SelectValue placeholder={t('movementSummary.allAccounts')} />
                   </SelectTrigger>
                   <SelectContent>
@@ -258,7 +258,7 @@ export function MovementSummaryPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
+                data-context-help="movements.filter" onClick={() => {
                   setRefreshKey((k) => k + 1);
                 }}
                 disabled={loading}
@@ -278,7 +278,7 @@ export function MovementSummaryPage() {
         <RecentMovementsTable data={data} loading={loading} />
 
         {/* By Account Type Chart (1/3 width) */}
-        <Card>
+        <Card data-context-help="movements.chart">
           <CardHeader>
             <CardTitle className="text-base">{t('movementSummary.byType')}</CardTitle>
           </CardHeader>

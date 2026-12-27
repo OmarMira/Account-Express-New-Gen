@@ -148,7 +148,7 @@ export function ChatView({
                     {msg.role === 'assistant' && msg.content.includes('action:create-account') && (
                       <Button
                         size="sm"
-                        onClick={handleStartWizard}
+                        data-context-help="assistant.prepareAccount" onClick={handleStartWizard}
                         className="self-start mt-1 bg-primary hover:bg-primary/90 text-white gap-1 text-xs px-3 py-1.5 rounded-lg shadow-md font-semibold border border-primary/30"
                       >
                         <Sparkles className="size-3.5" />
@@ -181,7 +181,7 @@ export function ChatView({
                   <div className="space-y-1">
                     <label className="text-muted-foreground font-medium">Código de Cuenta:</label>
                     <Input
-                      value={wizardCode}
+                      data-context-help="accounts.code" value={wizardCode}
                       onChange={(e) => setWizardCode(e.target.value)}
                       placeholder="Ej. 1011"
                       className="bg-card border-white/10 text-white text-xs h-8 focus:ring-ring/50"
@@ -191,7 +191,7 @@ export function ChatView({
                   <div className="space-y-1">
                     <label className="text-muted-foreground font-medium">Nombre de Cuenta:</label>
                     <Input
-                      value={wizardName}
+                      data-context-help="accounts.name" value={wizardName}
                       onChange={(e) => setWizardName(e.target.value)}
                       placeholder="Ej. Banco Chase - Corriente 1234"
                       className="bg-card border-white/10 text-white text-xs h-8 focus:ring-ring/50"
@@ -218,14 +218,14 @@ export function ChatView({
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => setWizardOpen(false)}
+                    data-context-help="settings.cancel" onClick={() => setWizardOpen(false)}
                     className="flex-1 text-xs border-white/10 hover:bg-white/5 text-foreground h-8"
                   >
                     Cancelar
                   </Button>
                   <Button
                     size="sm"
-                    onClick={handleSaveWizardAccount}
+                    data-context-help="assistant.saveAccount" onClick={handleSaveWizardAccount}
                     disabled={!wizardCode.trim() || !wizardName.trim()}
                     className="flex-1 bg-primary hover:bg-primary/90 text-white text-xs h-8"
                   >
@@ -303,7 +303,7 @@ export function ChatView({
           <div className="flex-1 relative">
             <textarea
               ref={chatInputRef}
-              value={chatInput}
+              data-context-help="assistant.message" value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
               onKeyDown={handleChatKeyDown}
               placeholder={t('aiAssistant.inputPlaceholder')}
@@ -318,7 +318,7 @@ export function ChatView({
             />
             <Button
               size="icon"
-              onClick={handleChatSubmit}
+              data-context-help="assistant.send" onClick={handleChatSubmit}
               disabled={!chatInput.trim() || isLoading}
               className="absolute right-2 bottom-2 size-8 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-30 text-white"
             >

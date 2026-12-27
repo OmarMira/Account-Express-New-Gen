@@ -199,21 +199,21 @@ export function UsersPage() {
       {/* Header */}
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('users.title')}</h1>
+          <h1 data-context-help="settings.users" className="text-2xl font-bold tracking-tight">{t('users.title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {users.length} {t('settings.memberCount').toLowerCase()}
           </p>
         </div>
         <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
           <DialogTrigger asChild>
-            <Button>
+            <Button data-context-help="settings.invite">
               <UserPlus className="size-4 mr-1" />
               {t('users.inviteUser')}
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t('users.inviteTitle')}</DialogTitle>
+              <DialogTitle data-context-help="settings.invite">{t('users.inviteTitle')}</DialogTitle>
               <DialogDescription>{t('users.inviteDesc')}</DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-2">
@@ -222,7 +222,7 @@ export function UsersPage() {
                   <Label htmlFor="inv-firstName">{t('users.firstName')}</Label>
                   <Input
                     id="inv-firstName"
-                    value={inviteForm.firstName}
+                    data-context-help="settings.name" value={inviteForm.firstName}
                     onChange={(e) =>
                       setInviteForm((prev) => ({ ...prev, firstName: e.target.value }))
                     }
@@ -232,7 +232,7 @@ export function UsersPage() {
                   <Label htmlFor="inv-lastName">{t('users.lastName')}</Label>
                   <Input
                     id="inv-lastName"
-                    value={inviteForm.lastName}
+                    data-context-help="settings.name" value={inviteForm.lastName}
                     onChange={(e) =>
                       setInviteForm((prev) => ({ ...prev, lastName: e.target.value }))
                     }
@@ -244,7 +244,7 @@ export function UsersPage() {
                 <Input
                   id="inv-email"
                   type="email"
-                  value={inviteForm.email}
+                  data-context-help="settings.email" value={inviteForm.email}
                   onChange={(e) => setInviteForm((prev) => ({ ...prev, email: e.target.value }))}
                 />
               </div>
@@ -253,7 +253,7 @@ export function UsersPage() {
                 <Input
                   id="inv-password"
                   type="password"
-                  value={inviteForm.password}
+                  data-context-help="settings.password" value={inviteForm.password}
                   onChange={(e) => setInviteForm((prev) => ({ ...prev, password: e.target.value }))}
                   placeholder="Min. 8 characters"
                 />
@@ -269,10 +269,10 @@ export function UsersPage() {
               )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setInviteOpen(false)}>
+              <Button variant="outline" data-context-help="settings.cancel" onClick={() => setInviteOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={handleInvite} disabled={inviting || inviteSuccess}>
+              <Button data-context-help="settings.invite" onClick={handleInvite} disabled={inviting || inviteSuccess}>
                 {inviting ? (
                   <>
                     <Loader2 className="size-4 mr-1 animate-spin" /> {t('settings.saving')}

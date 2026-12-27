@@ -6,6 +6,7 @@ import { X, Sparkles, MessageSquare, FilePlus2 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
 import { cn } from '@/lib/utils';
+import { HelpNavButton } from "@/components/app/ContextualHelp";
 import { ChatView } from '@/components/assistant/ChatView';
 import { RuleView } from '@/components/assistant/RuleView';
 import type { AssistantMode, ChatMessage, ParsedRule, HistoryEntry } from '@/lib/types/ai-assistant';
@@ -626,7 +627,7 @@ export function AIAssistantModal() {
 
           {/* Modal */}
           <motion.div
-            className="relative z-10 flex w-[90%] max-w-4xl max-h-[90vh] h-[800px] flex-col overflow-hidden rounded-2xl bg-inverse shadow-2xl"
+            data-context-help-modal="" className="relative z-10 flex w-[90%] max-w-4xl max-h-[90vh] h-[800px] flex-col overflow-hidden rounded-2xl bg-inverse shadow-2xl"
             variants={modalVariants}
             initial="hidden"
             animate="visible"
@@ -640,7 +641,7 @@ export function AIAssistantModal() {
                   <Sparkles className="size-5 text-purple-400" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold text-inverse-foreground">{t('aiAssistant.title')}</h2>
+                  <h2 data-context-help-default="" data-context-help="assistant.heading" className="text-lg font-semibold text-inverse-foreground">{t('aiAssistant.title')}</h2>
                   <p className="text-xs text-inverse-muted-foreground">
                     {activeCompany?.legalName ?? 'AccountExpress'}{' '}
                     <span className="text-inverse-muted-foreground">·</span>{' '}
@@ -653,7 +654,7 @@ export function AIAssistantModal() {
               <div className="flex items-center gap-2">
                 <div className="flex rounded-lg bg-white/5 p-1">
                   <button
-                    onClick={() => {
+                    data-context-help="assistant.chat" onClick={() => {
                       setMode('chat');
                       setError('');
                     }}
@@ -674,7 +675,7 @@ export function AIAssistantModal() {
                     <span className="hidden sm:inline">{t('aiAssistant.chat')}</span>
                   </button>
                   <button
-                    onClick={() => {
+                    data-context-help="assistant.rule" onClick={() => {
                       setMode('create-rule');
                       setError('');
                       setTimeout(() => ruleInputRef.current?.focus(), 100);
@@ -701,8 +702,9 @@ export function AIAssistantModal() {
                   </button>
                 </div>
 
+                <HelpNavButton collapsed />
                 <button
-                  onClick={() => setAiAssistantOpen(false)}
+                  data-context-help="assistant.close" onClick={() => setAiAssistantOpen(false)}
                   className="ml-2 flex size-8 items-center justify-center rounded-lg text-inverse-muted-foreground transition-colors hover:bg-white/10 hover:text-inverse-foreground"
                 >
                   <X className="size-5" />
@@ -734,15 +736,15 @@ export function AIAssistantModal() {
                   handleSaveWizardAccount={handleSaveWizardAccount}
                 />
                 {memoryProposal && memoryProposal.companyId === activeCompany?.id && (
-                  <section className="max-h-[40%] space-y-2 overflow-y-auto border-t border-inverse-border p-4 text-sm text-inverse-foreground" aria-label={t('aiAssistant.memoryProposal')}>
+                  <section className="max-h-[40%] space-y-2 overflow-y-auto border-t border-inverse-border p-4 text-sm text-inverse-foreground" data-context-help="assistant.memory" aria-label={t('aiAssistant.memoryProposal')}>
                     <p className="font-semibold">{t('aiAssistant.memoryProposal')}</p>
                     <p className="break-words font-medium">{memoryProposal.proposal.title}</p>
                     <p className="whitespace-pre-wrap break-words">{memoryProposal.proposal.content}</p>
                     <p className="break-words text-inverse-muted-foreground">{t('aiAssistant.memoryType')}: {memoryProposal.proposal.type}</p>
                     <p className="break-words text-inverse-muted-foreground">{t('aiAssistant.memoryKeywords')}: {memoryProposal.proposal.keywords.join(', ')}</p>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" className="min-h-10 rounded-md border border-white/30 px-4" disabled={isLoading} onClick={() => setMemoryProposal(null)}>{t('aiAssistant.memoryDiscard')}</button>
-                      <button type="button" className="min-h-10 rounded-md bg-primary px-4 font-medium text-white disabled:opacity-50" disabled={isLoading} onClick={() => { void handleConfirmMemory(); }}>{t('aiAssistant.memorySave')}</button>
+                      <button type="button" className="min-h-10 rounded-md border border-white/30 px-4" disabled={isLoading} data-context-help="assistant.discardMemory" onClick={() => setMemoryProposal(null)}>{t('aiAssistant.memoryDiscard')}</button>
+                      <button type="button" className="min-h-10 rounded-md bg-primary px-4 font-medium text-white disabled:opacity-50" disabled={isLoading} data-context-help="assistant.saveMemory" onClick={() => { void handleConfirmMemory(); }}>{t('aiAssistant.memorySave')}</button>
                     </div>
                   </section>
                 )}

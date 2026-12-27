@@ -61,25 +61,25 @@ export function TrialBalanceTab({ companyId }: { companyId?: string }) {
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <CardTitle>{t('reports.trialBalance')}</CardTitle>
+              <CardTitle data-context-help="reports.trial">{t('reports.trialBalance')}</CardTitle>
               <CardDescription>{t('reports.asOf')}: <CompanyDate value={asOfDate} /></CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
-              <div className="flex items-center gap-2">
+              <div data-context-help="reports.asOf" className="flex items-center gap-2">
                 <Label htmlFor="asOfDate" className="whitespace-nowrap text-sm">{t('reports.asOfDate')}</Label>
                 <CompanyDateInput id="asOfDate" value={asOfDate} onValueChange={dateValue => setAsOfDate(dateValue)} className="w-40" />
               </div>
-              <Button variant="outline" size="sm" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading || !asOfDate}>
+              <Button variant="outline" size="sm" data-context-help="reports.refresh" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading || !asOfDate}>
                 <RefreshCw className={`size-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
                 {t('common.refresh')}
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('csv')} disabled={!asOfDate}>
+              <Button variant="outline" size="sm" data-context-help="reports.csv" onClick={() => handleExport('csv')} disabled={!asOfDate}>
                 <Download className="size-4 mr-1" /> CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('pdf')} disabled={!asOfDate}>
+              <Button variant="outline" size="sm" data-context-help="reports.pdf" onClick={() => handleExport('pdf')} disabled={!asOfDate}>
                 <Download className="size-4 mr-1" /> PDF
               </Button>
-              <Button variant="outline" size="sm" onClick={handlePrint} disabled={!asOfDate}>
+              <Button variant="outline" size="sm" data-context-help="reports.print" onClick={handlePrint} disabled={!asOfDate}>
                 <Printer className="size-4 mr-1" /> {t('reports.print')}
               </Button>
             </div>
@@ -95,27 +95,27 @@ export function TrialBalanceTab({ companyId }: { companyId?: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortableTableHead className="w-[120px]" column="code" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountCode')} />
-                    <SortableTableHead column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountName')} />
-                    <SortableTableHead column="type" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountType')} />
-                    <SortableTableHead className="text-right" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.debit')} />
-                    <SortableTableHead className="text-right" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.credit')} />
-                    <SortableTableHead className="text-right" column="balance" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.netBalance')} />
+                    <SortableTableHead className="w-[120px]" helpKey="accounts.code" column="code" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountCode')} />
+                    <SortableTableHead helpKey="accounts.name" column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountName')} />
+                    <SortableTableHead helpKey="accounts.accountType" column="type" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.accountType')} />
+                    <SortableTableHead className="text-right" helpKey="journal.debit" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.debit')} />
+                    <SortableTableHead className="text-right" helpKey="journal.credit" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.credit')} />
+                    <SortableTableHead className="text-right" helpKey="reports.balance" column="balance" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('reports.netBalance')} />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sortListRows(data.accounts, tableSort.sort, {code: a => a.code, name: a => a.name, type: a => a.accountType, debit: a => a.debit, credit: a => a.credit, balance: a => a.balance}).map((acc) => (
-                    <TableRow key={acc.code}>
-                      <TableCell className="font-mono text-primary-text">{acc.code}</TableCell>
-                      <TableCell className="font-medium">{acc.name}</TableCell>
+                    <TableRow data-context-help="reports.trial" data-context-help-detail={`${acc.code} · ${acc.name}`} key={acc.code}>
+                      <TableCell data-context-help="accounts.code" data-context-help-detail={acc.code} className="font-mono text-primary-text">{acc.code}</TableCell>
+                      <TableCell data-context-help="accounts.name" data-context-help-detail={acc.name} className="font-medium">{acc.name}</TableCell>
                       <TableCell>
                         <Badge variant="secondary" className={accountTypeColor(acc.accountType)}>
                           {t(`accounts.${acc.accountType}`)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-mono">{acc.debit > 0 ? formatCurrency(acc.debit) : '—'}</TableCell>
-                      <TableCell className="text-right font-mono">{acc.credit > 0 ? formatCurrency(acc.credit) : '—'}</TableCell>
-                      <TableCell className={`text-right font-mono font-semibold ${acc.balance >= 0 ? 'text-success-text' : 'text-rose-600 dark:text-rose-400'}`}>
+                      <TableCell data-context-help="journal.debit" className="text-right font-mono">{acc.debit > 0 ? formatCurrency(acc.debit) : '—'}</TableCell>
+                      <TableCell data-context-help="journal.credit" className="text-right font-mono">{acc.credit > 0 ? formatCurrency(acc.credit) : '—'}</TableCell>
+                      <TableCell data-context-help="reports.balance" data-context-help-detail={formatCurrency(acc.balance)} className={`text-right font-mono font-semibold ${acc.balance >= 0 ? 'text-success-text' : 'text-rose-600 dark:text-rose-400'}`}>
                         {formatCurrency(acc.balance)}
                       </TableCell>
                     </TableRow>

@@ -222,7 +222,7 @@ export function CompanyStructureView() {
     <div className="p-4 space-y-4">
       {/* Header */}
       <div className="pb-4 border-b border-border/30">
-        <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-info bg-clip-text text-transparent">
+        <h1 data-context-help="structure.heading" className="text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-info bg-clip-text text-transparent">
           {activeCompany?.legalName ?? t('companyStructure.title')}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">{t('companyStructure.subtitle')}</p>
@@ -249,7 +249,7 @@ export function CompanyStructureView() {
         <div className="flex items-center gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3">
           <Loader2 className="size-4 text-destructive shrink-0" />
           <p className="text-sm text-muted-foreground flex-1">{error}</p>
-          <Button variant="ghost" size="sm" onClick={fetchEntities} className="gap-1.5">
+          <Button variant="ghost" size="sm" data-context-help="structure.refresh" onClick={fetchEntities} className="gap-1.5">
             <RefreshCw className="size-3.5" />
             {t('common.retry')}
           </Button>
@@ -269,7 +269,8 @@ export function CompanyStructureView() {
 
       {/* Structure View — Flow Chart */}
       {!loading && !error && hasData && (
-        <div className="w-full flex overflow-x-auto">
+        <div className="flex w-full flex-wrap items-start gap-6" data-testid="structure-layout">
+          <div className="min-w-0 flex overflow-x-auto" style={{ flex: `1 1 ${containerW}px` }} data-testid="structure-diagram">
           <div className="relative shrink-0 mx-auto" style={{ width: `${containerW}px`, height: `${containerH}px` }}>
             {/* SVG Connections — rendered first, behind cards */}
             <svg
@@ -309,7 +310,7 @@ export function CompanyStructureView() {
 
             {/* Company Card */}
             <div
-              className="absolute z-10"
+              data-context-help="structure.company" data-context-help-detail={`${activeCompany?.legalName ?? ""} · ${totalEntities}`} className="absolute z-10"
               style={{ left: `${companyX}px`, top: `${COMPANY_Y}px`, width: `${COMPANY_W}px` }}
             >
               <div className="flex items-center gap-3 rounded-xl p-3 border border-success/40 bg-success/5 shadow-sm">
@@ -341,6 +342,7 @@ export function CompanyStructureView() {
               return (
                 <div
                   key={category.id}
+                  data-context-help="structure.category" data-context-help-detail={`${category.label} · ${items.length}`}
                   role="button" tabIndex={0} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedCategory(category); } }} onClick={() => setSelectedCategory(category)}
                   className={cn(
                     'absolute z-10 flex flex-col rounded-xl p-2.5 border shadow-sm cursor-pointer transition-all duration-200 hover:shadow-md hover:scale-[1.02]',
@@ -370,7 +372,7 @@ export function CompanyStructureView() {
                   {/* Entity List */}
                   <ul className="space-y-0.5 flex-1">
                     {items.slice(0, 3).map((item) => (
-                      <li key={item.id}>
+                      <li data-context-help="structure.entity" data-context-help-detail={capitalizeName(item.pattern)} key={item.id}>
                         <span className="block rounded px-1.5 py-1 text-xs text-muted-foreground break-words whitespace-normal">
                           {capitalizeName(item.pattern)}
                         </span>
@@ -389,13 +391,58 @@ export function CompanyStructureView() {
               );
             })}
           </div>
+          </div>
+          <aside aria-label={t('companyStructure.summaryTitle')} data-testid="structure-summary"
+            data-context-help="structure.summary" data-help-region=""
+            className="min-w-0 w-full basis-[300px] grow-0 shrink self-start rounded-xl border border-border/60 bg-card p-5 space-y-4"
+          >
+            <div className="space-y-1">
+              <h2 data-context-help="structure.summary" className="text-sm font-semibold tracking-tight text-foreground">{t('companyStructure.summaryTitle')}</h2>
+              <p className="text-base font-semibold text-primary-text break-words">{activeCompany?.legalName}</p>
+            </div>
+            <div data-context-help="structure.summaryCounts" data-context-help-detail={String(totalEntities) + ' · ' + String(activeCategories.length)}
+              className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="block text-xl font-bold tabular-nums text-foreground">{totalEntities}</span>
+                <span className="text-xs text-muted-foreground">{t('companyStructure.summaryEntities')}</span>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                <span className="block text-xl font-bold tabular-nums text-foreground">{activeCategories.length}</span>
+                <span className="text-xs text-muted-foreground">{t('companyStructure.summaryCategories')}</span>
+              </div>
+            </div>
+            <ul className="space-y-2">
+              {activeCategories.map(category => (
+                <li key={category.id} data-context-help="structure.summaryGroup"
+                  data-context-help-detail={`${category.label} · ${category.items.length}`}
+                  className="border-b border-border/40 pb-2 last:border-0 last:pb-0">
+                  <div className="flex items-baseline gap-2">
+                    <span className={cn('shrink-0 text-xs font-semibold tabular-nums', category.color.iconText)}>{category.items.length}</span>
+                    <span className="text-sm font-medium text-foreground break-words min-w-0">{category.label}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground break-words">
+                    {category.items.slice(0, 3).map(item => capitalizeName(item.pattern)).join(', ')}
+                    {category.items.length > 3 && ` · ${t('companyStructure.andMore', { count: category.items.length - 3 })}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {activeCategories.reduce((total, category) => total + category.items.length, 0) > totalEntities && (
+              <p className="text-xs text-muted-foreground">{t('companyStructure.summaryOverlap')}</p>
+            )}
+            <div data-context-help="structure.summaryGuide" className="border-t border-border/60 pt-3 space-y-2">
+              <p className="text-xs font-semibold text-foreground">{t('companyStructure.summaryReadTitle')}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{t('companyStructure.summaryRead')}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{t('companyStructure.summaryLimits')}</p>
+            </div>
+          </aside>
         </div>
       )}
       {/* Category Detail Modal */}
       <Dialog open={!!selectedCategory} onOpenChange={(open) => !open && setSelectedCategory(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+            <DialogTitle data-context-help="structure.category" className="flex items-center gap-2">
               {selectedCategory && (
                 <>
                   <span className={cn('p-1.5 rounded-lg border', selectedCategory.color.iconBg, selectedCategory.color.iconText)}>
@@ -409,7 +456,7 @@ export function CompanyStructureView() {
           {selectedCategory && (
             <ul className="space-y-1 max-h-[300px] overflow-y-auto">
               {(categoryMap.get(selectedCategory.id) ?? []).map((item) => (
-                <li key={item.id} className="flex flex-col gap-1 rounded-lg border border-border/40 px-4 py-3">
+                <li data-context-help="structure.entity" data-context-help-detail={capitalizeName(item.pattern)} key={item.id} className="flex flex-col gap-1 rounded-lg border border-border/40 px-4 py-3">
                   <span className="text-base font-semibold break-words whitespace-normal">{capitalizeName(item.pattern)}</span>
                   <span className="text-sm leading-relaxed text-muted-foreground break-words whitespace-normal">
                     {item.id.startsWith("memory:") ? item.role : relationshipLabel(item.role, t)}

@@ -134,7 +134,7 @@ function EntityRelationship({ companyId, name, rows, confirmedIdentity, remember
   const canInterpret = !busy && description.trim().length >= 3 && (!answer?.question || Boolean(clarification.trim()));
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) =>
     submitTextOnEnter(event, canInterpret && !confirmed && !answer?.relationship, interpret);
-  return <details ref={details} className="group min-w-0" onToggle={event => {
+  return <details data-context-help="rules.relation" ref={details} className="group min-w-0" onToggle={event => {
     if (event.currentTarget.open && automaticDomain) void lookupIdentity(automaticDomain);
   }}>
     <summary ref={trigger} className="flex w-fit min-w-0 max-w-full cursor-pointer list-none items-center gap-2 rounded-md border border-neutral-950/40 bg-white/90 px-3 py-1.5 text-sm font-semibold text-neutral-950 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 [&::-webkit-details-marker]:hidden">
@@ -463,7 +463,7 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
   return <>
     <Button type="button" size="sm" variant="secondary" disabled={!compatibleSelection || busy || creatingSubaccount}
       className="lg:col-start-3 lg:justify-self-end" title={label('accountPreviewPrivacy')}
-      onClick={() => void getAccount(true)}>
+      data-context-help="rules.suggestAccount" onClick={() => void getAccount(true)}>
       {label(busy ? 'relationshipWorking' : 'accountLookUp')}
     </Button>
     {mixedSelection && <div role="status" className="order-last col-span-full w-full rounded-md border-2 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-950 dark:border-red-500 dark:bg-red-950 dark:text-red-100">
@@ -538,7 +538,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
   const optionsFor = (row: Result) => accounts.filter(account => row.amount !== 0 &&
     (account.id === guided[row.id] || (guidanceOptions[row.id]?.length ? guidanceOptions[row.id].includes(account.id) : account.normalBalance === (row.amount < 0 ? 'debit' : 'credit'))));
   const [job, setJob] = useState<string[] | null>(null);
-  const [report, setReport] = useState<{ results: Result[]; balances: BalanceSummary[]; statementCount: number; bankNames?: string[] } | null>(null);
+  const [report, setReport] = useState<{ results: Result[]; balances: BalanceSummary[]; statementCount: number; bankNames?: string[]; summary?: { rulesCreated: number; pendingGroups: number; totalGroups: number } } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const selectorRef = useRef<HTMLDetailsElement>(null);
@@ -617,16 +617,16 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
   return <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6" aria-labelledby="statement-analysis-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="statement-analysis-title" className="text-lg font-semibold">{t('bankRules.analyzeStatement')}</h3>
-          <p className="text-sm text-muted-foreground">{t('bankRules.statementAnalysis.description')}</p>
+          <h3 data-context-help="rules.analysis" id="statement-analysis-title" className="text-lg font-semibold">{t('bankRules.analyzeStatement')}</h3>
+          <p data-context-help="rules.analysis" className="text-sm text-muted-foreground">{t('bankRules.statementAnalysis.description')}</p>
         </div>
-        <Button type="button" variant="outline" onClick={onClose}>{t('bankRules.statementAnalysis.back')}</Button>
+        <Button type="button" variant="outline" data-context-help="rules.analysisBack" onClick={onClose}>{t('bankRules.statementAnalysis.back')}</Button>
       </div>
       {loading && <p role="status">{t('bankRules.statementAnalysis.loading')}</p>}
       {error && <p role="alert" className="text-destructive">{t('bankRules.statementAnalysis.error')}</p>}
       {!loading && !error && statements.length === 0 && <p>{t('bankRules.statementAnalysis.empty')}</p>}
       {statements.length > 0 && <div className="flex flex-wrap items-start gap-2">
-        <details ref={selectorRef} className="min-w-64 rounded border bg-background px-2 py-2 text-sm">
+        <details data-context-help="rules.scope" ref={selectorRef} className="min-w-64 rounded border bg-background px-2 py-2 text-sm">
           <summary className="cursor-pointer">
             {t(selected.length === 0 ? 'bankRules.statementAnalysis.choose'
               : selected.length === statements.length && statements.length > 1 ? 'bankRules.statementAnalysis.all'
@@ -636,12 +636,12 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           <fieldset disabled={loading} className="mt-2 max-h-56 divide-y overflow-y-auto border-t">
             <legend className="sr-only">{t('bankRules.statementAnalysis.choose')}</legend>
             {statements.length > 1 && <label className="flex items-center gap-2 py-2 font-medium">
-              <input type="checkbox" className="size-4 accent-primary" checked={selected.length === statements.length}
+              <input type="checkbox" data-context-help="rules.selectMovement" className="size-4 accent-primary" checked={selected.length === statements.length}
                 onChange={e => { setSelected(e.target.checked ? statements.map(s => s.id) : []); setReport(null); setError(false); }} />
               {t('bankRules.statementAnalysis.all')}
             </label>}
             {statements.map(s => <label key={s.id} className="flex cursor-pointer items-center gap-2 py-2">
-              <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={selected.includes(s.id)}
+              <input type="checkbox" data-context-help="rules.selectGroupMovements" className="size-4 shrink-0 accent-primary" checked={selected.includes(s.id)}
                 onChange={e => {
                   const checked = e.target.checked;
                   setSelected(ids => checked ? [...ids, s.id] : ids.filter(id => id !== s.id));
@@ -652,7 +652,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
             </label>)}
           </fieldset>
         </details>
-        <Button type="button" disabled={loading || selected.length === 0} onClick={() => {
+        <Button type="button" data-context-help="rules.analyze" disabled={loading || selected.length === 0} onClick={() => {
           if (selectorRef.current) selectorRef.current.open = false;
           setReport(null);
           setLoading(true);
@@ -680,7 +680,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           {(['opening', 'closing'] as const).map(kind => (
             <div key={kind} className={kind === 'opening' ? 'col-start-2 row-start-1 space-y-1' : 'col-start-2 row-start-2 space-y-1'}>
               {report.balances.map(balance => (
-                <dl key={balance.bankAccountId} className="flex flex-wrap items-baseline justify-end gap-x-2 rounded-lg border bg-muted/30 px-3 py-2 sm:flex-nowrap sm:whitespace-nowrap">
+                <dl data-context-help="rules.bankBalances" key={balance.bankAccountId} className="flex flex-wrap items-baseline justify-end gap-x-2 rounded-lg border bg-muted/30 px-3 py-2 sm:flex-nowrap sm:whitespace-nowrap">
                   <dt className="text-xs font-medium text-muted-foreground">
                     {report.balances.length > 1 && <>{balance.accountName} · </>}
                     {t(kind === 'opening' ? 'bankRules.statementAnalysis.openingBalance' : 'bankRules.statementAnalysis.closingBalance')}
@@ -691,10 +691,16 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               ))}
             </div>
           ))}
-          <p id="statement-analysis-pending" className="col-start-1 row-start-2 font-semibold">
+          <p data-context-help="rules.pendingReview" id="statement-analysis-pending" className="col-start-1 row-start-2 font-semibold">
             {t('bankRules.statementAnalysis.pending')} ({report.results.filter(row => row.state === 'pending').length})
           </p>
         </div>
+        {report.summary && <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border bg-muted/30 px-4 py-3 text-sm" data-context-help="rules.groupSummary" data-testid="statement-group-summary">
+          <span data-context-help="rules.rulesSaved" className="font-semibold">{t('workflow.rulesCount').replace('{count}', String(report.summary.rulesCreated))}</span>
+          <span data-context-help="rules.groupCoverage">{t('workflow.groupsProgress').replace('{count}', String(report.summary.totalGroups - report.summary.pendingGroups)).replace('{total}', String(report.summary.totalGroups))}</span>
+          <span data-context-help="rules.groupsPending" className="font-semibold text-warning">{t('workflow.groupsPending').replace('{count}', String(report.summary.pendingGroups))}</span>
+          <span data-context-help="rules.assigned">{t('workflow.rulesProgress').replace('{count}', String(report.results.filter(row => row.state === 'categorized').length)).replace('{total}', String(report.results.filter(row => row.state !== 'ignored').length))}</span>
+        </div>}
         {entityGroups.map(([entity, { name, rows }]) => {
           const groupName = name ?? t('bankRules.statementAnalysis.ungrouped');
           const savedRows = rows.filter(row => row.state === 'categorized' && Boolean(row.account));
@@ -707,7 +713,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
             }
             const confirmedRole = rows[0]?.entity?.confirmedRole;
             return (
-              <details key={entity ?? 'ungrouped'} className="group rounded border">
+              <details data-context-help="rules.entity" key={entity ?? 'ungrouped'} className="group rounded border">
                 <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-t bg-orange-400 px-4 py-2 text-neutral-950 focus-visible:outline focus-visible:outline-2 [&::-webkit-details-marker]:hidden">
                   <span className="flex min-w-0 items-center gap-2 font-medium">
                     <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">▸</span>
@@ -798,7 +804,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
             {ruleDestinations.size > 0 && <span className="min-w-0 flex-1 text-sm font-semibold" data-testid="rule-destination-summary">
               {[...ruleDestinations].map(([label, count]) => <span className="block truncate" key={label} title={label}>{ruleDestinations.size > 1 ? `${count} × ` : ''}{label}</span>)}
             </span>}
-            <button type="button" className="ml-auto flex shrink-0 items-center gap-2 text-right focus-visible:outline focus-visible:outline-2" aria-expanded={!collapsed} data-testid="rule-summary-toggle"
+            <button type="button" className="ml-auto flex shrink-0 items-center gap-2 text-right focus-visible:outline focus-visible:outline-2" aria-expanded={!collapsed} data-context-help="rules.entity" data-testid="rule-summary-toggle"
               onClick={() => setSavedRuleGroups(previous => ({ ...previous, [entity]: !collapsed }))}>
               <span data-testid="rule-matched-count" className="flex gap-2 text-sm">
                 {activeCount > 0 && <span>{t(activeCount === 1 ? 'bankRules.statementAnalysis.ruleMatchedOne' : 'bankRules.statementAnalysis.ruleMatchedCount', { count: activeCount })}</span>}
@@ -809,7 +815,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               <span aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
             </button>
           </>;
-          return <section key={entity ?? 'ungrouped'} className="rounded border">
+          return <section data-context-help="rules.entity" data-help-region key={entity ?? 'ungrouped'} className="rounded border">
             {!showWorkBar && hasRuleSummary && <div className="flex min-w-0 items-center gap-3 rounded-t bg-orange-400 px-4 py-2 text-neutral-950" data-testid="rule-entity-header">
               <span className="min-w-0 max-w-[25%] truncate font-medium" title={groupName}>{groupName}</span>
               <div className="min-w-0 max-w-[30%]">{relationshipControl}</div>
@@ -819,13 +825,13 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
             <div className="grid grid-cols-2 items-center gap-2 rounded-t border-b bg-orange-400 px-4 py-2 text-neutral-950 dark:bg-orange-400 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]" data-testid={hasRuleSummary && showWorkBar ? 'rule-entity-header' : undefined}>
             <h4 className="flex min-w-0 items-center gap-2 font-medium">
               {(!hasRuleSummary || visibleReviewRows.length > 1) && <input
-                type="checkbox" className="size-4 shrink-0 accent-primary"
+                type="checkbox" data-context-help="rules.selectGroupMovements" className="size-4 shrink-0 accent-primary"
                 aria-label={hasRuleSummary ? t('bankRules.statementAnalysis.selectVisibleMovements') : t('bankRules.statementAnalysis.selectGroup', { group: groupName })}
                 checked={checkedCount === visibleReviewRows.length && visibleReviewRows.length > 0}
                 ref={input => { if (input) input.indeterminate = checkedCount > 0 && checkedCount < visibleReviewRows.length; }}
                 onChange={e => setRowsChecked(visibleReviewRows.map(row => row.id), e.target.checked)} />}
               <span className="min-w-0 truncate" title={groupName}>{groupName}{!hasRuleSummary && ` (${rows.length})`}</span>
-              {hasRuleSummary && pendingCount > 0 && <strong className="shrink-0 rounded bg-background px-2 py-0.5 text-xs text-foreground" data-testid="rule-pending-count">{t(pendingCount === 1 ? 'bankRules.statementAnalysis.rulePendingOne' : 'bankRules.statementAnalysis.rulePendingCount', { count: pendingCount })}</strong>}
+              {hasRuleSummary && pendingCount > 0 && <strong className="shrink-0 rounded bg-background px-2 py-0.5 text-xs text-foreground" data-context-help="rules.pendingReview" data-testid="rule-pending-count">{t(pendingCount === 1 ? 'bankRules.statementAnalysis.rulePendingOne' : 'bankRules.statementAnalysis.rulePendingCount', { count: pendingCount })}</strong>}
             </h4>
             {showWorkBar && relationshipControl}
             <PreviewAccountHelp key={helpKey} companyId={companyId} rows={checked} role={selectedRole} accounts={accounts} bulk={bulk} onCreated={account => {
@@ -849,7 +855,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               });
             }} />
             <Button type="button" size="sm" variant="secondary" disabled={!ready}
-              className="col-start-2 lg:col-start-4" onClick={() => {
+              data-context-help="rules.suggestRule" className="col-start-2 lg:col-start-4" onClick={() => {
                 if (draft && entity) onSuggestRule(draft, () => {
                   setSavedRuleGroups(previous => ({ ...previous, [entity]: true }));
                   setRowsChecked(examples.map(row => row.id), false);
@@ -865,10 +871,10 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
             {hasRuleSummary && showWorkBar && <div className="flex min-w-0 items-center gap-3 border-b bg-muted/30 px-4 py-2 text-sm">{ruleSummary}</div>}
             {hasRuleSummary && collapsed && pendingCount > 0 && checkedCount === 0 && <p className="px-4 py-2 text-xs text-muted-foreground">{t('bankRules.statementAnalysis.selectPendingHint')}</p>}
             {ready && !draft && rulePatternWarning === entity && <p role="status" className="px-4 py-2 text-sm text-muted-foreground">{t('bankRules.statementAnalysis.ruleSelectSimilar')}</p>}
-              <ul className="divide-y">{visibleReviewRows.map(row => <li key={row.id} data-selection-conflict={conflicts.has(row.id) || undefined} className={`grid grid-cols-[1rem_4rem_minmax(0,1fr)_7.5rem] items-center gap-3 px-4 py-2 text-sm lg:grid-cols-[1rem_4.5rem_minmax(0,1fr)_8.5rem_minmax(15rem,24rem)_10rem] ${conflicts.has(row.id) ? 'relative bg-red-500/10 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-red-500' : ''}`}>
+              <ul className="divide-y">{visibleReviewRows.map(row => <li data-context-help="rules.transaction" key={row.id} data-selection-conflict={conflicts.has(row.id) || undefined} className={`grid grid-cols-[1rem_4rem_minmax(0,1fr)_7.5rem] items-center gap-3 px-4 py-2 text-sm lg:grid-cols-[1rem_4.5rem_minmax(0,1fr)_8.5rem_minmax(15rem,24rem)_10rem] ${conflicts.has(row.id) ? 'relative bg-red-500/10 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-red-500' : ''}`}>
                 <input
                   type="checkbox"
-                  className="size-4 accent-primary"
+                  data-context-help="rules.selectMovement" className="size-4 accent-primary"
                   aria-label={t('bankRules.statementAnalysis.selectMovement', { date: date(row.date), description: row.description })}
                   checked={selectedRows.has(row.id)}
                   onChange={e => setRowsChecked([row.id], e.target.checked)}
@@ -881,7 +887,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
                     : row.state !== 'pending' && <span className="block text-muted-foreground">{t('bankRules.statementAnalysis.' + row.state)}{row.account && <> · {row.account}</>}{row.rule && <> · {row.rule}</>}</span>}
                 </span>
                 <span className="whitespace-nowrap text-right tabular-nums">{money(row.amount, row.currency)}</span>
-                <div className="col-start-3 min-w-0 lg:col-start-auto">
+                <div data-context-help="rules.formAccount" className="col-start-3 min-w-0 lg:col-start-auto">
                   {ruleIds.has(row.id) && <div className="min-w-0 text-sm" data-testid="rule-row-account">
                     <strong className="block break-words">{ruleAccountLabel(row)}</strong>
                     <span className="text-xs text-muted-foreground">{t('bankRules.statementAnalysis.ruleAccountNotApplied')}</span>
@@ -906,7 +912,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
 
                 </div>
                 <Button type="button" size="sm" variant="outline" className="w-full min-w-0"
-                  title={t(assigned[row.id] ? 'bankRules.statementAnalysis.assignedPreview' : 'bankRules.statementAnalysis.assign')}
+                  data-context-help="rules.assign" title={t(assigned[row.id] ? 'bankRules.statementAnalysis.assignedPreview' : 'bankRules.statementAnalysis.assign')}
                   disabled={!optionsFor(row).some(account => account.id === effectiveAccountId(row.id)) || !!assigned[row.id] || row.state !== 'pending'}
                   onClick={() => {
                     const accountId = effectiveAccountId(row.id);
@@ -917,7 +923,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               </li>)}</ul>
             {savedRows.length > 0 && (
               <details className="border-t">
-                <summary className="cursor-pointer bg-muted/40 px-4 py-2 text-sm font-medium hover:bg-muted">
+                <summary data-context-help="rules.savedMovements" className="cursor-pointer bg-muted/40 px-4 py-2 text-sm font-medium hover:bg-muted">
                   {t('bankRules.statementAnalysis.savedAssignmentDetail', { count: savedRows.length })}
                 </summary>
                 {renderSavedRows(savedRows)}

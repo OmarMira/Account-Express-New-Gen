@@ -1090,21 +1090,21 @@ export function BankRulesPage() {
 
   /* ─── Render ─── */
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-context-help="rules.heading" data-help-region>
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('bankRules.title')}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t('bankRules.rulesDescription')}</p>
+          <h2 data-context-help="rules.heading" className="text-2xl font-bold tracking-tight">{t('bankRules.title')}</h2>
+          <p data-context-help="rules.description" className="text-sm text-muted-foreground mt-1">{t('bankRules.rulesDescription')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {selectedInactive.length > 0 && (
-            <Button type="button" size="sm" variant="outline" disabled={bulkChanging} onClick={() => openBulkStatus(true)} className="border-green-700/50 bg-green-500/10 text-green-800 hover:bg-green-500/20 hover:text-green-900 dark:border-green-400/50 dark:text-green-300 dark:hover:text-green-200">
+            <Button type="button" size="sm" variant="outline" disabled={bulkChanging} data-context-help="rules.bulkActivate" onClick={() => openBulkStatus(true)} className="border-green-700/50 bg-green-500/10 text-green-800 hover:bg-green-500/20 hover:text-green-900 dark:border-green-400/50 dark:text-green-300 dark:hover:text-green-200">
               {t('bankRules.bulkActivate', { count: selectedInactive.length })}
             </Button>
           )}
           {selectedActive.length > 0 && (
-            <Button type="button" size="sm" variant="outline" disabled={bulkChanging} onClick={() => openBulkStatus(false)} className="border-amber-700/50 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 hover:text-amber-900 dark:border-amber-400/50 dark:text-amber-300 dark:hover:text-amber-200">
+            <Button type="button" size="sm" variant="outline" disabled={bulkChanging} data-context-help="rules.bulkDeactivate" onClick={() => openBulkStatus(false)} className="border-amber-700/50 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 hover:text-amber-900 dark:border-amber-400/50 dark:text-amber-300 dark:hover:text-amber-200">
               {t('bankRules.bulkDeactivate', { count: selectedActive.length })}
             </Button>
           )}
@@ -1112,7 +1112,7 @@ export function BankRulesPage() {
             <Button
               variant="destructive"
               size="sm"
-              onClick={() => setBulkDeleteDialogOpen(true)}
+              data-context-help="rules.bulkDelete" onClick={() => setBulkDeleteDialogOpen(true)}
               className="gap-2"
             >
               <Trash2 className="size-4" />
@@ -1123,7 +1123,7 @@ export function BankRulesPage() {
             <Button
               type="button"
               size="sm"
-              data-testid="analyze-statement-btn"
+              data-context-help="rules.analyze" data-testid="analyze-statement-btn"
               disabled={!activeCompany}
               onClick={() => setAnalysisOpen(true)}
               className="gap-2 bg-orange-400 text-neutral-950 hover:bg-orange-300 dark:bg-orange-400 dark:hover:bg-orange-300"
@@ -1134,6 +1134,7 @@ export function BankRulesPage() {
           )}
           <Button
             variant="outline"
+            data-context-help="rules.apply"
             size="sm"
             disabled={!activeCompany}
             onClick={() => {
@@ -1145,7 +1146,7 @@ export function BankRulesPage() {
             <Play className="size-4" />
             {t('bankRules.applyAll')}
           </Button>
-          <Button size="sm" onClick={handleCreate} className="gap-2">
+          <Button data-context-help="rules.create" size="sm" onClick={handleCreate} className="gap-2">
             <Plus className="size-4" />
             {t('bankRules.newRule')}
           </Button>
@@ -1179,18 +1180,18 @@ export function BankRulesPage() {
               <div className="flex size-14 items-center justify-center rounded-2xl bg-muted mb-4">
                 <Zap className="size-7 text-muted-foreground" />
               </div>
-              <p className="text-sm text-muted-foreground">{t('bankRules.noRules')}</p>
-              <Button size="sm" onClick={handleCreate} className="mt-4 gap-2">
+              <p data-context-help="rules.empty" className="text-sm text-muted-foreground">{t('bankRules.noRules')}</p>
+              <Button data-context-help="rules.create" size="sm" onClick={handleCreate} className="mt-4 gap-2">
                 <Plus className="size-4" />
                 {t('bankRules.newRule')}
               </Button>
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <Table className="min-w-max">
+              <Table data-context-help="rules.table" data-help-region className="min-w-max">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-10 pr-0">
+                    <TableHead data-context-help="rules.selectAll" className="w-10 pr-0">
                       <Checkbox
                         className="data-[state=unchecked]:border-muted-foreground/70"
                         checked={isAllSelected ? true : isSomeSelected ? 'indeterminate' : false}
@@ -1198,12 +1199,12 @@ export function BankRulesPage() {
                         aria-label={t('bankRules.selectAllAria')}
                       />
                     </TableHead>
-                    <SortableTableHead className="min-w-[320px] whitespace-normal" column="name" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.ruleName')} />
-                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="condition" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.condition')} />
-                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="account" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.assignToAccount')} />
-                    <SortableTableHead className="whitespace-nowrap min-w-[130px]" column="status" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('common.status')} />
-                    <SortableTableHead className="text-center whitespace-nowrap min-w-[130px]" column="matches" first="desc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.autoMatches')} />
-                    <TableHead className="text-right whitespace-nowrap min-w-[100px]">
+                    <SortableTableHead className="min-w-[320px] whitespace-normal" column="name" helpKey="rules.name" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.ruleName')} />
+                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="condition" helpKey="rules.condition" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.condition')} />
+                    <SortableTableHead className="min-w-[280px] whitespace-normal" column="account" helpKey="rules.account" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.assignToAccount')} />
+                    <SortableTableHead className="whitespace-nowrap min-w-[130px]" column="status" helpKey="rules.status" first="asc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('common.status')} />
+                    <SortableTableHead className="text-center whitespace-nowrap min-w-[130px]" column="matches" helpKey="rules.matches" first="desc" sort={displaySort.sort} toggle={displaySort.toggle} label={t('bankRules.autoMatches')} />
+                    <TableHead data-context-help="rules.actions" className="text-right whitespace-nowrap min-w-[100px]">
                       {t('common.actions')}
                     </TableHead>
                   </TableRow>
@@ -1212,10 +1213,11 @@ export function BankRulesPage() {
                   {displayRules.map((rule) => (
                     <TableRow
                       key={rule.id}
+                      data-context-help="rules.row" data-help-region
                       className={`${!rule.isActive ? 'opacity-60' : ''} cursor-pointer`}
                       onDoubleClick={() => handleEdit(rule)}
                     >
-                      <TableCell className="pr-0">
+                      <TableCell data-context-help="rules.selectOne" className="pr-0">
                         <Checkbox
                           className="data-[state=unchecked]:border-muted-foreground/70"
                           checked={selectedIds.includes(rule.id)}
@@ -1223,13 +1225,13 @@ export function BankRulesPage() {
                           aria-label={t('bankRules.selectRuleAria').replace('{name}', rule.name)}
                         />
                       </TableCell>
-                      <TableCell className="font-medium min-w-[320px] whitespace-normal">
+                      <TableCell data-context-help="rules.row" data-context-help-detail={t('contextHelp.ruleDetail', { name: rule.name, condition: getConditionDisplay(rule, t), account: rule.glAccount ? `${rule.glAccount.code} · ${rule.glAccount.name}` : t('contextHelp.noAccount'), status: t(rule.isActive ? 'common.active' : 'common.inactive'), matches: rule._matchCount ?? 0 })} className="font-medium min-w-[320px] whitespace-normal">
                         {rule.name}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground min-w-[280px] whitespace-normal">
+                      <TableCell data-context-help="rules.condition" data-context-help-detail={getConditionDisplay(rule, t)} className="text-sm text-muted-foreground min-w-[280px] whitespace-normal">
                         {getConditionDisplay(rule, t)}
                       </TableCell>
-                      <TableCell className="min-w-[280px] whitespace-normal">
+                      <TableCell data-context-help="rules.account" data-context-help-detail={rule.glAccount ? `${rule.glAccount.code} · ${rule.glAccount.name}` : t('contextHelp.noAccount')} className="min-w-[280px] whitespace-normal">
                         <span className="flex items-center gap-2">
                           {rule.glAccount ? (
                             <>
@@ -1243,7 +1245,7 @@ export function BankRulesPage() {
                           )}
                         </span>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap">
+                      <TableCell data-context-help="rules.status" data-context-help-detail={t(rule.isActive ? 'common.active' : 'common.inactive')} className="whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <Switch
                             checked={rule.isActive}
@@ -1258,25 +1260,25 @@ export function BankRulesPage() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell data-context-help="rules.matches" data-context-help-detail={String(rule._matchCount ?? 0)} className="text-center">
                         <Badge variant="secondary" className="font-mono">
                           {rule._matchCount}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell data-context-help="rules.actions" className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
                             className="size-8"
-                            onClick={() => handleEdit(rule)}
+                            data-context-help="rules.edit" aria-label={t('bankRules.editRule')} onClick={() => handleEdit(rule)}
                           >
                             <Pencil className="size-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-8 text-destructive hover:text-destructive"
+                            data-context-help="rules.delete" className="size-8 text-destructive hover:text-destructive"
                             onClick={() => {
                               setDeletingRule(rule);
                               setDeleteDialogOpen(true);
@@ -1302,7 +1304,7 @@ export function BankRulesPage() {
 
       {/* Create/Edit Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="grid-cols-[minmax(0,1fr)] p-4 sm:p-6 sm:max-w-[680px] max-h-[90vh] min-w-0 overflow-y-auto">
+        <DialogContent data-context-help="rules.form" className="grid-cols-[minmax(0,1fr)] p-4 sm:p-6 sm:max-w-[680px] max-h-[90vh] min-w-0 overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingRule ? t('bankRules.editRule') : t('bankRules.newRule')}
@@ -1320,9 +1322,9 @@ export function BankRulesPage() {
             </div>}
             {/* Name */}
             <div className="space-y-2">
-              <Label htmlFor="rule-name">{t('bankRules.ruleName')}</Label>
+              <Label data-context-help="rules.formName" htmlFor="rule-name">{t('bankRules.ruleName')}</Label>
               <Input
-                id="rule-name"
+                data-context-help="rules.formName" id="rule-name"
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder={t('bankRules.ruleNamePlaceholder')}
@@ -1332,12 +1334,12 @@ export function BankRulesPage() {
             {/* Condition Type + Value */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>{t('bankRules.conditionType')}</Label>
+                <Label data-context-help="rules.formType">{t('bankRules.conditionType')}</Label>
                 <Select
                   value={form.conditionType}
                   onValueChange={(v) => setForm((f) => ({ ...f, conditionType: v }))}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger data-context-help="rules.formType">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1350,9 +1352,9 @@ export function BankRulesPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>{t('bankRules.conditionValue')}</Label>
+                <Label data-context-help="rules.formValue">{t('bankRules.conditionValue')}</Label>
                 <Input
-                  value={form.conditionValue}
+                  data-context-help="rules.formValue" value={form.conditionValue}
                   onChange={(e) => setForm((f) => ({ ...f, conditionValue: e.target.value }))}
                   placeholder={isAmountConditionType(form.conditionType) ? '1000' : 'WALMART'}
                 />
@@ -1374,12 +1376,12 @@ export function BankRulesPage() {
 
             {/* Direction */}
             <div className="space-y-2">
-              <Label>{t('bankRules.direction')}</Label>
+              <Label data-context-help="rules.direction">{t('bankRules.direction')}</Label>
               <Select
                 value={form.transactionDirection}
                 onValueChange={(v) => setForm((f) => ({ ...f, transactionDirection: v }))}
               >
-                <SelectTrigger>
+                <SelectTrigger data-context-help="rules.direction">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1400,7 +1402,7 @@ export function BankRulesPage() {
             {form.transactionDirection === 'any' ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>{t('bankRules.debitAccount')}</Label>
+                  <Label data-context-help="rules.formAccount">{t('bankRules.debitAccount')}</Label>
                   <AccountSelector
                     accounts={accounts}
                     value={effectiveAccounts.debit}
@@ -1409,7 +1411,7 @@ export function BankRulesPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t('bankRules.creditAccount')}</Label>
+                  <Label data-context-help="rules.formAccount">{t('bankRules.creditAccount')}</Label>
                   <AccountSelector
                     accounts={accounts}
                     value={effectiveAccounts.credit}
@@ -1455,12 +1457,12 @@ export function BankRulesPage() {
             {/* Priority */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>{t('bankRules.priority')} (0-20)</Label>
+                <Label data-context-help="rules.priority">{t('bankRules.priority')} (0-20)</Label>
                 <Input
                   type="number"
                   min={0}
                   max={20}
-                  value={form.priority}
+                  data-context-help="rules.priority" value={form.priority}
                   onChange={(e) => {
                     const v = parseInt(e.target.value, 10);
                     if (!isNaN(v) && v >= 0 && v <= 20) {
@@ -1473,7 +1475,7 @@ export function BankRulesPage() {
                 <Label>{t('common.status')}</Label>
                 <div className="flex items-center gap-2 h-9">
                   <Switch
-                    checked={form.isActive}
+                    data-context-help="rules.status" checked={form.isActive}
                     onCheckedChange={(v) => setForm((f) => ({ ...f, isActive: v }))}
                   />
                   <span className="text-sm text-muted-foreground">
@@ -1485,7 +1487,7 @@ export function BankRulesPage() {
 
             {/* Condition Preview — the real answer for this draft: the count is
                 the primary content, the sentence stays as plain-language detail. */}
-            <Card className="bg-muted/50 border-dashed">
+            <Card data-context-help="rules.preview" className="bg-muted/50 border-dashed">
               <CardContent className="p-3 space-y-2">
                 <p className="text-xs text-muted-foreground">
                   {t('bankRules.conditionPreview')}
@@ -1537,11 +1539,11 @@ export function BankRulesPage() {
 
           <DialogFooter>
             {scopedEdit && <p className="mr-auto text-xs text-muted-foreground sm:max-w-sm" role="status">{t('bankRules.scopedEditHint')}</p>}
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+            <Button variant="outline" data-context-help="rules.cancel" onClick={() => setModalOpen(false)}>
               {t('common.cancel')}
             </Button>
             <Button
-              onClick={handleSave}
+              data-context-help="rules.save" onClick={handleSave}
               disabled={
                 saving ||
                 !form.name.trim() ||
@@ -1576,7 +1578,7 @@ export function BankRulesPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              data-context-help="rules.delete" onClick={handleDelete}
               disabled={deleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -1621,7 +1623,7 @@ export function BankRulesPage() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleBulkDelete}
+              data-context-help="rules.bulkDelete" onClick={handleBulkDelete}
               disabled={bulkDeleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -1640,7 +1642,7 @@ export function BankRulesPage() {
           setApplyDialogOpen(open);
         }}
       >
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent data-context-help="rules.confirmation" className="sm:max-w-[500px]">
           {/* ── loading ── */}
           {applyState.view === 'loading' && (
             <div className="flex flex-col items-center justify-center py-8 gap-3">
@@ -1717,10 +1719,10 @@ export function BankRulesPage() {
                 )}
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={handleCancelApplyAll}>
+                <Button variant="outline" data-context-help="rules.cancel" onClick={handleCancelApplyAll}>
                   {t('common.cancel')}
                 </Button>
-                <Button onClick={handleConfirmApplyAll} className="gap-2">
+                <Button data-context-help="rules.confirmation" onClick={handleConfirmApplyAll} className="gap-2">
                   <Zap className="size-4" />
                   {t('common.confirm')}
                 </Button>
@@ -1869,7 +1871,7 @@ export function BankRulesPage() {
                 <p className="text-sm text-muted-foreground">{applyState.data.warning}</p>
               )}
               <DialogFooter>
-                <Button onClick={handleCancelApplyAll}>
+                <Button data-context-help="rules.cancel" onClick={handleCancelApplyAll}>
                   {applyState.data.matched === 0 ? t('common.close') : t('common.confirm')}
                 </Button>
               </DialogFooter>
@@ -1897,7 +1899,7 @@ export function BankRulesPage() {
                 </CardContent>
               </Card>
               <DialogFooter>
-                <Button onClick={handleCancelApplyAll}>{t('common.close')}</Button>
+                <Button data-context-help="rules.cancel" onClick={handleCancelApplyAll}>{t('common.close')}</Button>
               </DialogFooter>
             </>
           )}

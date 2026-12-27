@@ -87,6 +87,7 @@ export function AccountTreeRow({
           aria-label={onSelectAccount ? [account.code, account.name, isSelected && t('accounts.selectionActive')].filter(Boolean).join(' · ') : undefined}
           aria-keyshortcuts={isSelected ? 'Insert Enter Delete' : undefined}
           data-selected={isSelected || undefined}
+          data-context-help="accounts.row" data-context-help-detail={`${account.code} · ${account.name} · ${t(`accounts.${account.accountType}`)}`}
           onClick={onSelectAccount ? (event) => {
             if ((event.target as HTMLElement).closest('button, a, input')) return;
             event.currentTarget.focus();
@@ -126,7 +127,7 @@ export function AccountTreeRow({
           <div className="shrink-0 w-6">
             {hasChildren ? (
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="icon" className="size-6 p-0">
+                <Button data-context-help="accounts.expand" variant="ghost" size="icon" className="size-6 p-0">
                   {isExpanded ? (
                     <ChevronDown className="size-3.5 text-muted-foreground" />
                   ) : (
@@ -152,6 +153,7 @@ export function AccountTreeRow({
 
           {/* Code */}
           <span
+            data-context-help="accounts.code" data-context-help-detail={account.code}
             className={cn(
               'font-mono text-sm font-semibold min-w-[60px] shrink-0',
               CODE_COLORS[config.key] ?? 'text-muted-foreground',
@@ -162,21 +164,22 @@ export function AccountTreeRow({
 
           {/* Name */}
           <span
+            data-context-help="accounts.name" data-context-help-detail={account.name}
             className={cn('flex-1 truncate', isRoot ? 'font-semibold' : 'font-medium text-sm')}
           >
             {account.isSystem && (
-              <Lock className="inline size-3 mr-1 text-warning" aria-label="System account" />
+              <Lock data-context-help="accounts.system" className="inline size-3 mr-1 text-warning" aria-label="System account" />
             )}
             {account.name}
           </span>
 
           {/* Balance / Importe */}
-          <span className="font-mono text-sm text-right min-w-[90px] hidden sm:inline mr-2 text-muted-foreground">
+          <span data-context-help="accounts.balance" data-context-help-detail={fmtCurrency(account.balance ?? 0)} className="font-mono text-sm text-right min-w-[90px] hidden sm:inline mr-2 text-muted-foreground">
             {fmtCurrency(account.balance ?? 0)}
           </span>
 
           {/* Account Type */}
-          <span className="hidden md:inline mr-2">
+          <span data-context-help="accounts.accountType" data-context-help-detail={t(`accounts.${account.accountType}`)} className="hidden md:inline mr-2">
             <Badge
               variant="outline"
               className={cn(
@@ -192,7 +195,7 @@ export function AccountTreeRow({
 
           {/* Status badge */}
           {!account.isActive && (
-            <div className="shrink-0 hidden sm:block mr-2">
+            <div data-context-help="accounts.inactive" className="shrink-0 hidden sm:block mr-2">
               <Badge
                 variant="secondary"
                 className="text-[10px] px-1.5 py-0 bg-muted text-muted-foreground"
@@ -217,6 +220,8 @@ export function AccountTreeRow({
                 e.stopPropagation();
                 onToggleActive(account);
               }}
+              data-context-help={account.isActive ? "accounts.deactivate" : "accounts.activate"}
+              data-context-help-detail={`${account.code} · ${account.name}`}
               title={account.isActive ? t('accounts.deactivate') : t('accounts.activate')}
             >
               {account.isActive ? (
@@ -229,6 +234,7 @@ export function AccountTreeRow({
               variant="ghost"
               size="icon"
               className="size-7"
+              data-context-help="accounts.edit" data-context-help-detail={`${account.code} · ${account.name}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenEdit(account);
@@ -249,6 +255,7 @@ export function AccountTreeRow({
                 e.stopPropagation();
                 onDeleteClick(account);
               }}
+              data-context-help={account.isSystem ? "accounts.system" : "accounts.delete"} data-context-help-detail={`${account.code} · ${account.name}`}
               title={account.isSystem ? 'System account' : t('common.delete')}
             >
               <Trash2 className="size-3.5" />

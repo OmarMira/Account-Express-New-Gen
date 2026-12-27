@@ -394,14 +394,14 @@ export default function AdminCompaniesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-6 bg-card text-card-foreground rounded-2xl border shadow-sm">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+          <h1 data-context-help="adminCompanies.heading" className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
             <Building2 className="size-8 text-primary-text animate-pulse" />
             {t('adminCompanies.title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">{t('adminCompanies.subtitle')}</p>
         </div>
         <Button
-          onClick={handleOpenCreate}
+          data-context-help="settings.newCompany" onClick={handleOpenCreate}
           className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-lg shadow-indigo-500/20 transition-all gap-2 self-start sm:self-center"
         >
           <Plus className="size-5" />
@@ -457,13 +457,13 @@ export default function AdminCompaniesPage() {
                 <Input
                   type="email"
                   autoComplete="email"
-                  value={restoreEmail}
+                  data-context-help="settings.email" value={restoreEmail}
                   aria-label={t('adminCompanies.restoreOwnerEmailLabel')}
                   placeholder={t('adminCompanies.restoreOwnerEmailLabel')}
                   onChange={(e) => setRestoreEmail(e.target.value)}
                 />
                 <Input
-                  value={restoreCompany}
+                  data-context-help="settings.company" value={restoreCompany}
                   aria-label={t('adminCompanies.restoreCompanyNameLabel')}
                   placeholder={t('adminCompanies.restoreCompanyNameLabel')}
                   onChange={(e) => setRestoreCompany(e.target.value)}
@@ -471,7 +471,7 @@ export default function AdminCompaniesPage() {
                 <Input
                   type="password"
                   autoComplete="current-password"
-                  value={restorePassword}
+                  data-context-help="settings.password" value={restorePassword}
                   aria-label={t('adminCompanies.restoreOwnerPasswordLabel')}
                   placeholder={t('adminCompanies.restoreOwnerPasswordLabel')}
                   onChange={(e) => setRestorePassword(e.target.value)}
@@ -480,7 +480,7 @@ export default function AdminCompaniesPage() {
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">{t('adminCompanies.restoreCodeSent')}</p>
                     <Input
-                      value={restoreToken}
+                      data-context-help="settings.token" value={restoreToken}
                       aria-label={t('adminCompanies.restoreCodeLabel')}
                       placeholder={t('adminCompanies.restoreCodeLabel')}
                       onChange={(e) => setRestoreToken(e.target.value)}
@@ -497,7 +497,7 @@ export default function AdminCompaniesPage() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    onClick={() => void submitRestore(restoreStage === 'token' ? 'complete' : 'challenge')}
+                    data-context-help="adminCompanies.restore" onClick={() => void submitRestore(restoreStage === 'token' ? 'complete' : 'challenge')}
                     disabled={
                       restoreBusy ||
                       !restoreFile ||
@@ -541,7 +541,7 @@ export default function AdminCompaniesPage() {
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
         <Input
           placeholder={t('adminCompanies.searchPlaceholder')}
-          value={searchQuery}
+          data-context-help="adminCompanies.search" value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-11 rounded-xl bg-card border-input text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-ring"
         />
@@ -580,7 +580,7 @@ export default function AdminCompaniesPage() {
                         )}
                       </div>
                       <div>
-                        <h3 className="font-bold text-lg text-foreground group-hover:text-primary-text transition-colors leading-snug">
+                        <h3 data-context-help="adminCompanies.card" data-context-help-detail={company.legalName} className="font-bold text-lg text-foreground group-hover:text-primary-text transition-colors leading-snug">
                           {company.legalName}
                         </h3>
                         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
@@ -644,7 +644,7 @@ export default function AdminCompaniesPage() {
                       variant="ghost"
                       size="icon"
                       className="size-9 text-muted-foreground hover:text-primary-text hover:bg-primary/15 rounded-lg transition-colors"
-                      onClick={() => handleOpenEdit(company)}
+                      data-context-help="adminCompanies.edit" onClick={() => handleOpenEdit(company)}
                       title="Editar"
                     >
                       <Pencil className="size-4.5" />
@@ -653,7 +653,7 @@ export default function AdminCompaniesPage() {
                       variant="ghost"
                       size="icon"
                       className="size-9 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
-                      onClick={() => setDeleteTarget(company)}
+                      data-context-help="adminCompanies.delete" onClick={() => setDeleteTarget(company)}
                       title="Eliminar"
                     >
                       <Trash2 className="size-4.5" />
@@ -662,7 +662,7 @@ export default function AdminCompaniesPage() {
                       variant="ghost"
                       size="icon"
                       className="size-9 text-primary-text hover:text-white hover:bg-primary rounded-lg transition-colors"
-                      onClick={() => {
+                      data-context-help="adminCompanies.access" onClick={() => {
                         setAdminSelectedCompanyId(company.id);
                         setCurrentView('admin-company-detail');
                       }}
@@ -686,7 +686,7 @@ export default function AdminCompaniesPage() {
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="bg-card text-card-foreground border border-border rounded-2xl max-w-xl shadow-2xl overflow-y-auto max-h-[90vh]">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-primary-text">
+            <DialogTitle data-context-help="adminCompanies.edit" className="text-xl font-bold flex items-center gap-2 text-primary-text">
               <Building2 className="size-6" />
               {editingCompany ? t('adminCompanies.editTitle') : t('adminCompanies.newTitle')}
             </DialogTitle>
@@ -749,7 +749,7 @@ export default function AdminCompaniesPage() {
                 </Label>
                 <Input
                   required
-                  value={formData.legalName}
+                  data-context-help="settings.legal" value={formData.legalName}
                   onChange={(e) => setFormData({ ...formData, legalName: e.target.value })}
                   placeholder={t('adminCompanies.placeholderLegalName')}
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -760,7 +760,7 @@ export default function AdminCompaniesPage() {
                   {t('adminCompanies.labelTaxId')}
                 </Label>
                 <Input
-                  value={formData.taxId}
+                  data-context-help="settings.tax" value={formData.taxId}
                   onChange={(e) => setFormData({ ...formData, taxId: e.target.value })}
                   placeholder={t('adminCompanies.placeholderTaxId')}
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -772,7 +772,7 @@ export default function AdminCompaniesPage() {
                 </Label>
                 <Input
                   type="email"
-                  value={formData.email}
+                  data-context-help="settings.email" value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder={t('adminCompanies.placeholderEmail')}
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -783,7 +783,7 @@ export default function AdminCompaniesPage() {
                   {t('adminCompanies.labelPhone')}
                 </Label>
                 <Input
-                  value={formData.phone}
+                  data-context-help="settings.phone" value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder={t('adminCompanies.placeholderPhone')}
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -829,7 +829,7 @@ export default function AdminCompaniesPage() {
                   Suite / Oficina / Unidad (Opcional)
                 </Label>
                 <Input
-                  value={formData.streetLine2}
+                  data-context-help="settings.address" value={formData.streetLine2}
                   onChange={(e) => setFormData({ ...formData, streetLine2: e.target.value })}
                   placeholder="Apt 2B"
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -840,7 +840,7 @@ export default function AdminCompaniesPage() {
                   Ciudad / Localidad
                 </Label>
                 <Input
-                  value={formData.city}
+                  data-context-help="settings.address" value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                   placeholder="Miami"
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -851,7 +851,7 @@ export default function AdminCompaniesPage() {
                   Estado
                 </Label>
                 <select
-                  value={formData.state}
+                  data-context-help="settings.address" value={formData.state}
                   onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                   className="flex h-9 w-full rounded-xl border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background"
                 >
@@ -868,7 +868,7 @@ export default function AdminCompaniesPage() {
                   Código Postal (ZIP Code)
                 </Label>
                 <Input
-                  value={formData.zipCode}
+                  data-context-help="settings.address" value={formData.zipCode}
                   onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
                   placeholder="33101"
                   className="bg-card border-input text-foreground placeholder-muted-foreground rounded-xl focus:ring-ring"
@@ -881,7 +881,7 @@ export default function AdminCompaniesPage() {
                 <input
                   type="checkbox"
                   id="isActiveCheck"
-                  checked={formData.isActive}
+                  data-context-help="settings.status" checked={formData.isActive}
                   onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                   className="size-4 rounded border-input bg-card text-primary-text focus:ring-ring cursor-pointer"
                 />
@@ -897,13 +897,13 @@ export default function AdminCompaniesPage() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setModalOpen(false)}
+                data-context-help="settings.cancel" onClick={() => setModalOpen(false)}
                 className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl"
               >
                 {t('adminCompanies.cancelBtn')}
               </Button>
               <Button
-                type="submit"
+                data-context-help="settings.save" type="submit"
                 disabled={submitting}
                 className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/20"
               >
@@ -918,7 +918,7 @@ export default function AdminCompaniesPage() {
       <Dialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <DialogContent className="bg-card text-card-foreground border border-border rounded-2xl max-w-md shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-rose-600 dark:text-rose-400">
+            <DialogTitle data-context-help="adminCompanies.delete" className="text-xl font-bold flex items-center gap-2 text-rose-600 dark:text-rose-400">
               <ShieldAlert className="size-6 text-rose-600 animate-bounce" />
               {t('adminCompanies.deleteTitle')}
             </DialogTitle>
@@ -933,7 +933,7 @@ export default function AdminCompaniesPage() {
             <Button
               type="button"
               variant="ghost"
-              onClick={() => setDeleteTarget(null)}
+              data-context-help="settings.cancel" onClick={() => setDeleteTarget(null)}
               className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-xl"
             >
               {t('adminCompanies.cancelBtn')}
@@ -941,7 +941,7 @@ export default function AdminCompaniesPage() {
             <Button
               type="button"
               disabled={deleting}
-              onClick={executeDelete}
+              data-context-help="adminCompanies.delete" onClick={executeDelete}
               className="bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/20"
             >
               {deleting ? t('adminCompanies.deletingBtn') : t('adminCompanies.deleteBtn')}

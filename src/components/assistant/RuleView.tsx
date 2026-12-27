@@ -215,7 +215,7 @@ export function RuleView({
                     </Label>
                     <Input
                       id="parsed-rule-name"
-                      value={parsedRule.name}
+                      data-context-help="rules.formName" value={parsedRule.name}
                       onChange={(e) => setParsedRule({ ...parsedRule, name: e.target.value })}
                       className="bg-card/40 border-white/10 text-white text-xs h-8 focus:ring-ring/50"
                     />
@@ -232,7 +232,7 @@ export function RuleView({
                         setParsedRule({ ...parsedRule, transactionDirection: val })
                       }
                     >
-                      <SelectTrigger className="bg-card/40 border-white/10 text-white text-xs h-8">
+                      <SelectTrigger data-context-help="assistant.rule" className="bg-card/40 border-white/10 text-white text-xs h-8">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="bg-card border-white/10 text-white text-xs">
@@ -261,7 +261,7 @@ export function RuleView({
                             setParsedRule({ ...parsedRule, conditions: updated });
                           }}
                         >
-                          <SelectTrigger className="bg-card/40 border-white/10 text-white text-xs h-8">
+                          <SelectTrigger data-context-help="assistant.rule" className="bg-card/40 border-white/10 text-white text-xs h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent className="bg-card border-white/10 text-white text-xs">
@@ -279,7 +279,7 @@ export function RuleView({
                           Condición {parsedRule.conditions.length > 1 ? i + 1 : ''} (Valor)
                         </Label>
                         <Input
-                          value={c.value}
+                          data-context-help="rules.formValue" value={c.value}
                           onChange={(e) => {
                             const updated = [...parsedRule.conditions];
                             updated[i] = { ...updated[i], value: e.target.value };
@@ -318,7 +318,7 @@ export function RuleView({
                                 setParsedRule({ ...parsedRule, glAccountName: val })
                               }
                             >
-                              <SelectTrigger className="bg-card/40 border-white/10 text-white text-xs h-8">
+                              <SelectTrigger data-context-help="assistant.rule" className="bg-card/40 border-white/10 text-white text-xs h-8">
                                 <SelectValue placeholder="Seleccionar cuenta..." />
                               </SelectTrigger>
                               <SelectContent className="bg-card border-white/10 text-white text-xs max-h-60 overflow-y-auto">
@@ -346,7 +346,7 @@ export function RuleView({
                                 setParsedRule({ ...parsedRule, debitGlAccountName: val })
                               }
                             >
-                              <SelectTrigger className="bg-card/40 border-white/10 text-white text-xs h-8">
+                              <SelectTrigger data-context-help="assistant.rule" className="bg-card/40 border-white/10 text-white text-xs h-8">
                                 <SelectValue placeholder="Seleccionar cuenta de débito..." />
                               </SelectTrigger>
                               <SelectContent className="bg-card border-white/10 text-white text-xs max-h-60 overflow-y-auto">
@@ -374,7 +374,7 @@ export function RuleView({
                                 setParsedRule({ ...parsedRule, creditGlAccountName: val })
                               }
                             >
-                              <SelectTrigger className="bg-card/40 border-white/10 text-white text-xs h-8">
+                              <SelectTrigger data-context-help="assistant.rule" className="bg-card/40 border-white/10 text-white text-xs h-8">
                                 <SelectValue placeholder="Seleccionar cuenta de crédito..." />
                               </SelectTrigger>
                               <SelectContent className="bg-card border-white/10 text-white text-xs max-h-60 overflow-y-auto">
@@ -407,7 +407,7 @@ export function RuleView({
                       type="number"
                       min={0}
                       max={20}
-                      value={parsedRule.priority}
+                      data-context-help="rules.priority" value={parsedRule.priority}
                       onChange={(e) => {
                         const val = parseInt(e.target.value, 10);
                         if (!isNaN(val)) {
@@ -447,7 +447,7 @@ export function RuleView({
 
                 <div className="border-t border-white/10 px-4 py-3">
                   <Button
-                    onClick={handleSaveRule}
+                    data-context-help="assistant.saveRule" onClick={handleSaveRule}
                     disabled={isLoading}
                     className="w-full bg-success hover:bg-success/90 text-white"
                   >
@@ -503,15 +503,15 @@ export function RuleView({
               <p className="text-sm text-success-text">✅ Regla aplicada correctamente.</p>
             ) : (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={onReviewPreview} disabled={reviewLoading}>
+                <Button size="sm" variant="outline" data-context-help="rules.preview" onClick={onReviewPreview} disabled={reviewLoading}>
                   {reviewLoading ? <Loader2 className="size-4 animate-spin mr-1" /> : <Eye className="size-4 mr-1" />}
                   Vista previa
                 </Button>
-                <Button size="sm" variant="outline" onClick={onReviewActivate} disabled={reviewLoading || reviewActivated}>
+                <Button size="sm" variant="outline" data-context-help="assistant.activate" onClick={onReviewActivate} disabled={reviewLoading || reviewActivated}>
                   {reviewLoading ? <Loader2 className="size-4 animate-spin mr-1" /> : <Zap className="size-4 mr-1" />}
                   {reviewActivated ? 'Activada' : 'Activar'}
                 </Button>
-                <Button size="sm" className="bg-success hover:bg-success/90 text-white" onClick={onReviewApply} disabled={reviewLoading || !reviewActivated || !reviewPreview}>
+                <Button size="sm" className="bg-success hover:bg-success/90 text-white" data-context-help="assistant.apply" onClick={onReviewApply} disabled={reviewLoading || !reviewActivated || !reviewPreview}>
                   {reviewLoading ? <Loader2 className="size-4 animate-spin mr-1" /> : <CheckCircle className="size-4 mr-1" />}
                   Aplicar
                 </Button>
@@ -528,7 +528,7 @@ export function RuleView({
                             onValueChange={(val) => onReviewPeriodChange(val === 'all' ? null : val)}
                             disabled={reviewLoading}
                           >
-                            <SelectTrigger className="h-7 w-auto gap-1 bg-card/40 border-white/10 text-white text-xs">
+                            <SelectTrigger data-context-help="assistant.period" className="h-7 w-auto gap-1 bg-card/40 border-white/10 text-white text-xs">
                               <SelectValue placeholder="Período" />
                             </SelectTrigger>
                             <SelectContent className="bg-card border-white/10 text-white text-xs max-h-60 overflow-y-auto">
@@ -619,7 +619,7 @@ export function RuleView({
           <div className="flex-1 relative">
             <textarea
               ref={ruleInputRef}
-              value={ruleInput}
+              data-context-help="assistant.message" value={ruleInput}
               onChange={(e) => setRuleInput(e.target.value)}
               onKeyDown={handleRuleKeyDown}
               placeholder={
@@ -636,7 +636,7 @@ export function RuleView({
             />
             <Button
               size="icon"
-              onClick={handleRuleSubmit}
+              data-context-help="assistant.send" onClick={handleRuleSubmit}
               disabled={!ruleInput.trim() || isLoading}
               className="absolute right-2 bottom-2 size-8 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-30 text-white"
             >

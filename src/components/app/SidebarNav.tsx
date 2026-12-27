@@ -16,6 +16,7 @@ import { useAuthStore, type ViewName } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
 import { useNavEntitlements } from '@/hooks/use-nav-entitlements';
 import { resolveNavRenderDecision } from '@/lib/nav-entitlements';
+import { HelpNavButton } from '@/components/app/ContextualHelp';
 
 export function SidebarNav({
   onNavigate,
@@ -51,6 +52,7 @@ export function SidebarNav({
         <Tooltip>
           <TooltipTrigger asChild>
             <button
+              data-context-help="translated" data-context-help-title-key="common.appName" data-context-help-body-key="sidebar.logoTooltip"
               onClick={onOpenWorkflow}
               className="flex h-14 w-full items-center gap-2 px-4 hover:bg-accent/50 transition-colors text-left focus:outline-hidden cursor-pointer"
             >
@@ -84,6 +86,7 @@ export function SidebarNav({
                 <Tooltip key={item.view}>
                   <TooltipTrigger asChild>
                     <button
+                      data-context-help="translated" data-context-help-title-key={item.labelKey} data-context-help-body-key={item.tooltipKey}
                       onClick={itemDisabled ? undefined : () => handleNav(item.view)}
                       disabled={itemDisabled}
                       aria-disabled={itemDisabled}
@@ -115,8 +118,9 @@ export function SidebarNav({
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                data-context-help="translated" data-context-help-title-key="aiAssistant.title" data-context-help-body-key="sidebar.aiAssistantTooltip"
                 onClick={() => useAuthStore.getState().setAiAssistantOpen(true)}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-purple-500/10 hover:text-purple-500 transition-colors"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
               >
                 <Sparkles aria-hidden="true" className="size-4 shrink-0" />
                 {t('aiAssistant.title')}
@@ -126,9 +130,11 @@ export function SidebarNav({
               <p>{t('sidebar.aiAssistantTooltip')}</p>
             </TooltipContent>
           </Tooltip>
+          <HelpNavButton />
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                data-context-help="translated" data-context-help-title-key={settingsItem.labelKey} data-context-help-body-key={settingsItem.tooltipKey}
                 onClick={() => handleNav('settings')}
                 aria-current={pathname === '/' && currentView === 'settings' ? 'page' : undefined}
                 className={cn(
@@ -149,6 +155,7 @@ export function SidebarNav({
           <Tooltip>
             <TooltipTrigger asChild>
               <button
+                data-context-help="translated" data-context-help-title-key="auth.logout" data-context-help-body-key="sidebar.logoutTooltip"
                 onClick={() => {
                   fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
                   useAuthStore.getState().logout();

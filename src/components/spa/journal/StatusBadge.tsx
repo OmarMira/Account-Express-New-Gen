@@ -26,7 +26,7 @@ export function StatusBadge({ status }: { status: string }) {
 
   const c = config[status] ?? config.draft;
   return (
-    <Badge variant="outline" className={cn('text-xs font-medium', c.className)}>
+    <Badge data-context-help={status === "posted" ? "journal.posted" : status === "void" ? "journal.void" : "journal.draft"} variant="outline" className={cn('text-xs font-medium', c.className)}>
       {c.label}
     </Badge>
   );

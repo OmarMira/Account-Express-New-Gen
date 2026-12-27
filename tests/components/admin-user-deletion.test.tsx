@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 import AdminUsersPage from '@/components/spa/admin/AdminUsersPage';
 import { useLanguageStore } from '@/store/language-store';
 const mocks = vi.hoisted(() => ({ logout: vi.fn(), toast: vi.fn() }));
@@ -28,6 +29,22 @@ async function confirm() {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sí, Eliminar Usuario' }));
     return dialog;
 }
+it('F1 blocks opening and confirming global user deletion', async () => {
+    vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+    render(<ContextualHelpProvider available scope="adminUsers"><HelpNavButton/><AdminUsersPage/></ContextualHelpProvider>);
+    const deleteBtn=await screen.findByRole('button',{name:'Eliminar'});
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(deleteBtn);
+    expect(screen.getByTestId('context-help-popover').textContent).toContain('Eliminar usuario');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(deleteBtn);
+    const dialog=await screen.findByRole('dialog');
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(dialog.querySelector('[data-context-help="adminUsers.delete"][type="button"]') ?? within(dialog).getByRole('button',{name:'Sí, Eliminar Usuario'}));
+    expect(fetchMock.mock.calls.filter(([,init])=>init?.method==='DELETE')).toHaveLength(0);
+    fireEvent.keyDown(window,{key:'Escape'});
+  });
 it('replaces a blocked confirmation with a reason and one acknowledge button, never another destructive confirmation', async () => {
     const dialog = await confirm();
     await within(dialog).findByRole('heading', { name: 'No se puede eliminar este usuario' });

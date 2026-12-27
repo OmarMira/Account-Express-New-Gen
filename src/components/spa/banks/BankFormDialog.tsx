@@ -93,7 +93,7 @@ export function BankFormDialog({
     >
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>
+          <DialogTitle data-context-help="banks.new">
             {editingAccount ? t('banks.editBankAccount') : t('banks.newBankAccount')}
           </DialogTitle>
           <DialogDescription>
@@ -108,7 +108,7 @@ export function BankFormDialog({
             </label>
             <Input
               placeholder="e.g. Business Checking"
-              value={formAccountName}
+              data-context-help="banks.name" value={formAccountName}
               onChange={(e) => onFormAccountNameChange(e.target.value)}
             />
           </div>
@@ -119,7 +119,7 @@ export function BankFormDialog({
             </label>
             <Input
               placeholder="e.g. Chase Bank"
-              value={formBankName}
+              data-context-help="banks.bank" value={formBankName}
               onChange={(e) => onFormBankNameChange(e.target.value)}
             />
           </div>
@@ -129,7 +129,7 @@ export function BankFormDialog({
               <label className="text-sm font-medium">{t('banks.accountNumber')}</label>
               <Input
                 placeholder="e.g. 123456789"
-                value={formAccountNo}
+                data-context-help="banks.number" value={formAccountNo}
                 onChange={(e) => onFormAccountNoChange(e.target.value)}
               />
             </div>
@@ -137,14 +137,14 @@ export function BankFormDialog({
               <label className="text-sm font-medium">{t('banks.routingNumber')}</label>
               <Input
                 placeholder="e.g. 021000021"
-                value={formRoutingNo}
+                data-context-help="banks.routing" value={formRoutingNo}
                 onChange={(e) => onFormRoutingNoChange(e.target.value)}
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">
+            <label data-context-help="banks.linked" className="text-sm font-medium">
               {t('banks.linkedAccount')} <span className="text-red-500">*</span>
             </label>
             <AccountSelector
@@ -162,7 +162,7 @@ export function BankFormDialog({
               <Input
                 type="text"
                 placeholder="0.00"
-                value={formBalance}
+                data-context-help="banks.initial" value={formBalance}
                 onChange={(e) => onFormBalanceChange(formatNumberWithComas(e.target.value))}
                 className="font-mono text-right"
               />
@@ -170,7 +170,7 @@ export function BankFormDialog({
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t('banks.currency')}</label>
               <Select value={formCurrency} onValueChange={onFormCurrencyChange}>
-                <SelectTrigger className="h-9">
+                <SelectTrigger data-context-help="banks.currency" className="h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -188,10 +188,10 @@ export function BankFormDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button variant="outline" data-context-help="banks.cancel" onClick={() => onOpenChange(false)} disabled={saving}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={onSave} disabled={saving}>
+          <Button data-context-help="banks.save" onClick={onSave} disabled={saving}>
             {saving && <Loader2 className="size-4 mr-1 animate-spin" />}
             {t('common.save')}
           </Button>

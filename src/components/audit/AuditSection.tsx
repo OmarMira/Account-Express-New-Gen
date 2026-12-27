@@ -45,7 +45,7 @@ export function AuditSection({
     <Card
       className={`border-purple-500/10 shadow-lg bg-gradient-to-br from-card to-purple-500/[0.005]`}
     >
-      <CardHeader
+      <CardHeader data-context-help="dashboard.audit"
         onClick={() => setIsExpanded(!isExpanded)}
         className="flex flex-row items-center justify-between space-y-0 pb-4 cursor-pointer select-none"
       >
@@ -53,12 +53,12 @@ export function AuditSection({
           <ShieldCheck className="size-5 text-purple-600 dark:text-purple-400 animate-pulse" />
           Módulo de Auditoría de Flujo
           {pendingCount > 0 && (
-            <span className="ml-1.5 rounded-full bg-purple-100 dark:bg-purple-950/70 px-2 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
+            <span data-context-help="dashboard.auditPending" data-context-help-detail={String(pendingCount)} className="ml-1.5 rounded-full bg-purple-100 dark:bg-purple-950/70 px-2 py-0.5 text-xs font-bold text-purple-600 dark:text-purple-400">
               {pendingCount} pendientes
             </span>
           )}
         </CardTitle>
-        <button className="text-muted-foreground hover:text-foreground transition-colors">
+        <button data-context-help="dashboard.audit" className="text-muted-foreground hover:text-foreground transition-colors">
           {isExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
         </button>
       </CardHeader>

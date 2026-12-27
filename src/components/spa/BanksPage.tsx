@@ -344,20 +344,20 @@ function CompanyBanksPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">{t('banks.title')}</h2>
-          <p className="text-sm text-muted-foreground">
+          <h2 data-context-help="banks.heading" className="text-xl font-semibold tracking-tight">{t('banks.title')}</h2>
+          <p data-context-help="banks.active" data-context-help-detail={String(activeAccounts.length)} className="text-sm text-muted-foreground">
             {activeAccounts.length} {t('common.active').toLowerCase()} account
             {activeAccounts.length !== 1 ? 's' : ''}
           </p>
         </div>
         <Button
-          onClick={() => setCurrentView('import')}
+          data-context-help="banks.import" onClick={() => setCurrentView('import')}
           className="bg-primary hover:bg-primary/90 dark:bg-primary/90 dark:hover:bg-primary text-white border-none shadow-sm hover:shadow transition-all"
         >
           <Upload className="size-4 mr-1.5" />
           {t('banks.uploadStatement')}
         </Button>
-        <Button onClick={openCreateModal}>
+        <Button data-context-help="banks.new" onClick={openCreateModal}>
           <Plus className="size-4 mr-1" />
           {t('banks.newBankAccount')}
         </Button>
@@ -365,7 +365,7 @@ function CompanyBanksPage() {
 
       {/* Total balance banner */}
       {activeAccounts.length > 0 && (
-        <div className="rounded-lg border bg-gradient-to-r from-primary/15 to-success/15 p-4 flex items-center gap-3">
+        <div data-context-help="banks.total" data-context-help-detail={fmtCurrency(totalBalance)} className="rounded-lg border bg-gradient-to-r from-primary/15 to-success/15 p-4 flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-full bg-primary/15">
             <DollarSign className="size-5 text-primary-text" />
           </div>
@@ -401,7 +401,7 @@ function CompanyBanksPage() {
           <p className="text-sm text-muted-foreground mb-4">
             Add a bank account to start tracking your finances.
           </p>
-          <Button onClick={openCreateModal}>
+          <Button data-context-help="banks.new" onClick={openCreateModal}>
             <Plus className="size-4 mr-1" />
             {t('banks.newBankAccount')}
           </Button>
@@ -428,7 +428,7 @@ function CompanyBanksPage() {
           {/* Inactive accounts */}
           {inactiveAccounts.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              <h3 data-context-help="banks.inactive" data-context-help-detail={String(inactiveAccounts.length)} className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
                 {t('banks.inactive')} ({inactiveAccounts.length})
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

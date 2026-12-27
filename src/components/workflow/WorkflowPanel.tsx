@@ -25,6 +25,10 @@ interface WorkflowPanelProps {
   onOpenChange?: (open: boolean) => void;
 }
 
+interface RuleSummary { rulesCreated: number; pendingGroups: number; totalGroups: number }
+
+interface WorkflowStatus { completed: boolean; count: number; total?: number; pendingEntries?: number; postedEntries?: number }
+
 interface NodeDefinition {
   key: string;
   view: ViewName;
@@ -38,9 +42,9 @@ interface NodeDefinition {
 
 // 4-Column Layout coordinates
 // Col 1: Configuración (x=10)
-// Col 2: Registro (x=230)
-// Col 3: Conciliación (x=450)
-// Col 4: Reportes (x=670)
+// Col 2: Registro (x=280)
+// Col 3: Conciliación (x=550)
+// Col 4: Reportes (x=820)
 const nodes: NodeDefinition[] = [
   {
     key: 'accounts',
@@ -49,8 +53,8 @@ const nodes: NodeDefinition[] = [
     icon: ClipboardList,
     x: 10,
     y: 20,
-    width: 190,
-    height: 80,
+    width: 240,
+    height: 110,
   },
   {
     key: 'banks',
@@ -58,59 +62,59 @@ const nodes: NodeDefinition[] = [
     step: 2,
     icon: Landmark,
     x: 10,
-    y: 130,
-    width: 190,
-    height: 80,
+    y: 170,
+    width: 240,
+    height: 110,
   },
   {
     key: 'import',
     view: 'import',
     step: 3,
     icon: Upload,
-    x: 230,
+    x: 280,
     y: 20,
-    width: 190,
-    height: 80,
+    width: 240,
+    height: 110,
   },
   {
     key: 'rules',
     view: 'bank-rules',
     step: 4,
     icon: Sliders,
-    x: 230,
-    y: 130,
-    width: 190,
-    height: 80,
+    x: 280,
+    y: 170,
+    width: 240,
+    height: 110,
   },
   {
     key: 'reconciliation',
     view: 'reconciliation',
     step: 5,
     icon: CheckCheck,
-    x: 450,
+    x: 550,
     y: 20,
-    width: 190,
-    height: 80,
+    width: 240,
+    height: 110,
   },
   {
     key: 'journal',
     view: 'journal',
     step: 6,
     icon: Receipt,
-    x: 450,
-    y: 130,
-    width: 190,
-    height: 80,
+    x: 550,
+    y: 170,
+    width: 240,
+    height: 110,
   },
   {
     key: 'reports',
     view: 'reports',
     step: 7,
     icon: BarChart3,
-    x: 670,
-    y: 75,
-    width: 190,
-    height: 80,
+    x: 820,
+    y: 95,
+    width: 240,
+    height: 110,
   },
 ];
 
@@ -122,108 +126,119 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
   const companyId = activeCompany?.id;
   const t = useLanguageStore((s) => s.t);
 
-  const [status, setStatus] = useState<Record<string, { completed: boolean; count: number }>>({});
+  const [status, setStatus] = useState<Record<string, WorkflowStatus>>({});
   const [loading, setLoading] = useState(false);
+  const [ruleSummary, setRuleSummary] = useState<RuleSummary | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+    setStatus({});
+    setRuleSummary(null);
     if (companyId) {
       const fetchStatus = async () => {
         setLoading(true);
         try {
-          const res = await fetch(`/api/dashboard/workflow-status?companyId=${companyId}`);
-          if (res.ok) {
-            const data = await res.json();
-            setStatus(data);
-          }
+          const res = await fetch(`/api/dashboard/workflow-status?companyId=${companyId}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error('Workflow status unavailable');
+          const data = await res.json();
+          if (!cancelled) setStatus(data);
         } catch (err) {
           logger.error('Error fetching workflow status:', { error: String(err) });
         } finally {
-          setStatus((prev) => prev);
-          setLoading(false);
+          if (!cancelled) setLoading(false);
         }
       };
-      fetchStatus();
+      void fetchStatus();
+      // Request counts only, never the statement's transaction descriptions.
+      const fetchRules = async () => {
+        try {
+          const params = new URLSearchParams({ companyId, all: '1', summary: '1' });
+          const response = await fetch('/api/bank-rules/analyze-statement?' + params, { cache: 'no-store' });
+          if (!response.ok) throw new Error('Rule summary unavailable');
+          const summary = await response.json();
+          if (!cancelled && Number.isInteger(summary.rulesCreated)
+            && Number.isInteger(summary.pendingGroups) && Number.isInteger(summary.totalGroups)) {
+            setRuleSummary(summary);
+          }
+        } catch (err) {
+          logger.error('Error fetching rule summary:', { error: String(err) });
+        }
+      };
+      void fetchRules();
+    } else {
+      setLoading(false);
     }
+    return () => { cancelled = true; };
   }, [companyId]);
 
-  const stepsOrder = [
-    'accounts',
-    'banks',
-    'import',
-    'rules',
-    'reconciliation',
-    'journal',
-    'reports',
-  ];
-  const activeStepKey = stepsOrder.find((key) => !status[key]?.completed) || 'reports';
+  // Availability is independent of completion: rules are optional, manual
+  // journal work is possible, and partial reports remain accessible.
+  const isAvailable = (key: string) => {
+    if (!status.accounts) return false;
+    switch (key) {
+      case 'accounts': return true;
+      case 'banks': return status.accounts.completed || !!status.banks?.count;
+      case 'import': return !!status.banks?.count || !!status.import?.count;
+      case 'rules': return status.accounts.completed || !!status.import?.count;
+      case 'reconciliation': return !!status.import?.count;
+      case 'journal':
+      case 'reports': return status.accounts.completed || !!status.journal?.postedEntries;
+      default: return false;
+    }
+  };
+  const getState = (key: string) => {
+    if (key === 'rules') {
+      if (ruleSummary && !!status.import?.count && ruleSummary.pendingGroups === 0) return 'completed';
+    } else if (status[key]?.completed) return 'completed';
+    if (isAvailable(key)) return 'active';
+    return 'locked';
+  };
 
   const handleNodeClick = (nodeKey: string, view: ViewName) => {
-    const stepStatus = status[nodeKey];
-    const isCompleted = stepStatus?.completed;
-    const isActive = activeStepKey === nodeKey;
-    const isLocked = !isCompleted && !isActive;
-
-    if (isLocked) {
-      return; // Do not leave the page if card is locked
-    }
-
+    if (getState(nodeKey) === 'locked') return;
     if (view === 'accounts') {
       router.push('/accounts');
     } else {
-      if (pathname !== '/') {
-        router.push('/');
-      }
+      if (pathname !== '/') router.push('/');
       setCurrentView(view);
     }
-    if (onOpenChange) {
-      onOpenChange(false);
-    }
+    onOpenChange?.(false);
   };
 
+  const getPathState = (sourceKey: string, targetKey: string) => {
+    const source = getState(sourceKey);
+    const target = getState(targetKey);
+    if (source === 'completed' && target === 'completed') return 'completed';
+    if (source !== 'locked' && target !== 'locked') return 'active';
+    return 'locked';
+  };
   const getPathColor = (sourceKey: string, targetKey: string) => {
-    const sourceCompleted = status[sourceKey]?.completed;
-    const isTargetActive = activeStepKey === targetKey;
-
-    if (sourceCompleted) {
-      return 'stroke-emerald-500 stroke-[2] drop-shadow-[0_0_2px_rgba(16,185,129,0.5)]';
-    }
-    if (isTargetActive) {
-      return 'stroke-amber-500 stroke-[2] animate-flow drop-shadow-[0_0_3px_rgba(245,158,11,0.5)]';
-    }
+    const state = getPathState(sourceKey, targetKey);
+    if (state === 'completed') return 'stroke-emerald-500 stroke-[2] drop-shadow-[0_0_2px_rgba(16,185,129,0.5)]';
+    if (state === 'active') return 'stroke-amber-500 stroke-[2] animate-flow drop-shadow-[0_0_3px_rgba(245,158,11,0.5)]';
     return 'stroke-muted-foreground/20 stroke-[1.5] dark:stroke-zinc-700/60';
   };
-
-  const getPathMarker = (sourceKey: string, targetKey: string) => {
-    const sourceCompleted = status[sourceKey]?.completed;
-    const isTargetActive = activeStepKey === targetKey;
-
-    if (sourceCompleted) {
-      return 'url(#arrow-completed)';
-    }
-    if (isTargetActive) {
-      return 'url(#arrow-active)';
-    }
-    return 'url(#arrow-locked)';
-  };
-
+  const getPathMarker = (sourceKey: string, targetKey: string) =>
+    `url(#arrow-${getPathState(sourceKey, targetKey)})`;
   // Orthogonal step-lines centered in the gaps
-  // Gap widths: 30px (e.g. 200 to 230, middle at 215)
-  // Arrow heads offset ends by 6px to avoid overlaying card borders
+  // Gap widths: 30px (e.g. 250 to 280, middle at 265)
+  // Arrow heads offset ends by 6px to avoid overlaying card borders.
+  // Optional branches use distinct ports so they never merge with the direct paths.
   const connections = [
-    { source: 'accounts', target: 'import', d: 'M 200 60 H 224' },
-    { source: 'banks', target: 'import', d: 'M 200 170 H 215 V 60 H 224' },
-    { source: 'import', target: 'rules', d: 'M 325 100 V 124' },
-    { source: 'import', target: 'reconciliation', d: 'M 420 60 H 444' },
-    { source: 'rules', target: 'reconciliation', d: 'M 420 170 H 435 V 60 H 444' },
-    { source: 'rules', target: 'journal', d: 'M 420 170 H 444' },
-    { source: 'reconciliation', target: 'journal', d: 'M 545 100 V 124' },
-    { source: 'journal', target: 'reports', d: 'M 640 170 H 655 V 115 H 664' },
+    { source: 'accounts', target: 'import', d: 'M 250 75 H 274' },
+    { source: 'banks', target: 'import', d: 'M 250 225 H 265 V 100 H 274' },
+    { source: 'import', target: 'rules', d: 'M 400 130 V 164' },
+    { source: 'import', target: 'reconciliation', d: 'M 520 75 H 544' },
+    { source: 'rules', target: 'reconciliation', d: 'M 520 190 H 535 V 100 H 544' },
+    { source: 'rules', target: 'journal', d: 'M 520 225 H 544' },
+    { source: 'reconciliation', target: 'journal', d: 'M 670 130 V 164' },
+    { source: 'journal', target: 'reports', d: 'M 790 225 H 805 V 150 H 814' },
   ];
 
   return (
-    <div className="w-full flex flex-col gap-5 max-h-[calc(100vh-100px)] overflow-hidden bg-background">
+    <div className="w-full flex flex-col gap-5 max-h-[calc(100vh-100px)] overflow-auto bg-background">
       <div className="pb-4 border-b border-border/30">
-        <h1 className="text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary-text bg-clip-text text-transparent">
+        <h1 data-context-help="workflow.heading" className="text-2xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary-text bg-clip-text text-transparent">
           {t('workflow.title')}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">{t('workflow.subtitle')}</p>
@@ -240,33 +255,34 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
           <p className="text-sm text-muted-foreground">{t('workflow.loading')}</p>
         </div>
       ) : (
-        <div className="py-2 w-full flex flex-col items-center justify-center flex-1 overflow-hidden">
+        <div className="py-2 w-full flex-1 overflow-x-auto">
+          <div className='mx-auto w-[1080px]'>
           {/* Header row for the columns */}
-          <div className="w-[870px] grid grid-cols-4 gap-6 mb-2">
+          <div className="w-[1080px] grid grid-cols-4 gap-5 mb-2">
             <div className="text-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
                 {t('workflow.initialSetup')}
               </span>
             </div>
             <div className="text-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
                 {t('workflow.recordTransactions')}
               </span>
             </div>
             <div className="text-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
                 {t('workflow.reconciliationJournal')}
               </span>
             </div>
             <div className="text-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground/80 bg-background/90 px-3 py-1 rounded-full border border-border/50 shadow-xs">
                 {t('workflow.reportsClose')}
               </span>
             </div>
           </div>
 
           {/* SVG & Cards Canvas */}
-          <div className="relative w-[870px] h-[230px] shrink-0 overflow-hidden">
+          <div className="relative w-[1080px] h-[300px] shrink-0">
             {/* Connection paths */}
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"
@@ -338,6 +354,7 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
                     fill="none"
                     className={getPathColor(conn.source, conn.target)}
                     markerEnd={getPathMarker(conn.source, conn.target)}
+                    data-context-help="workflow.edge" data-context-help-detail={`${t(`workflow.${conn.source}Title`)} → ${t(`workflow.${conn.target}Title`)}`} data-workflow-edge={conn.source + '-' + conn.target}
                   />
                 </g>
               ))}
@@ -346,38 +363,57 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
             {/* Node Cards */}
             {nodes.map((node) => {
               const stepStatus = status[node.key];
-              const isCompleted = stepStatus?.completed;
-              const isActive = activeStepKey === node.key;
-              const isLocked = !isCompleted && !isActive;
+              const state = getState(node.key);
+              const isCompleted = state === 'completed';
+              const isActive = state === 'active';
+              const isLocked = state === 'locked';
               const count = stepStatus?.count ?? 0;
 
               const nodeTitle = t(`workflow.${node.key}Title`);
-              const nodeDescription = t(`workflow.${node.key}Desc`);
+              let nodeDescription = t(`workflow.${node.key}Desc`);
 
+              const extraLines: string[] = [];
               let badgeText = t('workflow.pending');
-              if (isCompleted) {
-                if (node.key === 'accounts')
-                  badgeText = t('workflow.accountsCount').replace('{count}', count.toString());
-                else if (node.key === 'banks')
-                  badgeText = t('workflow.banksCount').replace('{count}', count.toString());
-                else if (node.key === 'import')
-                  badgeText = t('workflow.txsCount').replace('{count}', count.toString());
-                else if (node.key === 'rules')
-                  badgeText = t('workflow.rulesCount').replace('{count}', count.toString());
-                else if (node.key === 'reconciliation')
-                  badgeText = t('workflow.reconcCount').replace('{count}', count.toString());
-                else if (node.key === 'journal')
-                  badgeText = t('workflow.entriesCount').replace('{count}', count.toString());
-                else if (node.key === 'reports') badgeText = t('workflow.ready');
-              } else if (isActive) {
-                badgeText = t('workflow.nextStep');
-              } else {
-                badgeText = t('workflow.locked');
+              if (isLocked) badgeText = t('workflow.locked');
+              else if (node.key === 'rules') {
+                badgeText = ruleSummary ? t('workflow.rulesCount').replace('{count}', String(ruleSummary.rulesCreated)) : t('workflow.summaryUnknown');
+                nodeDescription = ruleSummary
+                  ? t('workflow.groupsPending').replace('{count}', String(ruleSummary.pendingGroups))
+                  : t('workflow.summaryUnknown');
+                if (ruleSummary) {
+                  extraLines.push(t('workflow.groupsProgress').replace('{count}', String(ruleSummary.totalGroups - ruleSummary.pendingGroups)).replace('{total}', String(ruleSummary.totalGroups)));
+                  extraLines.push(t('workflow.rulesProgress').replace('{count}', String(count)).replace('{total}', String(stepStatus?.total ?? 0)));
+                }
+              } else if (node.key === 'journal') {
+                const total = stepStatus?.total ?? 0;
+                const pendingEntries = stepStatus?.pendingEntries ?? 0;
+                badgeText = t('workflow.entriesCount').replace('{count}', String(stepStatus?.postedEntries ?? 0));
+                nodeDescription = t('workflow.journalProgress').replace('{count}', String(count)).replace('{total}', String(total));
+                extraLines.push(t('workflow.unpostedMovements').replace('{count}', String(Math.max(0, total - count))));
+                extraLines.push(t('workflow.pendingEntries').replace('{count}', String(pendingEntries)));
+              } else if (node.key === 'reconciliation') {
+                const total = stepStatus?.total ?? 0;
+                const pending = Math.max(0, total - count);
+                const pendingEntries = stepStatus?.pendingEntries ?? 0;
+                badgeText = isCompleted ? t('workflow.ready')
+                  : pending > 0 ? t('workflow.unreconciledCount').replace('{count}', String(pending))
+                  : pendingEntries > 0 ? t('workflow.pendingEntries').replace('{count}', String(pendingEntries))
+                  : t('workflow.pending');
+                nodeDescription = t(`workflow.${node.key}Progress`)
+                  .replace('{count}', String(count)).replace('{total}', String(total));
+              } else if (node.key === 'reports') {
+                badgeText = isCompleted ? t('workflow.ready') : t('workflow.partial');
+              } else if (isCompleted) {
+                const countKey = node.key === 'accounts' ? 'accountsCount'
+                  : node.key === 'banks' ? 'banksCount' : 'txsCount';
+                badgeText = t(`workflow.${countKey}`).replace('{count}', String(count));
               }
-
               return (
                 <button
                   key={node.key}
+                  data-workflow-state={state}
+                  data-context-help={`workflow.${node.key}`} data-context-help-detail={[badgeText, nodeDescription, ...extraLines].join("\n")} data-workflow-node={node.key}
+                  title={node.key === 'rules' && ruleSummary ? t('workflow.rulesProgress').replace('{count}', String(count)).replace('{total}', String(stepStatus?.total ?? 0)) : node.key === 'journal' ? t('workflow.journalProgress').replace('{count}', String(count)).replace('{total}', String(stepStatus?.total ?? 0)) : undefined}
                   onClick={() => handleNodeClick(node.key, node.view)}
                   disabled={isLocked}
                   className={cn(
@@ -412,13 +448,13 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
                     {/* Right content */}
                     <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-wider">
+                        <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                           {t('workflow.step').replace('{num}', node.step.toString())}
                         </span>
                         <div className="flex items-center gap-1">
                           <span
                             className={cn(
-                              'inline-flex items-center rounded-sm px-1 py-0.2 text-[7px] font-bold border uppercase tracking-wide',
+                              'inline-flex items-center rounded-sm px-1 py-0.2 text-[10px] font-bold border uppercase tracking-wide',
                               isCompleted &&
                                 'bg-success/15 text-success-text border-success/20',
                               isActive &&
@@ -439,18 +475,20 @@ export function WorkflowPanel({ open, onOpenChange }: WorkflowPanelProps = {}) {
                       </div>
 
                       <div className="mt-0.5">
-                        <h4 className="text-[11px] font-bold tracking-tight text-foreground truncate">
+                        <h4 className="text-[13px] font-bold tracking-tight text-foreground">
                           {nodeTitle}
                         </h4>
-                        <p className="text-[9px] text-muted-foreground truncate font-normal leading-tight mt-0.5">
+                        <p className="text-[11px] text-muted-foreground font-normal leading-tight mt-0.5 break-words">
                           {nodeDescription}
                         </p>
+                        {extraLines.map(line => <p key={line} className='text-[11px] text-muted-foreground leading-tight break-words'>{line}</p>)}
                       </div>
                     </div>
                   </div>
                 </button>
               );
             })}
+          </div>
           </div>
         </div>
       )}

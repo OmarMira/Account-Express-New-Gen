@@ -26,7 +26,7 @@ it('collapses an assigned group without editing controls and keeps pending revie
       { ...row, id: 'a', description: 'Recorded transfer one', state: 'categorized', accountCode: '3020-04', account: 'Example account', entity },
       { ...row, id: 'b', description: 'Recorded transfer two', state: 'categorized', accountCode: '3020-04', account: 'Example account', entity },
       { ...row, id: 'c', description: 'Review this movement', state: 'pending', entity: { id: 'pending-entity', name: 'Pending entity' } },
-    ], balances: [], statementCount: 1 }
+    ], balances: [], statementCount: 1, summary: { rulesCreated: 1, pendingGroups: 1, totalGroups: 2 } }
     : { statements: [{ id: 'one', accountName: 'Example bank', startDate: '2025-01-01', endDate: '2025-01-31' }] } }));
   vi.stubGlobal('fetch', fetchMock);
   const user = userEvent.setup();
@@ -34,6 +34,9 @@ it('collapses an assigned group without editing controls and keeps pending revie
   const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
   await waitFor(() => expect(start).toBeEnabled());
   await user.click(start);
+  const summary = await screen.findByTestId('statement-group-summary');
+  expect(summary).toHaveTextContent('workflow.groupsProgress');
+  expect(summary).toHaveTextContent('workflow.groupsPending');
   const group = (await screen.findByText('3020-04 · Example account', { selector: 'strong' })).closest('details')!;
   expect(group).not.toHaveAttribute('open');
   expect(within(group).getByText('bankRules.statementAnalysis.savedRole.SOCIO', { exact: false })).toBeInTheDocument();

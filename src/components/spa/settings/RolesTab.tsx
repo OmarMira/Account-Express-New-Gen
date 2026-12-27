@@ -98,7 +98,7 @@ export function RolesTab() {
                       <Crown className="size-5 text-warning" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-sm">{t('settings.roles.superAdmin')}</h3>
+                      <h3 data-context-help="settings.role" className="font-semibold text-sm">{t('settings.roles.superAdmin')}</h3>
                       <p className="text-xs text-muted-foreground">
                         {t('settings.roles.superAdminDesc')}
                       </p>
@@ -128,7 +128,7 @@ export function RolesTab() {
                       <Building2 className="size-5 text-primary-text" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-sm">{t('settings.roles.companyAdmin')}</h3>
+                      <h3 data-context-help="settings.role" className="font-semibold text-sm">{t('settings.roles.companyAdmin')}</h3>
                       <p className="text-xs text-muted-foreground">
                         {t('settings.roles.companyAdminDesc')}
                       </p>

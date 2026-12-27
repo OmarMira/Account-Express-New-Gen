@@ -712,14 +712,14 @@ export function ReconciliationPage() {
         style={style}
       >
         <TableCell className="w-10">
-          <Checkbox checked={isSelected} onCheckedChange={() => toggleTx(tx.id)} />
+          <Checkbox data-context-help="reconcile.select" checked={isSelected} onCheckedChange={() => toggleTx(tx.id)} />
         </TableCell>
-        <TableCell className="text-sm whitespace-nowrap">{formatAccountingDate(tx.date)}</TableCell>
-        <TableCell className="max-w-[200px]">
+        <TableCell data-context-help="reconcile.date" className="text-sm whitespace-nowrap">{formatAccountingDate(tx.date)}</TableCell>
+        <TableCell data-context-help="reconcile.description" data-context-help-detail={tx.description} className="max-w-[200px]">
           <div className="font-medium text-sm truncate">{tx.description}</div>
           {tx.reference && <div className="text-xs text-muted-foreground">{tx.reference}</div>}
         </TableCell>
-        <TableCell
+        <TableCell data-context-help="reconcile.amount" data-context-help-detail={formatCurrency(tx.amount)}
           className={cn(
             'font-mono text-sm text-right whitespace-nowrap',
             type === 'deposit'
@@ -729,7 +729,7 @@ export function ReconciliationPage() {
         >
           {formatCurrency(tx.amount)}
         </TableCell>
-        <TableCell className="min-w-[180px]">
+        <TableCell data-context-help="reconcile.counterpart" className="min-w-[180px]">
           {!isReconciled || statusFilter === 'all' ? (
             <AccountSelector
               accounts={accounts}
@@ -743,7 +743,7 @@ export function ReconciliationPage() {
             </span>
           )}
         </TableCell>
-        <TableCell className="w-[120px]">
+        <TableCell data-context-help="reconcile.matchedRule" className="w-[120px]">
           {tx.matchedRule ? (
             tx.matchedRule.name === 'Amount Match' ? (
               <Badge variant="outline" className="text-xs gap-1 border-primary/40 text-primary-text">
@@ -766,7 +766,7 @@ export function ReconciliationPage() {
               variant="ghost"
               size="icon"
               className={cn('size-8', txSplits[tx.id] ? 'text-primary' : 'text-muted-foreground')}
-              onClick={() => openSplitDialog(tx)}
+              data-context-help="reconcile.split" onClick={() => openSplitDialog(tx)}
               title={t('reconciliation.splitTransaction') || 'Split Transaction'}
             >
               <Scissors className="size-4" />
@@ -778,7 +778,7 @@ export function ReconciliationPage() {
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs text-success-text hover:bg-success/20"
-                onClick={() => handleApproveReview(tx.id)}
+                data-context-help="reconcile.approve" onClick={() => handleApproveReview(tx.id)}
               >
                 <Check className="size-3 mr-1" />
                 Approve
@@ -787,7 +787,7 @@ export function ReconciliationPage() {
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950"
-                onClick={() => handleRejectReview(tx.id)}
+                data-context-help="reconcile.reject" onClick={() => handleRejectReview(tx.id)}
               >
                 <X className="size-3 mr-1" />
                 Reject
@@ -811,7 +811,7 @@ export function ReconciliationPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('reconciliation.title')}</h2>
+          <h2 data-context-help="reconcile.heading" className="text-2xl font-bold tracking-tight">{t('reconciliation.title')}</h2>
           <p className="text-sm text-muted-foreground mt-1">
             {t('reconciliation.report.subtitle')}
           </p>
@@ -819,7 +819,7 @@ export function ReconciliationPage() {
         <div className="flex items-center gap-2">
           <Button
             size="sm"
-            onClick={() => setCurrentView('import')}
+            data-context-help="banks.import" onClick={() => setCurrentView('import')}
             className="gap-2 bg-primary hover:bg-primary/90 dark:bg-primary/90 dark:hover:bg-primary text-white border-none shadow-sm hover:shadow transition-all"
           >
             <Upload className="size-4" />
@@ -830,7 +830,7 @@ export function ReconciliationPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
+                data-context-help="reconcile.history" onClick={() => {
                   fetchHistory();
                   setHistoryDialogOpen(true);
                 }}
@@ -842,7 +842,7 @@ export function ReconciliationPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={handleExport}
+                data-context-help="reconcile.export" onClick={handleExport}
                 disabled={loadingData}
                 title={t('reconciliation.report.exportHelp')}
                 className="gap-2"
@@ -862,7 +862,7 @@ export function ReconciliationPage() {
           <Skeleton className="h-9 w-64" />
         ) : (
           <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-            <SelectTrigger className="w-64 sm:w-80">
+            <SelectTrigger data-context-help="reconcile.account" className="w-64 sm:w-80">
               <SelectValue placeholder={t('reconciliation.selectAccount')} />
             </SelectTrigger>
             <SelectContent>
@@ -894,7 +894,7 @@ export function ReconciliationPage() {
 
       {selectedAccountId && !loadingData && summary && (
         <>
-          <section aria-label={t('reconciliation.progressTitle')} className="rounded-xl border border-primary/40 bg-card p-4 shadow-sm space-y-3">
+          <section data-context-help="reconcile.progress" aria-label={t('reconciliation.progressTitle')} className="rounded-xl border border-primary/40 bg-card p-4 shadow-sm space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h3 className="text-base font-semibold">{t('reconciliation.progressTitle')}</h3>
@@ -902,7 +902,7 @@ export function ReconciliationPage() {
               </div>
               <Button
                 size="lg"
-                data-testid="auto-match-primary"
+                data-context-help="reconcile.auto" data-testid="auto-match-primary"
                 className={cn(
                   'gap-2 font-semibold shrink-0 shadow-sm',
                   summary.unreconciledCount > 0 && autoMatchPreviewCount !== null && autoMatchPreviewCount > 0
@@ -925,24 +925,24 @@ export function ReconciliationPage() {
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {typeof summary.classifiedCount === 'number' && (
-                <div className="rounded-lg border p-2"><p className="text-xs text-muted-foreground">{t('reconciliation.progressClassified')}</p><p className="text-xl font-bold">{t('reconciliation.progressOfTotal', { count: summary.classifiedCount, total: summary.totalTransactions })}</p></div>
+                <div className="rounded-lg border p-2"><p data-context-help="reconcile.classified" className="text-xs text-muted-foreground">{t('reconciliation.progressClassified')}</p><p className="text-xl font-bold">{t('reconciliation.progressOfTotal', { count: summary.classifiedCount, total: summary.totalTransactions })}</p></div>
               )}
               {typeof summary.draftEntryCount === 'number' && (
                 <div className="rounded-lg border p-2">
-                  <p className="text-xs text-muted-foreground">{t('reconciliation.progressDraft')}</p>
+                  <p data-context-help="reconcile.draft" className="text-xs text-muted-foreground">{t('reconciliation.progressDraft')}</p>
                   <p className="text-xl font-bold">{summary.draftEntryCount}</p>
                   {summary.draftEntryCount > 0 && (
                     <Button size="sm" className="mt-2 h-auto px-3 py-2 whitespace-normal bg-orange-700 text-white hover:bg-orange-800 font-semibold"
-                      onClick={() => setCurrentView('journal', 'draft')}>
+                      data-context-help="reconcile.reviewDrafts" onClick={() => setCurrentView('journal', 'draft')}>
                       {t('reconciliation.progressReviewDrafts')}
                     </Button>
                   )}
                 </div>
               )}
               {typeof summary.postedEntryCount === 'number' && (
-                <div className="rounded-lg border p-2"><p className="text-xs text-muted-foreground">{t('reconciliation.progressPosted')}</p><p className="text-xl font-bold">{summary.postedEntryCount}</p></div>
+                <div className="rounded-lg border p-2"><p data-context-help="reconcile.posted" className="text-xs text-muted-foreground">{t('reconciliation.progressPosted')}</p><p className="text-xl font-bold">{summary.postedEntryCount}</p></div>
               )}
-              <div className="rounded-lg border p-2"><p className="text-xs text-muted-foreground">{t('reconciliation.reconciled')}</p><p className="text-xl font-bold">{t('reconciliation.progressOfTotal', { count: summary.reconciledCount, total: summary.totalTransactions })}</p></div>
+              <div className="rounded-lg border p-2"><p data-context-help="reconcile.reconciled" className="text-xs text-muted-foreground">{t('reconciliation.reconciled')}</p><p className="text-xl font-bold">{t('reconciliation.progressOfTotal', { count: summary.reconciledCount, total: summary.totalTransactions })}</p></div>
             </div>
             <p className="text-sm font-medium" role="status">
               {summary.unreconciledCount === 0 ? t('reconciliation.progressAllReconciled') :
@@ -967,10 +967,10 @@ export function ReconciliationPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card>
               <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground">
+                <p data-context-help="reconcile.statementBalance" data-context-help-detail={formatCurrency(summary.statementBalance)} className="text-sm text-muted-foreground">
                   {t('reconciliation.statementBalance')}
                 </p>
-                <p className="text-2xl font-bold mt-1">
+                <p data-context-help="reconcile.statementBalance" data-context-help-detail={formatCurrency(summary.statementBalance)} className="text-2xl font-bold mt-1">
                   {formatCurrency(summary.statementBalance)}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">{bankAccountInfo?.accountName}</p>
@@ -979,8 +979,8 @@ export function ReconciliationPage() {
             </Card>
             <Card>
               <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground">{t('reconciliation.bookBalance')}</p>
-                <p className="text-2xl font-bold mt-1">{formatCurrency(summary.bookBalance)}</p>
+                <p data-context-help="reconcile.bookBalance" data-context-help-detail={formatCurrency(summary.bookBalance)} className="text-sm text-muted-foreground">{t('reconciliation.bookBalance')}</p>
+                <p data-context-help="reconcile.bookBalance" data-context-help-detail={formatCurrency(summary.bookBalance)} className="text-2xl font-bold mt-1">{formatCurrency(summary.bookBalance)}</p>
                 <BalanceCutoff date={bookCutoff} showTime />
                 <p className="text-xs text-muted-foreground mt-1">{t('reconciliation.report.bookHelp')}</p>
                 <p className="text-xs text-muted-foreground mt-1">
@@ -992,7 +992,7 @@ export function ReconciliationPage() {
             </Card>
             <Card>
               <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground">{t('reconciliation.difference')}</p>
+                <p data-context-help="reconcile.difference" data-context-help-detail={formatCurrency(summary.difference)} className="text-sm text-muted-foreground">{t('reconciliation.difference')}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <p
                     className={cn(
@@ -1048,7 +1048,7 @@ export function ReconciliationPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => handlePeriod('complete', openPeriod.id)}
+                      data-context-help="reconcile.complete" onClick={() => handlePeriod('complete', openPeriod.id)}
                       className="gap-2 border-primary/40 text-primary-text hover:bg-primary/25"
                     >
                       <Check className="size-4" />
@@ -1057,7 +1057,7 @@ export function ReconciliationPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handlePeriod('cancel', openPeriod.id)}
+                      data-context-help="reconcile.cancelPeriod" onClick={() => handlePeriod('cancel', openPeriod.id)}
                       className="text-muted-foreground"
                     >
                       <X className="size-4" />
@@ -1078,17 +1078,17 @@ export function ReconciliationPage() {
                   onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
                 >
                   <TabsList className="h-auto flex-wrap justify-start gap-2 bg-transparent p-0" >
-                    <TabsTrigger value="unreconciled" className={statusTabClass}>
+                    <TabsTrigger data-context-help="reconcile.unreconciled" value="unreconciled" className={statusTabClass}>
                       {t('reconciliation.showUnreconciled')} ({summary.unreconciledCount})
                     </TabsTrigger>
-                    <TabsTrigger value="pending_review" className={statusTabClass}>
+                    <TabsTrigger data-context-help="reconcile.pending_review" value="pending_review" className={statusTabClass}>
                       <AlertTriangle className="size-3 mr-1 text-warning" />
                       {t('reconciliation.report.pendingReview')} ({summary.pendingReviewCount})
                     </TabsTrigger>
-                    <TabsTrigger value="reconciled" className={statusTabClass}>
+                    <TabsTrigger data-context-help="reconcile.reconciled" value="reconciled" className={statusTabClass}>
                       {t('reconciliation.showReconciled')} ({summary.reconciledCount})
                     </TabsTrigger>
-                    <TabsTrigger value="all" className={statusTabClass}>
+                    <TabsTrigger data-context-help="reconcile.all" value="all" className={statusTabClass}>
                       {t('reconciliation.showAll')} ({summary.totalTransactions})
                     </TabsTrigger>
                   </TabsList>
@@ -1098,7 +1098,7 @@ export function ReconciliationPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handlePeriod('start')}
+                    data-context-help="reconcile.start" onClick={() => handlePeriod('start')}
                     className="gap-2"
                   >
                     <Calendar className="size-3.5" />
@@ -1114,13 +1114,13 @@ export function ReconciliationPage() {
                 <div className="relative flex-1 min-w-[200px] max-w-sm">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                   <Input
-                    placeholder={t('reconciliation.searchPlaceholder')}
+                    data-context-help="reconcile.search" placeholder={t('reconciliation.searchPlaceholder')}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="pl-9 h-8"
                   />
                 </div>
-                <div className="flex items-center gap-2">
+                <div data-context-help="reconcile.dates" className="flex items-center gap-2">
                   <Filter className="size-3.5 text-muted-foreground" />
                   <CompanyDateInput retainOnInvalid
                     aria-label={t('reconciliation.report.from')}
@@ -1138,7 +1138,7 @@ export function ReconciliationPage() {
                 </div>
                 {statements.length > 0 && (
                   <Select value={selectedStatementId} onValueChange={setSelectedStatementId}>
-                    <SelectTrigger className="h-8 w-48" aria-label={t('reconciliation.report.statementFilter')}>
+                    <SelectTrigger data-context-help="reconcile.statementFilter" className="h-8 w-48" aria-label={t('reconciliation.report.statementFilter')}>
                       <SelectValue placeholder={t('reconciliation.allStatements')} />
                     </SelectTrigger>
                     <SelectContent>
@@ -1161,7 +1161,7 @@ export function ReconciliationPage() {
 
                     <Button
                       size="sm"
-                      onClick={() => {
+                      data-context-help="reconcile.reconcile" onClick={() => {
                         setReconcileResult(null);
                         setReconcileDialogOpen(true);
                       }}
@@ -1177,7 +1177,7 @@ export function ReconciliationPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
+                    data-context-help="reconcile.unreconcile" onClick={() => {
                       setUnreconcileResult(null);
                       setUnreconcileDialogOpen(true);
                     }}
@@ -1191,7 +1191,7 @@ export function ReconciliationPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setAdjustmentDialogOpen(true)}
+                  data-context-help="reconcile.adjust" onClick={() => setAdjustmentDialogOpen(true)}
                   className="gap-2"
                 >
                   <PlusCircle className="size-4" />
@@ -1201,7 +1201,7 @@ export function ReconciliationPage() {
                 <div className="flex items-center gap-2 ml-auto">
                   <div className="flex items-center gap-1.5">
                     <Switch
-                      id="createJE"
+                      data-context-help="reconcile.createJE" id="createJE"
                       aria-describedby="createJE-help"
                       checked={createJournalEntries}
                       onCheckedChange={setCreateJournalEntries}
@@ -1235,7 +1235,7 @@ export function ReconciliationPage() {
             <CardContent className="p-0">
               <div className="flex items-center justify-between p-4 pb-0">
                 <div className="flex items-center gap-3">
-                  <h3 className="text-sm font-semibold">{t('reconciliation.depositsCredits')}</h3>
+                  <h3 data-context-help="reconcile.deposits" className="text-sm font-semibold">{t('reconciliation.depositsCredits')}</h3>
                   <Badge variant="secondary" className="text-xs">
                     {deposits.length}
                   </Badge>
@@ -1244,7 +1244,7 @@ export function ReconciliationPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => toggleAll(deposits)}
+                    data-context-help="reconcile.selectAll" onClick={() => toggleAll(deposits)}
                     className="text-xs h-7"
                   >
                     {deposits.every((tx) => selectedTxIds.has(tx.id))
@@ -1266,11 +1266,11 @@ export function ReconciliationPage() {
                     <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
                       <TableRow>
                         <TableHead className="w-10" />
-                        <SortableTableHead column="date" first="desc" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.date')} />
-                        <SortableTableHead column="description" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.description')} />
-                        <SortableTableHead column="amount" first="desc" className="text-right" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.amount')} />
-                        <SortableTableHead column="counterpart" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.report.counterpart')} />
-                        <SortableTableHead column="matchedRule" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.matchedRule')} />
+                        <SortableTableHead helpKey="reconcile.date" column="date" first="desc" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.date')} />
+                        <SortableTableHead helpKey="reconcile.description" column="description" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.description')} />
+                        <SortableTableHead helpKey="reconcile.amount" column="amount" first="desc" className="text-right" sort={depositSort.sort} toggle={depositSort.toggle} label={t('common.amount')} />
+                        <SortableTableHead helpKey="reconcile.counterpart" column="counterpart" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.report.counterpart')} />
+                        <SortableTableHead helpKey="reconcile.matchedRule" column="matchedRule" sort={depositSort.sort} toggle={depositSort.toggle} label={t('reconciliation.matchedRule')} />
                         {statusFilter !== 'unreconciled' && (
                           <TableHead className="w-[100px]">Reconciled</TableHead>
                         )}
@@ -1322,7 +1322,7 @@ export function ReconciliationPage() {
             <CardContent className="p-0">
               <div className="flex items-center justify-between p-4 pb-0">
                 <div className="flex items-center gap-3">
-                  <h3 className="text-sm font-semibold">{t('reconciliation.paymentsDebits')}</h3>
+                  <h3 data-context-help="reconcile.payments" className="text-sm font-semibold">{t('reconciliation.paymentsDebits')}</h3>
                   <Badge variant="secondary" className="text-xs">
                     {payments.length}
                   </Badge>
@@ -1331,7 +1331,7 @@ export function ReconciliationPage() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => toggleAll(payments)}
+                    data-context-help="reconcile.selectAll" onClick={() => toggleAll(payments)}
                     className="text-xs h-7"
                   >
                     {payments.every((tx) => selectedTxIds.has(tx.id))
@@ -1353,11 +1353,11 @@ export function ReconciliationPage() {
                     <TableHeader className="sticky top-0 bg-background z-10 shadow-sm">
                       <TableRow>
                         <TableHead className="w-10" />
-                        <SortableTableHead column="date" first="desc" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.date')} />
-                        <SortableTableHead column="description" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.description')} />
-                        <SortableTableHead column="amount" first="desc" className="text-right" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.amount')} />
-                        <SortableTableHead column="counterpart" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.report.counterpart')} />
-                        <SortableTableHead column="matchedRule" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.matchedRule')} />
+                        <SortableTableHead helpKey="reconcile.date" column="date" first="desc" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.date')} />
+                        <SortableTableHead helpKey="reconcile.description" column="description" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.description')} />
+                        <SortableTableHead helpKey="reconcile.amount" column="amount" first="desc" className="text-right" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('common.amount')} />
+                        <SortableTableHead helpKey="reconcile.counterpart" column="counterpart" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.report.counterpart')} />
+                        <SortableTableHead helpKey="reconcile.matchedRule" column="matchedRule" sort={paymentSort.sort} toggle={paymentSort.toggle} label={t('reconciliation.matchedRule')} />
                         {statusFilter !== 'unreconciled' && (
                           <TableHead className="w-[100px]">Reconciled</TableHead>
                         )}

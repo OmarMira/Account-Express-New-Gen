@@ -34,6 +34,7 @@ export function DesktopSidebar({
         <Tooltip>
           <TooltipTrigger asChild>
             <button
+              data-context-help="translated" data-context-help-title-key="common.appName" data-context-help-body-key="sidebar.logoTooltip"
               onClick={onOpenWorkflow}
               aria-label={collapsed ? t('common.appName') : undefined}
               className={cn(
@@ -60,7 +61,7 @@ export function DesktopSidebar({
       <Separator />
 
       <ScrollArea className="flex-1 py-2">
-        <nav aria-label="Navegación principal" className="space-y-1 px-2">
+        <nav data-context-help="sidebar" data-help-region aria-label="Navegación principal" className="space-y-1 px-2">
           <DesktopNavItems collapsed={collapsed} />
         </nav>
       </ScrollArea>
@@ -69,7 +70,7 @@ export function DesktopSidebar({
 
       <div className="p-2">
         <button
-          onClick={onToggle}
+          data-context-help="collapse" onClick={onToggle}
           className="flex w-full items-center justify-center rounded-lg py-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >

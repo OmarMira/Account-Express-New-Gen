@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 import { MovementSummaryPage } from '@/components/spa/MovementSummaryPage';
 import { useAuthStore } from '@/store/auth-store';
 
@@ -95,6 +96,23 @@ describe('MovementSummaryPage fetch orchestration', () => {
     });
   });
 
+  it('F1 explains totals and prevents filtering or refreshing', async () => {
+    mockFetch.mockImplementation((url: string) => Promise.resolve(okResponse(url.includes(RANGE_ONLY_RE) ? {minDate:'2026-01-01',maxDate:'2026-01-31'} : url.includes('/api/journal/accounts') ? {data:[]} : summaryPayload)));
+    const rect = vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+    try {
+      render(<ContextualHelpProvider available scope="movements"><HelpNavButton/><MovementSummaryPage/></ContextualHelpProvider>);
+      await screen.findByText('42');
+      const calls = mainSummaryCalls().length;
+      fireEvent.keyDown(window,{key:'F1'});
+      fireEvent.click(document.querySelector('[data-context-help="movements.count"]')!);
+      expect(screen.getByTestId('context-help-popover')).toHaveTextContent('42');
+      fireEvent.click(document.querySelector('[data-context-help="movements.filter"]')!);
+      expect(mainSummaryCalls().length).toBe(calls);
+      fireEvent.keyDown(window,{key:'Escape'});
+      fireEvent.click(document.querySelector('[data-context-help="movements.filter"]')!);
+      await waitFor(() => expect(mainSummaryCalls().length).toBeGreaterThan(calls));
+    } finally { cleanup(); rect.mockRestore(); }
+  });
   it('unblocks the main fetch when the rangeOnly boundaries request fails', async () => {
     mockFetch.mockImplementation((url: string) => {
       if (url.includes(RANGE_ONLY_RE)) {

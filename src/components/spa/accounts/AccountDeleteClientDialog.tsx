@@ -36,8 +36,8 @@ export function AccountDeleteClientDialog({
     <AlertDialog open={!!target} onOpenChange={(open) => !open && onOpenChange(false)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('accounts.deleteAccount')}</AlertDialogTitle>
-          <AlertDialogDescription>
+          <AlertDialogTitle data-context-help="accounts.delete">{t('accounts.deleteAccount')}</AlertDialogTitle>
+          <AlertDialogDescription data-context-help="accounts.delete" data-context-help-detail={target ? `${target.code} · ${target.name}` : undefined}>
             {t('accounts.confirmDelete')}
             {target && (
               <span className="block mt-2 font-semibold text-foreground">
@@ -55,13 +55,14 @@ export function AccountDeleteClientDialog({
 
         <AlertDialogFooter>
           {deleteError ? (
-            <AlertDialogCancel className="bg-primary hover:bg-primary/90 text-white hover:text-white dark:bg-primary/90 dark:hover:bg-primary">
+            <AlertDialogCancel data-context-help="accounts.cancel" className="bg-primary hover:bg-primary/90 text-white hover:text-white dark:bg-primary/90 dark:hover:bg-primary">
               {language === 'es' ? 'Aceptar' : 'OK'}
             </AlertDialogCancel>
           ) : (
             <>
-              <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
+              <AlertDialogCancel data-context-help="accounts.cancel">{t('common.cancel')}</AlertDialogCancel>
               <AlertDialogAction
+                data-context-help="accounts.confirmDelete"
                 onClick={onConfirm}
                 disabled={deleting}
                 className="bg-rose-600 hover:bg-rose-700 text-white"

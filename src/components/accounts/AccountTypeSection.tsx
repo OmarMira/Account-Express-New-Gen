@@ -65,6 +65,7 @@ export function AccountTypeSection({
           {/* Section header */}
           <CollapsibleTrigger asChild>
             <button
+              data-context-help="accounts.section" data-context-help-detail={`${typeLabel} · ${accountCount}`}
               className={cn(
                 'w-full flex items-center gap-3 px-4 py-3 transition-colors',
                 'hover:opacity-90 cursor-pointer',

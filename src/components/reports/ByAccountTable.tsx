@@ -34,7 +34,7 @@ export function ByAccountTable({ data, loading }: ByAccountTableProps) {
 
   return (
     <motion.div variants={itemVariants}>
-      <Card>
+      <Card data-context-help="movements.byAccount">
         <CardHeader>
           <CardTitle className="text-base">{t('movementSummary.byAccount')}</CardTitle>
         </CardHeader>
@@ -50,21 +50,21 @@ export function ByAccountTable({ data, loading }: ByAccountTableProps) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortableTableHead className="w-[100px]" column="code" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountCode')} />
-                    <SortableTableHead column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountName')} />
-                    <SortableTableHead className="w-[110px]" column="type" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountType')} />
-                    <SortableTableHead className="text-right w-[120px]" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.debit')} />
-                    <SortableTableHead className="text-right w-[120px]" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.credit')} />
-                    <SortableTableHead className="text-right w-[120px]" column="net" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.netMovement')} />
+                    <SortableTableHead className="w-[100px]" helpKey="movements.code" column="code" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountCode')} />
+                    <SortableTableHead helpKey="movements.name" column="name" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountName')} />
+                    <SortableTableHead className="w-[110px]" helpKey="movements.type" column="type" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('accounts.accountType')} />
+                    <SortableTableHead className="text-right w-[120px]" helpKey="movements.debit" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.debit')} />
+                    <SortableTableHead className="text-right w-[120px]" helpKey="movements.credit" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.credit')} />
+                    <SortableTableHead className="text-right w-[120px]" helpKey="movements.net" column="net" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.netMovement')} />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sortListRows(data.byAccount, tableSort.sort, { code: a => a.accountCode, name: a => a.accountName, type: a => a.accountType, debit: a => a.debits, credit: a => a.credits, net: a => a.net }).map((acc) => (
                     <TableRow key={acc.accountId}>
-                      <TableCell className="font-mono text-primary-text">
+                      <TableCell data-context-help="movements.code" data-context-help-detail={acc.accountCode} className="font-mono text-primary-text">
                         {acc.accountCode}
                       </TableCell>
-                      <TableCell className="font-medium">{acc.accountName}</TableCell>
+                      <TableCell data-context-help="movements.name" data-context-help-detail={acc.accountName} className="font-medium">{acc.accountName}</TableCell>
                       <TableCell>
                         <Badge
                           variant="secondary"
@@ -73,10 +73,10 @@ export function ByAccountTable({ data, loading }: ByAccountTableProps) {
                           {t(`accounts.${acc.accountType}`)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-mono">
+                      <TableCell data-context-help="movements.debit" className="text-right font-mono">
                         {acc.debits > 0 ? formatCurrency(acc.debits) : '—'}
                       </TableCell>
-                      <TableCell className="text-right font-mono">
+                      <TableCell data-context-help="movements.credit" className="text-right font-mono">
                         {acc.credits > 0 ? formatCurrency(acc.credits) : '—'}
                       </TableCell>
                       <TableCell

@@ -376,7 +376,7 @@ export function CompanyDataTab() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base flex items-center gap-2">
+                <CardTitle data-context-help="settings.company" className="text-base flex items-center gap-2">
                   <Building2 className="size-4" />
                   {activeCompany?.legalName || t('settings.companyData')}
                 </CardTitle>
@@ -455,9 +455,9 @@ export function CompanyDataTab() {
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="legalName">{t('settings.legalName')}</Label>
+                  <Label data-context-help="settings.legal" htmlFor="legalName">{t('settings.legalName')}</Label>
                   <Input
-                    id="legalName"
+                    data-context-help="settings.legal" id="legalName"
                     value={companyData.legalName}
                     onChange={(e) =>
                       setCompanyData((prev) => ({ ...prev, legalName: e.target.value }))
@@ -465,26 +465,26 @@ export function CompanyDataTab() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="taxId">{t('settings.taxId')}</Label>
+                  <Label data-context-help="settings.tax" htmlFor="taxId">{t('settings.taxId')}</Label>
                   <Input
-                    id="taxId"
+                    data-context-help="settings.tax" id="taxId"
                     value={companyData.taxId}
                     onChange={(e) => setCompanyData((prev) => ({ ...prev, taxId: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="companyEmail">{t('settings.email')}</Label>
+                  <Label data-context-help="settings.email" htmlFor="companyEmail">{t('settings.email')}</Label>
                   <Input
-                    id="companyEmail"
+                    data-context-help="settings.email" id="companyEmail"
                     type="email"
                     value={companyData.email}
                     onChange={(e) => setCompanyData((prev) => ({ ...prev, email: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="phone">{t('settings.phone')}</Label>
+                  <Label data-context-help="settings.phone" htmlFor="phone">{t('settings.phone')}</Label>
                   <Input
-                    id="phone"
+                    data-context-help="settings.phone" id="phone"
                     value={companyData.phone}
                     aria-invalid={!!formErrors.phone}
                     onChange={(e) => setCompanyData((prev) => ({ ...prev, phone: e.target.value }))}
@@ -496,13 +496,13 @@ export function CompanyDataTab() {
 
                 <div className="flex items-center gap-3 sm:col-span-2 py-1">
                   <Switch
-                    id="entityFirstMode"
+                    data-context-help="settings.entityFirst" id="entityFirstMode"
                     checked={companyData.entityFirstMode}
                     onCheckedChange={(checked) =>
                       setCompanyData((prev) => ({ ...prev, entityFirstMode: checked }))
                     }
                   />
-                  <Label htmlFor="entityFirstMode" className="cursor-pointer">
+                  <Label data-context-help="settings.entityFirst" htmlFor="entityFirstMode" className="cursor-pointer">
                     <div className="font-medium text-sm">{t('settings.entityFirstMode')}</div>
                     <p className="text-xs text-muted-foreground">{t('settings.entityFirstDesc')}</p>
                   </Label>
@@ -510,9 +510,9 @@ export function CompanyDataTab() {
 
                 {/* Localized US Address fields */}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="streetLine1">{t('settings.companyProfile.streetAddress')}</Label>
+                  <Label data-context-help="settings.address" htmlFor="streetLine1">{t('settings.companyProfile.streetAddress')}</Label>
                   <AddressAutocomplete
-                    id="streetLine1"
+                    data-context-help="settings.address" id="streetLine1"
                     aria-invalid={!!formErrors.streetLine1}
                     defaultValue={companyData.streetLine1}
                     onSelect={(addr) => {
@@ -550,9 +550,9 @@ export function CompanyDataTab() {
                   )}
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="streetLine2">{t('settings.companyProfile.suiteUnit')}</Label>
+                  <Label data-context-help="settings.address" htmlFor="streetLine2">{t('settings.companyProfile.suiteUnit')}</Label>
                   <Input
-                    id="streetLine2"
+                    data-context-help="settings.address" id="streetLine2"
                     value={companyData.streetLine2}
                     aria-invalid={!!formErrors.streetLine2}
                     onChange={(e) =>
@@ -567,9 +567,9 @@ export function CompanyDataTab() {
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="city">{t('settings.companyProfile.city')}</Label>
+                  <Label data-context-help="settings.address" htmlFor="city">{t('settings.companyProfile.city')}</Label>
                   <Input
-                    id="city"
+                    data-context-help="settings.address" id="city"
                     value={companyData.city}
                     aria-invalid={!!formErrors.city}
                     onChange={(e) => setCompanyData((prev) => ({ ...prev, city: e.target.value }))}
@@ -580,9 +580,9 @@ export function CompanyDataTab() {
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="state">{t('settings.companyProfile.state')}</Label>
+                  <Label data-context-help="settings.address" htmlFor="state">{t('settings.companyProfile.state')}</Label>
                   <select
-                    id="state"
+                    data-context-help="settings.address" id="state"
                     value={companyData.state}
                     aria-invalid={!!formErrors.state}
                     onChange={(e) => setCompanyData((prev) => ({ ...prev, state: e.target.value }))}
@@ -600,9 +600,9 @@ export function CompanyDataTab() {
                   )}
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="zipCode">{t('settings.companyProfile.zipCode')}</Label>
+                  <Label data-context-help="settings.address" htmlFor="zipCode">{t('settings.companyProfile.zipCode')}</Label>
                   <Input
-                    id="zipCode"
+                    data-context-help="settings.address" id="zipCode"
                     value={companyData.zipCode}
                     aria-invalid={!!formErrors.zipCode}
                     onChange={(e) =>
@@ -618,7 +618,7 @@ export function CompanyDataTab() {
                 </div>
 
                 <div className="flex gap-2 sm:col-span-2 pt-2">
-                  <Button onClick={handleSaveCompany} disabled={savingCompany}>
+                  <Button data-context-help="settings.save" onClick={handleSaveCompany} disabled={savingCompany}>
                     {savingCompany ? (
                       <>
                         <Loader2 className="size-4 mr-1 animate-spin" /> {t('settings.saving')}
@@ -702,11 +702,11 @@ export function CompanyDataTab() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-base">{t('settings.companies.title')}</CardTitle>
+                  <CardTitle data-context-help="settings.companies" className="text-base">{t('settings.companies.title')}</CardTitle>
                 </div>
                 <Dialog open={newCompanyOpen} onOpenChange={setNewCompanyOpen}>
                   <DialogTrigger asChild>
-                    <Button size="sm">
+                    <Button data-context-help="settings.newCompany" size="sm">
                       <Plus className="size-3.5 mr-1" />
                       {t('settings.companies.newCompany')}
                     </Button>
@@ -720,7 +720,7 @@ export function CompanyDataTab() {
                       <div className="space-y-1.5">
                         <Label>{t('settings.legalName')}</Label>
                         <Input
-                          value={newCompany.legalName}
+                          data-context-help="settings.legal" value={newCompany.legalName}
                           onChange={(e) =>
                             setNewCompany((prev) => ({ ...prev, legalName: e.target.value }))
                           }
@@ -729,7 +729,7 @@ export function CompanyDataTab() {
                       <div className="space-y-1.5">
                         <Label>{t('settings.companies.ein')}</Label>
                         <Input
-                          value={newCompany.taxId}
+                          data-context-help="settings.tax" value={newCompany.taxId}
                           onChange={(e) =>
                             setNewCompany((prev) => ({ ...prev, taxId: e.target.value }))
                           }
@@ -739,7 +739,7 @@ export function CompanyDataTab() {
                         <Label>{t('settings.email')}</Label>
                         <Input
                           type="email"
-                          value={newCompany.email}
+                          data-context-help="settings.email" value={newCompany.email}
                           onChange={(e) =>
                             setNewCompany((prev) => ({ ...prev, email: e.target.value }))
                           }
@@ -747,11 +747,11 @@ export function CompanyDataTab() {
                       </div>
                     </div>
                     <DialogFooter>
-                      <Button variant="outline" onClick={() => setNewCompanyOpen(false)}>
+                      <Button variant="outline" data-context-help="settings.cancel" onClick={() => setNewCompanyOpen(false)}>
                         {t('common.cancel')}
                       </Button>
                       <Button
-                        onClick={handleCreateCompany}
+                        data-context-help="settings.newCompany" onClick={handleCreateCompany}
                         disabled={creatingCompany || !newCompany.legalName.trim()}
                       >
                         {creatingCompany ? (
@@ -794,7 +794,7 @@ export function CompanyDataTab() {
                     </TableHeader>
                     <TableBody>
                       {sortListRows(companies, tableSort.sort, {name: c => c.legalName, tax: c => c.taxId, contact: c => c.email, status: c => c.isActive}).map((company) => (
-                        <TableRow key={company.id}>
+                        <TableRow data-context-help="settings.company" data-context-help-detail={company.legalName} key={company.id}>
                           <TableCell className="font-medium">{company.legalName}</TableCell>
                           <TableCell>{company.taxId || '—'}</TableCell>
                           <TableCell>{company.email || '—'}</TableCell>

@@ -6,9 +6,28 @@ import { SelectCompanyPage } from '@/components/spa/SelectCompanyPage';
 import { useAuthStore } from '@/store/auth-store';
 vi.mock('@/components/spa/ThemeToggle', () => ({ ThemeToggle: () => null }));
 vi.mock('@/components/spa/LanguageSelector', () => ({ LanguageSelector: () => null }));
-vi.mock('@/store/language-store', () => ({ useLanguageStore: (s: (x: { t: (k: string) => string }) => unknown) => s({ t: (k) => k }) }));
+const tFn=(k:string)=>k;
+vi.mock('@/store/language-store', () => ({ useLanguageStore: (s: (x: { t: (k: string) => string }) => unknown) => s({ t: tFn }) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useAuthStore.getState().logout(); });
 const company = { id: 'lab', legalName: 'Existing company', taxId: null, isOnboardingComplete: true, dateFormat: 'MDY' };
+it('F1 on company selection explains the company and prevents switching or logout', async () => {
+    const fetchMock=vi.fn().mockResolvedValue({ok:true,json:async()=>({companies:[company]})});
+    vi.stubGlobal('fetch',fetchMock);
+    const rect=vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+    try{
+      render(<SelectCompanyPage/>);
+      const choice=await screen.findByRole('button',{name:/Existing company/});
+      fireEvent.keyDown(window,{key:'F1'});
+      fireEvent.click(choice);
+      expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Existing company');
+      expect(useAuthStore.getState().activeCompany?.id).not.toBe('lab');
+      fireEvent.click(screen.getByRole('button',{name:'auth.logout'}));
+      expect(fetchMock.mock.calls.every(([url])=>url!=='/api/auth/logout')).toBe(true);
+      fireEvent.keyDown(window,{key:'Escape'});
+      fireEvent.click(choice);
+      expect(useAuthStore.getState().activeCompany?.id).toBe('lab');
+    } finally{cleanup();rect.mockRestore();}
+});
 describe('company list availability', () => {
   it('does not suggest creating a duplicate on HTTP failure and recovers on retry', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 }).mockResolvedValueOnce({ ok: true, json: async () => ({ companies: [company] }) });

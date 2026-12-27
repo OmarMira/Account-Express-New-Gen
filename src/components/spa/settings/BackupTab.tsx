@@ -370,7 +370,7 @@ export function BackupTab() {
       <motion.div variants={itemVariants}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle data-context-help="settings.backup" className="text-base flex items-center gap-2">
               <Database className="size-4" />
               {t('settings.backup.createBackup')}
             </CardTitle>
@@ -379,7 +379,7 @@ export function BackupTab() {
           <CardContent className="space-y-3">
             <Input
               type="password"
-              value={ownerPassword}
+              data-context-help="settings.password" value={ownerPassword}
               autoComplete="current-password"
               placeholder={t('settings.backup.recoveryPasswordLabel')}
               onChange={(e) => setOwnerPassword(e.target.value)}
@@ -387,7 +387,7 @@ export function BackupTab() {
             <p className="text-xs text-muted-foreground">
               {t('settings.backup.recoveryPasswordHint')}
             </p>
-            <Button onClick={handleCreateBackup} disabled={creating || !companyId || ownerPassword.trim().length === 0}>
+            <Button data-context-help="settings.backup" onClick={handleCreateBackup} disabled={creating || !companyId || ownerPassword.trim().length === 0}>
               {creating ? (
                 <>
                   <Loader2 className="size-4 mr-1 animate-spin" /> {t('settings.backup.creating')}
@@ -406,7 +406,7 @@ export function BackupTab() {
       <motion.div variants={itemVariants}>
         <Card className="border-warning/40">
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle data-context-help="settings.restore" className="text-base flex items-center gap-2">
               <Upload className="size-4" />
               {t('settings.backup.restoreBackup')}
             </CardTitle>
@@ -421,7 +421,7 @@ export function BackupTab() {
             </div>
             <Button
               variant="outline"
-              onClick={handleRestore}
+              data-context-help="settings.restore" onClick={handleRestore}
               disabled={restoring || !companyId}
             >
               {restoring ? (
@@ -439,7 +439,7 @@ export function BackupTab() {
               type="file"
               accept=".json,.backup"
               className="hidden"
-              data-testid="restore-file-input"
+              data-context-help="settings.restore" data-testid="restore-file-input"
               onChange={(event) => void handleRestoreFile(event)}
             />
 
@@ -463,13 +463,13 @@ export function BackupTab() {
                 <Input
                   type="email"
                   autoComplete="email"
-                  value={portableEmail}
+                  data-context-help="settings.email" value={portableEmail}
                   aria-label={t('settings.backup.portableOwnerEmailLabel')}
                   placeholder={t('settings.backup.portableOwnerEmailLabel')}
                   onChange={(e) => setPortableEmail(e.target.value)}
                 />
                 <Input
-                  value={portableCompany}
+                  data-context-help="settings.company" value={portableCompany}
                   aria-label={t('settings.backup.portableCompanyNameLabel')}
                   placeholder={t('settings.backup.portableCompanyNameLabel')}
                   onChange={(e) => setPortableCompany(e.target.value)}
@@ -477,7 +477,7 @@ export function BackupTab() {
                 <Input
                   type="password"
                   autoComplete="current-password"
-                  value={portablePassword}
+                  data-context-help="settings.password" value={portablePassword}
                   aria-label={t('settings.backup.portableOwnerPasswordLabel')}
                   placeholder={t('settings.backup.portableOwnerPasswordLabel')}
                   onChange={(e) => setPortablePassword(e.target.value)}
@@ -487,7 +487,7 @@ export function BackupTab() {
                   <div className="space-y-2">
                     <p className="text-xs text-muted-foreground">{t('settings.backup.portableCodeSent')}</p>
                     <Input
-                      value={portableToken}
+                      data-context-help="settings.token" value={portableToken}
                       aria-label={t('settings.backup.portableCodeLabel')}
                       placeholder={t('settings.backup.portableCodeLabel')}
                       onChange={(e) => setPortableToken(e.target.value)}
@@ -506,7 +506,7 @@ export function BackupTab() {
 
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    onClick={() => void submitPortable(portableStage === 'token' ? 'complete' : 'challenge')}
+                    data-context-help="settings.portable" onClick={() => void submitPortable(portableStage === 'token' ? 'complete' : 'challenge')}
                     disabled={
                       portableBusy ||
                       portableEmail.trim().length === 0 ||
@@ -550,7 +550,7 @@ export function BackupTab() {
       <motion.div variants={itemVariants}>
         <Card>
           <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle data-context-help="settings.backupHistory" className="text-base flex items-center gap-2">
               <Clock className="size-4" />
               {t('settings.backup.backupHistory')}
             </CardTitle>
@@ -637,7 +637,7 @@ export function BackupTab() {
                         variant="ghost"
                         size="icon"
                         className="size-8 shrink-0"
-                        onClick={() => handleDownload(backup)}
+                        data-context-help="settings.download" onClick={() => handleDownload(backup)}
                       >
                         <Download className="size-4" />
                       </Button>
@@ -645,7 +645,7 @@ export function BackupTab() {
                         variant="ghost"
                         size="icon"
                         className="size-8 shrink-0 text-muted-foreground hover:text-warning"
-                        onClick={() => setShowRestoreHistoryConfirm(backup)}
+                        data-context-help="settings.restore" onClick={() => setShowRestoreHistoryConfirm(backup)}
                         disabled={restoringFromList === backup.id}
                       >
                         {restoringFromList === backup.id ? (
@@ -691,7 +691,7 @@ export function BackupTab() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() =>
+              data-context-help="settings.restore" onClick={() =>
                 showRestoreHistoryConfirm && handleRestoreFromHistory(showRestoreHistoryConfirm)
               }
               disabled={restoringFromList !== null}

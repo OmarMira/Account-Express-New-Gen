@@ -388,12 +388,14 @@ export function AccountsClient({ initialAccounts }: { initialAccounts?: GlAccoun
       {/* ── Header ── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('accounts.title')}</h2>
-          <p className="text-sm text-muted-foreground mt-1">
+          <h2 data-context-help="accounts.heading" className="text-2xl font-bold tracking-tight">{t('accounts.title')}</h2>
+          <p data-context-help="accounts.count" data-context-help-detail={String(totalAccounts)} className="text-sm text-muted-foreground mt-1">
             {totalAccounts} {totalAccounts === 1 ? 'account' : 'accounts'}
           </p>
         </div>
         <Button
+          data-context-help={selectedAccount ? "accounts.newSubaccount" : "accounts.newAccount"}
+          data-context-help-detail={selectedAccount ? `${selectedAccount.code} · ${selectedAccount.name}` : undefined}
           onClick={() => void openCreateModal(selectedAccount)}
           disabled={preparingSubaccount || Boolean(selectedAccount && !selectedAccount.isActive)}
           className="bg-primary hover:bg-primary/90 text-white shrink-0"
@@ -409,6 +411,7 @@ export function AccountsClient({ initialAccounts }: { initialAccounts?: GlAccoun
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input
+            data-context-help="accounts.search"
             placeholder={t('accounts.searchAccounts')}
             value={search}
             onChange={(e) => { setSelection(null); setSearch(e.target.value); }}
@@ -416,10 +419,10 @@ export function AccountsClient({ initialAccounts }: { initialAccounts?: GlAccoun
           />
         </div>
         <Select value={filterType} onValueChange={setFilterType}>
-          <SelectTrigger className="w-full sm:w-44">
+          <SelectTrigger data-context-help="accounts.filter" className="w-full sm:w-44">
             <SelectValue placeholder={t('accounts.accountType')} />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent data-context-help="accounts.filter">
             <SelectItem value="all">{t('common.all')}</SelectItem>
             {ACCOUNT_TYPES.map((type) => (
               <SelectItem key={type} value={type}>
@@ -429,10 +432,10 @@ export function AccountsClient({ initialAccounts }: { initialAccounts?: GlAccoun
           </SelectContent>
         </Select>
         <div className="flex gap-1">
-          <Button variant="outline" size="sm" onClick={expandAll}>
+          <Button variant="outline" size="sm" data-context-help="accounts.expandAll" onClick={expandAll}>
             {t('accounts.expandedView')}
           </Button>
-          <Button variant="outline" size="sm" onClick={collapseAll}>
+          <Button variant="outline" size="sm" data-context-help="accounts.collapseAll" onClick={collapseAll}>
             {t('accounts.collapsedView')}
           </Button>
         </div>
@@ -448,6 +451,7 @@ export function AccountsClient({ initialAccounts }: { initialAccounts?: GlAccoun
             return (
               <button
                 key={config.key}
+                data-context-help="accounts.typeFilter" data-context-help-detail={`${t(config.i18nKey)} · ${count}`}
                 className={cn(
                   'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition-colors hover:bg-muted/60',
                   filterType === config.key

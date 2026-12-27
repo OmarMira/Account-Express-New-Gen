@@ -37,6 +37,7 @@ export const itemVariants = {
 // ─── StatCard ───
 
 interface StatCardProps {
+  helpKey?: string;
   title: string;
   value: string;
   icon: React.ReactNode;
@@ -49,6 +50,7 @@ interface StatCardProps {
 }
 
 export function StatCard({
+  helpKey,
   title,
   value,
   icon,
@@ -72,7 +74,7 @@ export function StatCard({
 
   return (
     <motion.div variants={itemVariants}>
-      <Card className="relative overflow-hidden">
+      <Card data-context-help={helpKey} data-context-help-detail={!loading ? value : undefined} className="relative overflow-hidden">
         <CardContent className="p-6">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
@@ -88,7 +90,7 @@ export function StatCard({
             </div>
           </div>
           {hasDelta && (
-            <div className="mt-3 flex items-center gap-1 text-xs">
+            <div data-context-help="dashboard.delta" data-context-help-detail={deltaText} className="mt-3 flex items-center gap-1 text-xs">
               {delta > 0 ? (
                 <ArrowUpRight className={`size-3.5 ${deltaColor}`} />
               ) : delta < 0 ? (
@@ -143,62 +145,62 @@ interface SummaryMiniCardsProps {
 export function SummaryMiniCards({ t, loading, data }: SummaryMiniCardsProps) {
   return (
     <motion.div variants={itemVariants} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <Card className="p-4">
+      <Card data-context-help="dashboard.cashBalance" data-context-help-detail={!loading ? formatCurrency(data.totalBankBalance) : undefined} className="p-4">
         <div className="flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10">
             <Wallet className="size-4 text-primary" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t('dashboard.cashBalance')}</p>
+            <p data-context-help="dashboard.cashBalance" className="text-xs text-muted-foreground">{t('dashboard.cashBalance')}</p>
             {loading ? (
               <Skeleton className="h-4 w-20 mt-1" />
             ) : (
-              <p className="text-sm font-semibold">{formatCurrency(data.totalBankBalance)}</p>
+              <p data-context-help="dashboard.cashBalance" data-context-help-detail={String(formatCurrency(data.totalBankBalance))} className="text-sm font-semibold">{formatCurrency(data.totalBankBalance)}</p>
             )}
           </div>
         </div>
       </Card>
-      <Card className="p-4">
+      <Card data-context-help="dashboard.reconciled" data-context-help-detail={!loading ? String(data.reconciledCount) : undefined} className="p-4">
         <div className="flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-success/15">
             <CheckCircle2 className="size-4 text-success-text" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t('reconciliation.reconciled')}</p>
+            <p data-context-help="dashboard.reconciled" className="text-xs text-muted-foreground">{t('reconciliation.reconciled')}</p>
             {loading ? (
               <Skeleton className="h-4 w-12 mt-1" />
             ) : (
-              <p className="text-sm font-semibold">{data.reconciledCount}</p>
+              <p data-context-help="dashboard.reconciled" data-context-help-detail={String(data.reconciledCount)} className="text-sm font-semibold">{data.reconciledCount}</p>
             )}
           </div>
         </div>
       </Card>
-      <Card className="p-4">
+      <Card data-context-help="dashboard.unreconciled" data-context-help-detail={!loading ? String(data.unreconciledCount) : undefined} className="p-4">
         <div className="flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-950">
             <XCircle className="size-4 text-rose-600" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t('reconciliation.unreconciled')}</p>
+            <p data-context-help="dashboard.unreconciled" className="text-xs text-muted-foreground">{t('reconciliation.unreconciled')}</p>
             {loading ? (
               <Skeleton className="h-4 w-12 mt-1" />
             ) : (
-              <p className="text-sm font-semibold">{data.unreconciledCount}</p>
+              <p data-context-help="dashboard.unreconciled" data-context-help-detail={String(data.unreconciledCount)} className="text-sm font-semibold">{data.unreconciledCount}</p>
             )}
           </div>
         </div>
       </Card>
-      <Card className="p-4">
+      <Card data-context-help="dashboard.posted" data-context-help-detail={!loading ? String(data.postedEntries) : undefined} className="p-4">
         <div className="flex items-center gap-3">
           <div className="flex size-9 items-center justify-center rounded-lg bg-warning/15">
             <FileText className="size-4 text-warning" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t('journal.posted')}</p>
+            <p data-context-help="dashboard.posted" className="text-xs text-muted-foreground">{t('journal.posted')}</p>
             {loading ? (
               <Skeleton className="h-4 w-12 mt-1" />
             ) : (
-              <p className="text-sm font-semibold">{data.postedEntries}</p>
+              <p data-context-help="dashboard.posted" data-context-help-detail={String(data.postedEntries)} className="text-sm font-semibold">{data.postedEntries}</p>
             )}
           </div>
         </div>
@@ -232,16 +234,16 @@ export function BalanceChartCard({ t, loading, accountBalances }: BalanceChartPr
 
   return (
     <motion.div variants={itemVariants}>
-      <Card>
+      <Card data-context-help="dashboard.balanceChart">
         <CardHeader>
-          <CardTitle>{t('dashboard.accountBalance')}</CardTitle>
+          <CardTitle data-context-help="dashboard.balanceChart">{t('dashboard.accountBalance')}</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <Skeleton className="h-[280px] w-full" />
           ) : (
             <ChartContainer
-              config={balanceChartConfig(t)}
+              data-context-help="dashboard.balanceChart" config={balanceChartConfig(t)}
               className="h-[280px] w-full"
               role="img"
               aria-label={t('dashboard.accountBalance')}
@@ -282,14 +284,14 @@ interface MonthlyTrendChartProps {
 export function MonthlyTrendChartCard({ t, loading, data }: MonthlyTrendChartProps) {
   return (
     <motion.div variants={itemVariants}>
-      <Card className="border-primary/10 shadow-xl">
+      <Card data-context-help="dashboard.trendChart" className="border-primary/10 shadow-xl">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-7">
           <CardTitle className="text-base font-bold">{t('dashboard.monthlyTrend')}</CardTitle>
           <div className="flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            <div className="flex items-center gap-1.5">
+            <div data-context-help="dashboard.trendIncome" className="flex items-center gap-1.5">
               <div className="size-2 rounded-full bg-chart-1" /> {t('dashboard.income')}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div data-context-help="dashboard.trendExpenses" className="flex items-center gap-1.5">
               <div className="size-2 rounded-full bg-destructive" /> {t('dashboard.expenses')}
             </div>
           </div>
@@ -299,7 +301,7 @@ export function MonthlyTrendChartCard({ t, loading, data }: MonthlyTrendChartPro
             <Skeleton className="h-[280px] w-full" />
           ) : data && data.length > 0 ? (
             <ChartContainer
-              config={cashFlowChartConfig(t)}
+              data-context-help="dashboard.trendChart" config={cashFlowChartConfig(t)}
               className="h-[280px] w-full"
               role="img"
               aria-label={t('dashboard.monthlyTrend')}
@@ -355,9 +357,9 @@ interface RecentTransactionsTableProps {
 
 export function RecentTransactionsTable({ t, loading, transactions }: RecentTransactionsTableProps) {
   return (
-    <Card>
+    <Card data-context-help="dashboard.recent">
       <CardHeader>
-        <CardTitle>{t('dashboard.recentEntries')}</CardTitle>
+        <CardTitle data-context-help="dashboard.recent">{t('dashboard.recentEntries')}</CardTitle>
       </CardHeader>
       <CardContent className="px-0">
         {loading ? (
@@ -370,30 +372,30 @@ export function RecentTransactionsTable({ t, loading, transactions }: RecentTran
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">{t('common.date')}</TableHead>
-                <TableHead scope="col">{t('common.description')}</TableHead>
-                <TableHead scope="col" className="text-right">{t('common.amount')}</TableHead>
-                <TableHead scope="col" className="text-center">{t('common.status')}</TableHead>
+                <TableHead data-context-help="dashboard.date" scope="col">{t('common.date')}</TableHead>
+                <TableHead data-context-help="dashboard.description" scope="col">{t('common.description')}</TableHead>
+                <TableHead data-context-help="dashboard.amount" scope="col" className="text-right">{t('common.amount')}</TableHead>
+                <TableHead data-context-help="dashboard.status" scope="col" className="text-center">{t('common.status')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {transactions.map((tx) => (
-                <TableRow key={tx.id}>
-                  <TableCell className="text-muted-foreground"><CompanyDate value={tx.date} /></TableCell>
+                <TableRow data-context-help="dashboard.recent" key={tx.id}>
+                  <TableCell data-context-help="dashboard.date" className="text-muted-foreground"><CompanyDate value={tx.date} /></TableCell>
                   <TableCell>
                     <div>
-                      <p className="font-medium">{tx.description}</p>
+                      <p data-context-help="dashboard.description" data-context-help-detail={tx.description} className="font-medium">{tx.description}</p>
                       {tx.glAccount && (
-                        <p className="text-xs text-muted-foreground">{tx.glAccount.name}</p>
+                        <p data-context-help="dashboard.account" data-context-help-detail={tx.glAccount.name} className="text-xs text-muted-foreground">{tx.glAccount.name}</p>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right font-mono font-medium">
+                  <TableCell data-context-help="dashboard.amount" data-context-help-detail={formatCurrency(tx.amount)} className="text-right font-mono font-medium">
                     <span className={tx.amount >= 0 ? 'text-success-text' : 'text-rose-600'}>
                       {formatCurrency(tx.amount)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell data-context-help="dashboard.status" data-context-help-detail={t(tx.isReconciled ? 'reconciliation.reconciled' : 'reconciliation.unreconciled')} className="text-center">
                     {tx.isReconciled ? (
                       <Badge variant="secondary" className="bg-success/15 text-success-text">
                         <CheckCircle2 className="size-3 mr-1" />
@@ -432,9 +434,9 @@ interface BankAccountsCardProps {
 
 export function BankAccountsCard({ t, loading, accounts }: BankAccountsCardProps) {
   return (
-    <Card>
+    <Card data-context-help="dashboard.banks">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle data-context-help="dashboard.banks" className="flex items-center gap-2">
           <Landmark aria-hidden="true" className="size-4" />
           {t('banks.title')}
         </CardTitle>
@@ -445,7 +447,7 @@ export function BankAccountsCard({ t, loading, accounts }: BankAccountsCardProps
               <Skeleton key={i} className="h-16 w-full" />
             ))
           : accounts.map((account) => (
-              <div key={account.id} className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50">
+              <div key={account.id} data-context-help="dashboard.bankAccount" data-context-help-detail={account.accountName + ' · ' + account.bankName + ' · ' + formatCurrency(account.balance)} className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50">
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium">{account.accountName}</p>
                   <p className="text-xs text-muted-foreground">{account.bankName}</p>
@@ -469,20 +471,20 @@ interface QuickActionsCardProps {
 
 export function QuickActionsCard({ t, onNewEntry, onImportStatement, onRunReports }: QuickActionsCardProps) {
   return (
-    <Card>
+    <Card data-context-help="dashboard.quickActions">
       <CardHeader>
-        <CardTitle>{t('dashboard.quickActions')}</CardTitle>
+        <CardTitle data-context-help="dashboard.quickActions">{t('dashboard.quickActions')}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
-        <Button className="w-full justify-start gap-2" onClick={onNewEntry}>
+        <Button className="w-full justify-start gap-2" data-context-help="dashboard.newEntry" onClick={onNewEntry}>
           <FileText aria-hidden="true" className="size-4" />
           {t('journal.newEntry')}
         </Button>
-        <Button variant="outline" className="w-full justify-start gap-2" onClick={onImportStatement}>
+        <Button variant="outline" className="w-full justify-start gap-2" data-context-help="dashboard.import" onClick={onImportStatement}>
           <Upload aria-hidden="true" className="size-4" />
           {t('banks.uploadStatement')}
         </Button>
-        <Button variant="outline" className="w-full justify-start gap-2" onClick={onRunReports}>
+        <Button variant="outline" className="w-full justify-start gap-2" data-context-help="dashboard.reports" onClick={onRunReports}>
           <BarChart3 aria-hidden="true" className="size-4" />
           {t('reports.title')}
         </Button>
@@ -539,6 +541,7 @@ export function AdminStatCards({ t, stats, loading, onNavigate }: AdminStatCards
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
       <Card
         className="cursor-pointer hover:shadow-md hover:border-primary/40 transition-all duration-200 group"
+        data-context-help="admin.companiesCount" data-context-help-detail={loading ? undefined : String(stats.companiesCount)}
         {...statCardActivation(t('superAdmin.totalCompanies'), () => onNavigate('admin-companies'))}
       >
         <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -559,6 +562,7 @@ export function AdminStatCards({ t, stats, loading, onNavigate }: AdminStatCards
 
       <Card
         className="cursor-pointer hover:shadow-md hover:border-primary/40 transition-all duration-200 group"
+        data-context-help="admin.usersCount" data-context-help-detail={loading ? undefined : String(stats.usersCount)}
         {...statCardActivation(t('superAdmin.globalUsers'), () => onNavigate('admin-users'))}
       >
         <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -579,6 +583,7 @@ export function AdminStatCards({ t, stats, loading, onNavigate }: AdminStatCards
 
       <Card
         className="cursor-pointer hover:shadow-md hover:border-primary/40 transition-all duration-200 group"
+        data-context-help="admin.logsCount" data-context-help-detail={loading ? undefined : String(stats.logsCount)}
         {...statCardActivation(t('superAdmin.auditLogs'), () => onNavigate('admin-audit-logs'))}
       >
         <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -597,7 +602,7 @@ export function AdminStatCards({ t, stats, loading, onNavigate }: AdminStatCards
         </CardContent>
       </Card>
 
-      <Card className="group">
+      <Card data-context-help="admin.load" className="group">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm font-semibold text-muted-foreground">{t('superAdmin.serverLoad')}</CardTitle>
           <div className="rounded-xl bg-warning/15 p-2 text-warning group-hover:scale-110 transition-transform">
@@ -636,7 +641,7 @@ export function AdminQuickActions({ t, onNavigate }: AdminQuickActionsProps) {
           <CardDescription>{t('superAdmin.companiesCardDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="pt-2">
-          <Button variant="secondary" className="w-full justify-between" onClick={() => onNavigate('admin-companies')}>
+          <Button variant="secondary" className="w-full justify-between" data-context-help="admin.companies" onClick={() => onNavigate('admin-companies')}>
             {t('superAdmin.manageBtn')}
             <ArrowLeft className="size-4 rotate-180" />
           </Button>
@@ -652,7 +657,7 @@ export function AdminQuickActions({ t, onNavigate }: AdminQuickActionsProps) {
           <CardDescription>{t('superAdmin.usersCardDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="pt-2">
-          <Button variant="secondary" className="w-full justify-between" onClick={() => onNavigate('admin-users')}>
+          <Button variant="secondary" className="w-full justify-between" data-context-help="admin.users" onClick={() => onNavigate('admin-users')}>
             {t('superAdmin.manageBtn')}
             <ArrowLeft className="size-4 rotate-180" />
           </Button>
@@ -668,7 +673,7 @@ export function AdminQuickActions({ t, onNavigate }: AdminQuickActionsProps) {
           <CardDescription>{t('superAdmin.logsCardDesc')}</CardDescription>
         </CardHeader>
         <CardContent className="pt-2">
-          <Button variant="secondary" className="w-full justify-between" onClick={() => onNavigate('admin-audit-logs')}>
+          <Button variant="secondary" className="w-full justify-between" data-context-help="admin.logs" onClick={() => onNavigate('admin-audit-logs')}>
             {t('superAdmin.manageBtn')}
             <ArrowLeft className="size-4 rotate-180" />
           </Button>

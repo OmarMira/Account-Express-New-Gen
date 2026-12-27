@@ -57,6 +57,7 @@ export function BankAccountCard({
           ? 'border-l-4 border-l-teal-500 hover:border-l-teal-600'
           : 'border-l-4 border-l-gray-400 opacity-60'
       }`}
+      data-context-help="banks.card" data-context-help-detail={`${account.accountName} · ${account.bankName}`}
       onClick={() => onSelect(account)}
     >
       <div className="flex items-start justify-between mb-3">
@@ -77,10 +78,10 @@ export function BankAccountCard({
             />
           </div>
           <div>
-            <h3 className="font-semibold text-foreground text-sm">
+            <h3 data-context-help="banks.name" className="font-semibold text-foreground text-sm">
               {account.accountName}
             </h3>
-            <p className="text-xs text-muted-foreground">
+            <p data-context-help="banks.bank" className="text-xs text-muted-foreground">
               {account.bankName} · {maskAccountNo(account.accountNo)}
             </p>
           </div>
@@ -88,7 +89,7 @@ export function BankAccountCard({
       </div>
 
       <div className="flex items-center justify-between">
-        <div className="space-y-1">
+        <div data-context-help="banks.balance" data-context-help-detail={fmtCurrency(account.balance)} className="space-y-1">
           <p className="text-xs text-muted-foreground">
             {isActive ? t('banks.currentBalance') : t('banks.balance')}
           </p>
@@ -118,7 +119,7 @@ export function BankAccountCard({
                 e.stopPropagation();
                 onView?.(account);
               }}
-              title={t('common.view')}
+              data-context-help="banks.view" title={t('common.view')}
             >
               <Eye className="size-4" />
             </Button>
@@ -130,7 +131,7 @@ export function BankAccountCard({
                 e.stopPropagation();
                 onEdit(account);
               }}
-              title={t('common.edit')}
+              data-context-help="banks.edit" title={t('common.edit')}
             >
               <Pencil className="size-4" />
             </Button>
@@ -142,7 +143,7 @@ export function BankAccountCard({
                 e.stopPropagation();
                 onDelete?.(account);
               }}
-              title={t('common.delete')}
+              data-context-help="banks.deactivate" title={t('common.delete')}
             >
               <Trash2 className="size-4" />
             </Button>
@@ -152,7 +153,7 @@ export function BankAccountCard({
           <Button
             variant="ghost"
             size="sm"
-            className="text-xs"
+            data-context-help="banks.edit" className="text-xs"
             onClick={(e) => {
               e.stopPropagation();
               onEdit(account);
@@ -166,9 +167,9 @@ export function BankAccountCard({
 
       {isActive && (
         <div className="flex items-center gap-3 mt-2 pt-2 border-t text-[11px] text-muted-foreground">
-          <span className="font-mono">{maskAccountNo(account.accountNo)}</span>
-          <span>{account.currency}</span>
-          <span className="font-mono text-primary-text">
+          <span data-context-help="banks.number" className="font-mono">{maskAccountNo(account.accountNo)}</span>
+          <span data-context-help="banks.currency">{account.currency}</span>
+          <span data-context-help="banks.linked" className="font-mono text-primary-text">
             {account.glAccount.code}
           </span>
         </div>

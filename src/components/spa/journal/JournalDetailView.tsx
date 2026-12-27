@@ -44,7 +44,7 @@ export function JournalDetailView({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={onBack}>
+        <Button variant="ghost" size="sm" data-context-help="journal.back" onClick={onBack}>
           <ArrowLeft className="size-4 mr-1" />
           {t('common.back')}
         </Button>
@@ -53,7 +53,7 @@ export function JournalDetailView({
       <div className="rounded-lg border bg-card p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="space-y-1">
-            <h2 className="text-lg font-semibold">{entry.description}</h2>
+            <h2 data-context-help="journal.heading" className="text-lg font-semibold">{entry.description}</h2>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-3.5" />
@@ -70,11 +70,11 @@ export function JournalDetailView({
           <div className="flex items-center gap-2">
             {entry.status === 'draft' && (
               <>
-                <Button variant="outline" size="sm" onClick={() => onEdit(entry)}>
+                <Button variant="outline" size="sm" data-context-help="journal.edit" onClick={() => onEdit(entry)}>
                   <Pencil className="size-3.5 mr-1" />
                   {t('common.edit')}
                 </Button>
-                <Button size="sm" onClick={() => onPost(entry.id)}>
+                <Button size="sm" data-context-help="journal.post" onClick={() => onPost(entry.id)}>
                   <SendHorizontal className="size-3.5 mr-1" />
                   {t('journal.postEntry')}
                 </Button>
@@ -84,7 +84,7 @@ export function JournalDetailView({
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() => onVoid(entry.id)}
+                data-context-help="journal.voidAction" onClick={() => onVoid(entry.id)}
               >
                 <Ban className="size-3.5 mr-1" />
                 {t('journal.voidEntry')}
@@ -98,8 +98,8 @@ export function JournalDetailView({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('accounts.accountCode')}</TableHead>
-              <TableHead>{t('accounts.accountName')}</TableHead>
+              <TableHead data-context-help="journal.account">{t('accounts.accountCode')}</TableHead>
+              <TableHead data-context-help="journal.account">{t('accounts.accountName')}</TableHead>
               <TableHead className="hidden sm:table-cell">{t('common.description')}</TableHead>
               <TableHead className="text-right">{t('accounts.debit')}</TableHead>
               <TableHead className="text-right">{t('accounts.credit')}</TableHead>
@@ -107,20 +107,20 @@ export function JournalDetailView({
           </TableHeader>
           <TableBody>
             {entry.lines.map((line: JournalEntryLine) => (
-              <TableRow key={line.id}>
+              <TableRow data-context-help="journal.account" data-context-help-detail={`${line.glAccount.code} · ${line.glAccount.name}`} key={line.id}>
                 <TableCell>
                   <span className="font-mono text-xs text-primary-text">
                     {line.glAccount.code}
                   </span>
                 </TableCell>
                 <TableCell className="font-medium">{line.glAccount.name}</TableCell>
-                <TableCell className="hidden sm:table-cell text-muted-foreground">
+                <TableCell data-context-help="journal.description" className="hidden sm:table-cell text-muted-foreground">
                   {line.description || '—'}
                 </TableCell>
-                <TableCell className="text-right font-mono">
+                <TableCell data-context-help="journal.debit" className="text-right font-mono">
                   {line.debit > 0 ? fmt(line.debit) : '—'}
                 </TableCell>
-                <TableCell className="text-right font-mono">
+                <TableCell data-context-help="journal.credit" className="text-right font-mono">
                   {line.credit > 0 ? fmt(line.credit) : '—'}
                 </TableCell>
               </TableRow>

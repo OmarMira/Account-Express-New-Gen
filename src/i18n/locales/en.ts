@@ -77,6 +77,13 @@ const en = {
     activeCategories: 'active categories',
     entityCount: '{count} entity',
     entityCountPlural: '{count} entities',
+    summaryTitle: 'Business structure overview',
+    summaryEntities: 'Confirmed entities',
+    summaryCategories: 'Categories',
+    summaryOverlap: 'An entity may appear in more than one category; the total counts unique entities.',
+    summaryReadTitle: 'How to read the diagram',
+    summaryRead: 'The top card represents the active company. Branches show recorded relationships; numbers show how many entities belong to each category.',
+    summaryLimits: 'The arrows do not represent ownership percentages or money movements.',
   },
   auth: {
     login: 'Log In',
@@ -2089,6 +2096,2152 @@ const en = {
       'Entity "{entity}" is already classified as {role}. Confirm or change the GL account below before saving the rule.',
     confirmContextBtn: 'Confirm Rule',
   },
+  contextHelp: {
+    "menuTooltip": "Contextual help to learn what each element does (F1).",
+    "label": "Help",
+    "button": "Help · F1",
+    "close": "Close help",
+    "hint": "Help mode · F1 or Escape to exit",
+    "ruleDetail": "Rule: {name}\nCondition: {condition}\nDisplayed account: {account}\nStatus: {status}\nMatches: {matches}",
+    "noAccount": "No account displayed",
+    "overview": {
+      "title": "Contextual help",
+      "body": "Point to an element to learn what it does. Operations are not executed while help mode is active."
+    },
+    "start": {
+      "title": "Help enabled",
+      "body": "Point to or tap any marked element. The bubble explains what it does; F1 or Escape returns to normal mode."
+    },
+    "unavailable": {
+      "title": "Help not yet available",
+      "body": "Detailed help is not yet available on this screen. Controls continue to work normally."
+    },
+    "company": {
+      "title": "Active company",
+      "body": "The data and rules shown belong to this company. Selecting its name opens its structure."
+    },
+    "changeCompany": {
+      "title": "Change company",
+      "body": "Returns to company selection. It does not transfer transactions between companies."
+    },
+    "aes": {
+      "title": "AES protection",
+      "body": "Identifies the system's encryption indicator."
+    },
+    "language": {
+      "title": "Language",
+      "body": "Changes the display language. It does not modify transactions or their accounting dates."
+    },
+    "theme": {
+      "title": "Theme",
+      "body": "Switches between light and dark appearance. It does not change data."
+    },
+    "user": {
+      "title": "User menu",
+      "body": "Provides access to the profile, settings and sign-out."
+    },
+    "sidebar": {
+      "title": "Sidebar",
+      "body": "Shows enabled modules and allows navigation between them."
+    },
+    "collapse": {
+      "title": "Collapse menu",
+      "body": "Expands or reduces the sidebar without closing the current screen."
+    },
+    "menu": {
+      "title": "Navigation menu",
+      "body": "Opens navigation on smaller screens."
+    },
+    "journal": {
+      "heading": {
+        "title": "Journal entries",
+        "body": "Records double-entry transactions and distinguishes drafts, posted and voided entries."
+      },
+      "newEntry": {
+        "title": "New entry",
+        "body": "Opens a form to prepare a manual journal entry."
+      },
+      "batch": {
+        "title": "Post selected drafts",
+        "body": "Posts selected eligible drafts, respecting locked periods. Does not create new rules."
+      },
+      "allDrafts": {
+        "title": "Select drafts",
+        "body": "Selects eligible drafts on all filtered pages; does not post any."
+      },
+      "select": {
+        "title": "Select draft",
+        "body": "Selects this entry for later posting without posting it."
+      },
+      "search": {
+        "title": "Search entries",
+        "body": "Filters the list by the search text."
+      },
+      "filter": {
+        "title": "Filter status",
+        "body": "Displays entries of the selected status without changing them."
+      },
+      "from": {
+        "title": "From date",
+        "body": "Limits the query from this accounting date."
+      },
+      "to": {
+        "title": "To date",
+        "body": "Limits the query through this accounting date."
+      },
+      "clear": {
+        "title": "Clear filters",
+        "body": "Resets status and dates; does not change entries."
+      },
+      "row": {
+        "title": "Journal entry",
+        "body": "Opens details of its lines and status."
+      },
+      "date": {
+        "title": "Accounting date",
+        "body": "Accounting day of the entry, displayed in the company's format."
+      },
+      "reference": {
+        "title": "Reference",
+        "body": "Optional identifier relating the entry to its supporting record or origin."
+      },
+      "description": {
+        "title": "Description",
+        "body": "Explains the purpose of an entry or line."
+      },
+      "totalDebit": {
+        "title": "Total debits",
+        "body": "Sum of debit amounts across the journal entry lines."
+      },
+      "totalCredit": {
+        "title": "Total credits",
+        "body": "Sum of credit amounts across the journal entry lines."
+      },
+      "status": {
+        "title": "Entry status",
+        "body": "Unposted draft, posted entry or voided entry."
+      },
+      "draft": {
+        "title": "Draft",
+        "body": "Prepared entry that has not yet been posted."
+      },
+      "posted": {
+        "title": "Posted",
+        "body": "Posted journal entry; direct editing is no longer appropriate."
+      },
+      "void": {
+        "title": "Voided",
+        "body": "The entry remains in history with voided status."
+      },
+      "actions": {
+        "title": "Actions",
+        "body": "Provides actions allowed for the entry's status."
+      },
+      "view": {
+        "title": "View details",
+        "body": "Reviews the entry's lines, accounts, amounts and totals."
+      },
+      "edit": {
+        "title": "Edit draft",
+        "body": "Opens a draft for review and changes before posting."
+      },
+      "post": {
+        "title": "Post entry",
+        "body": "Requests posting the entry, subject to balance and other validations."
+      },
+      "voidAction": {
+        "title": "Void entry",
+        "body": "Requests voiding a posted entry and entering a reason, preserving traceability."
+      },
+      "more": {
+        "title": "Load more",
+        "body": "Loads the next results page."
+      },
+      "form": {
+        "title": "Entry form",
+        "body": "Prepares double-entry lines; nothing is saved until a save option is confirmed."
+      },
+      "account": {
+        "title": "Ledger account",
+        "body": "Selects the chart of accounts entry for this line."
+      },
+      "debit": {
+        "title": "Debit",
+        "body": "Amount on the debit side of this line; not necessarily a bank outflow."
+      },
+      "credit": {
+        "title": "Credit",
+        "body": "Amount on the credit side of this line; not necessarily a bank inflow."
+      },
+      "add": {
+        "title": "Add line",
+        "body": "Adds another line to the form without posting."
+      },
+      "remove": {
+        "title": "Remove line",
+        "body": "Removes this form line, retaining the required minimum lines."
+      },
+      "balance": {
+        "title": "Entry balance",
+        "body": "Indicates whether debit and credit totals match; posting also requires the other validations."
+      },
+      "saveDraft": {
+        "title": "Save draft",
+        "body": "Saves the entry for later review without posting it."
+      },
+      "savePosted": {
+        "title": "Save and post",
+        "body": "Requests saving and posting when the entry balances and meets validation."
+      },
+      "reason": {
+        "title": "Void reason",
+        "body": "Required explanation documenting why the entry is voided."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the window without executing the pending action."
+      },
+      "back": {
+        "title": "Back",
+        "body": "Returns to the list without modifying the entry."
+      }
+    },
+    "banks": {
+      "heading": {
+        "title": "Banks and imports",
+        "body": "Manage bank accounts and imported statements."
+      },
+      "active": {
+        "title": "Active accounts",
+        "body": "Number of enabled bank accounts."
+      },
+      "inactive": {
+        "title": "Inactive accounts",
+        "body": "Disabled accounts retain their historical information."
+      },
+      "total": {
+        "title": "Total balance",
+        "body": "Displayed sum of active account balances; not profit."
+      },
+      "import": {
+        "title": "Import statement",
+        "body": "Opens the bank file selection and processing screen."
+      },
+      "new": {
+        "title": "New bank account",
+        "body": "Opens a form to link a bank account to the chart of accounts."
+      },
+      "card": {
+        "title": "Bank account",
+        "body": "Selects the account to review details and transactions."
+      },
+      "name": {
+        "title": "Account name",
+        "body": "Name identifying this bank account."
+      },
+      "bank": {
+        "title": "Bank",
+        "body": "Financial institution associated with the account."
+      },
+      "number": {
+        "title": "Account number",
+        "body": "Bank identifier; masked in the list."
+      },
+      "routing": {
+        "title": "Routing number",
+        "body": "Bank routing identifier, when applicable."
+      },
+      "currency": {
+        "title": "Currency",
+        "body": "Currency registered for the account."
+      },
+      "balance": {
+        "title": "Balance",
+        "body": "Recorded bank balance for this account; not accounting profit."
+      },
+      "initial": {
+        "title": "Opening balance",
+        "body": "Starting amount specified for tracking this account."
+      },
+      "linked": {
+        "title": "Linked ledger account",
+        "body": "Chart of accounts entry associated with the bank account."
+      },
+      "statements": {
+        "title": "Statements",
+        "body": "Number of statements recorded for the account."
+      },
+      "view": {
+        "title": "View details",
+        "body": "Reviews account information and transactions."
+      },
+      "edit": {
+        "title": "Edit bank account",
+        "body": "Opens editable details without automatically saving."
+      },
+      "deactivate": {
+        "title": "Deactivate account",
+        "body": "Requests deactivating the account; does not mean deleting statements."
+      },
+      "save": {
+        "title": "Save account",
+        "body": "Validates and saves entered information when confirmed."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the window without confirming the pending action."
+      },
+      "back": {
+        "title": "Back",
+        "body": "Returns to the bank account list."
+      },
+      "recent": {
+        "title": "Recent transactions",
+        "body": "Lists recent movements for this bank account."
+      },
+      "date": {
+        "title": "Date",
+        "body": "Bank date displayed using the company's format."
+      },
+      "description": {
+        "title": "Description",
+        "body": "Transaction text imported from the bank."
+      },
+      "amount": {
+        "title": "Amount",
+        "body": "Transaction amount; its sign indicates a bank inflow or outflow."
+      },
+      "status": {
+        "title": "Reconciliation",
+        "body": "Indicates whether the transaction is marked reconciled or pending."
+      },
+      "reclassify": {
+        "title": "Reclassify",
+        "body": "Opens classification review for the assigned transaction."
+      },
+      "understand": {
+        "title": "Understand transaction",
+        "body": "Opens analysis of this transaction; contextual help does not initiate analysis."
+      }
+    },
+    "imports": {
+      "heading": {
+        "title": "Import statements",
+        "body": "Select bank files to detect account, format and transactions. Import requires the appropriate action."
+      },
+      "drop": {
+        "title": "Select files",
+        "body": "Drag or choose supported files to prepare import; this alone does not import."
+      },
+      "file": {
+        "title": "Selected file",
+        "body": "Name and size of the file awaiting processing."
+      },
+      "remove": {
+        "title": "Remove file",
+        "body": "Removes the file from the selection without deleting previous statements."
+      },
+      "clear": {
+        "title": "Clear selection",
+        "body": "Removes all files from the current selection."
+      },
+      "run": {
+        "title": "Import",
+        "body": "Starts processing selected files and validations before recording transactions."
+      },
+      "history": {
+        "title": "Import history",
+        "body": "Lists recorded statements and their import information."
+      },
+      "refresh": {
+        "title": "Refresh history",
+        "body": "Reloads history without importing files."
+      },
+      "date": {
+        "title": "Import date",
+        "body": "Date shown in history for the imported record."
+      },
+      "name": {
+        "title": "File",
+        "body": "Name of the recorded statement file."
+      },
+      "type": {
+        "title": "Format",
+        "body": "File format recognized by the system."
+      },
+      "bank": {
+        "title": "Bank account",
+        "body": "Bank account associated with the recorded statement."
+      },
+      "count": {
+        "title": "Imported transactions",
+        "body": "Number of transactions recorded for the statement."
+      },
+      "percent": {
+        "title": "Automatic classification",
+        "body": "Recorded percentage of automatically classified transactions on import; not reconciliation."
+      },
+      "dateOrder": {
+        "title": "Date order",
+        "body": "Selects month/day/year or day/month/year according to the original statement text; does not change accounting display format."
+      },
+      "profile": {
+        "title": "Reading profile",
+        "body": "Preview of detected statement parsing parameters; review the data before approval."
+      },
+      "approve": {
+        "title": "Approve profile",
+        "body": "Accepts displayed parsing parameters and allows import to continue according to the system."
+      },
+      "reject": {
+        "title": "Reject profile",
+        "body": "Rejects proposed parsing parameters; does not approve them for use."
+      },
+      "result": {
+        "title": "Import result",
+        "body": "Summarizes processed files and recorded or pending transactions."
+      },
+      "review": {
+        "title": "Review unclassified",
+        "body": "Opens transactions that require ledger account review."
+      },
+      "classify": {
+        "title": "Classify entities",
+        "body": "Opens entity review; does not confirm all automatically."
+      },
+      "reconcile": {
+        "title": "Go to reconciliation",
+        "body": "Opens the bank reconciliation review screen."
+      },
+      "createLink": {
+        "title": "Create ledger account",
+        "body": "Prepares a new ledger account to link to the detected bank account."
+      },
+      "useLink": {
+        "title": "Link existing account",
+        "body": "Selects an existing ledger account for the detected bank account."
+      },
+      "mismatch": {
+        "title": "Account holder warning",
+        "body": "Compares statement information with the company; review differences before continuing."
+      },
+      "acceptMismatch": {
+        "title": "Accept warning",
+        "body": "Continues following an explicit user decision; does not remove the detected discrepancy."
+      }
+    },
+    "reconcile": {
+      "heading": {
+        "title": "Bank reconciliation",
+        "body": "Compares bank transactions with accounting and allows reviewing differences."
+      },
+      "account": {
+        "title": "Bank account",
+        "body": "Selects the account under review."
+      },
+      "history": {
+        "title": "History",
+        "body": "Reviews recorded reconciliation periods."
+      },
+      "export": {
+        "title": "Export review",
+        "body": "Downloads a working report, not an official filing."
+      },
+      "progress": {
+        "title": "Reconciliation progress",
+        "body": "Distinguishes classification, drafts, posted entries and reconciliation; these are different states."
+      },
+      "auto": {
+        "title": "Auto reconcile",
+        "body": "Opens confirmation of available matches; does not create new rules."
+      },
+      "classified": {
+        "title": "Classified",
+        "body": "Transactions with assigned ledger account."
+      },
+      "draft": {
+        "title": "Drafts",
+        "body": "Linked entries not yet posted."
+      },
+      "posted": {
+        "title": "Posted entries",
+        "body": "Linked posted journal entries."
+      },
+      "reviewDrafts": {
+        "title": "Review drafts",
+        "body": "Opens the journal filtered to drafts without posting them."
+      },
+      "reconciled": {
+        "title": "Reconciled",
+        "body": "Transactions marked as reconciled."
+      },
+      "statementBalance": {
+        "title": "Statement balance",
+        "body": "Original bank balance reported at the cutoff date."
+      },
+      "bookBalance": {
+        "title": "Book balance",
+        "body": "Balance of the linked ledger account based on posted entries at cutoff."
+      },
+      "difference": {
+        "title": "Difference",
+        "body": "Difference between statement and book balances. It does not by itself prove an import error."
+      },
+      "cutoff": {
+        "title": "Cutoff date",
+        "body": "Date through which the displayed balance applies; different cutoffs are not directly comparable."
+      },
+      "preparation": {
+        "title": "Accounting preparation",
+        "body": "Summarizes statement coverage, imported transactions and pending review."
+      },
+      "start": {
+        "title": "Start period",
+        "body": "Opens a reconciliation period for the account."
+      },
+      "complete": {
+        "title": "Complete period",
+        "body": "Requests completing the active period subject to system validation."
+      },
+      "cancelPeriod": {
+        "title": "Cancel period",
+        "body": "Requests canceling the active reconciliation period."
+      },
+      "unreconciled": {
+        "title": "Unreconciled",
+        "body": "Filters transactions awaiting reconciliation."
+      },
+      "pending_review": {
+        "title": "Internal review",
+        "body": "Selects transactions pending internal review."
+      },
+      "all": {
+        "title": "All",
+        "body": "Shows transactions of all statuses in the query."
+      },
+      "search": {
+        "title": "Search",
+        "body": "Filters by text without altering transactions."
+      },
+      "statementFilter": {
+        "title": "Statement filter",
+        "body": "Restricts the list to the selected statement."
+      },
+      "dates": {
+        "title": "Date range",
+        "body": "Limits the transaction period being queried."
+      },
+      "select": {
+        "title": "Select transaction",
+        "body": "Marks the transaction for a later operation; does not reconcile it."
+      },
+      "reconcile": {
+        "title": "Reconcile selected",
+        "body": "Opens confirmation for selected transactions."
+      },
+      "unreconcile": {
+        "title": "Unreconcile",
+        "body": "Requests reversing reconciliation of selected transactions, subject to checks."
+      },
+      "adjust": {
+        "title": "Adjustment",
+        "body": "Opens an adjustment form for explicit review and confirmation."
+      },
+      "createJE": {
+        "title": "Create journal entries",
+        "body": "Determines whether posted entries are requested on confirmation; toggling alone does not post."
+      },
+      "deposits": {
+        "title": "Deposits and credits",
+        "body": "Bank inflows in the query."
+      },
+      "payments": {
+        "title": "Payments and debits",
+        "body": "Bank outflows in the query."
+      },
+      "selectAll": {
+        "title": "Select all",
+        "body": "Selects visible transactions in this list; does not execute reconciliation."
+      },
+      "date": {
+        "title": "Bank date",
+        "body": "Transaction date, not import date."
+      },
+      "description": {
+        "title": "Description",
+        "body": "Bank transaction text and reference."
+      },
+      "amount": {
+        "title": "Amount",
+        "body": "Bank amount of the selected transaction."
+      },
+      "counterpart": {
+        "title": "Counterpart account",
+        "body": "Ledger account assigned to the transaction, distinct from the bank account itself."
+      },
+      "matchedRule": {
+        "title": "Matched rule",
+        "body": "Rule or match indicated by the system for this transaction."
+      },
+      "split": {
+        "title": "Split transaction",
+        "body": "Allows distributing a transaction across accounts while preserving the total."
+      },
+      "approve": {
+        "title": "Approve review",
+        "body": "Approves a transaction submitted for internal review."
+      },
+      "reject": {
+        "title": "Reject review",
+        "body": "Rejects internal review for the transaction."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the window without confirming the pending action."
+      }
+    },
+    "movements": {
+      "heading": {
+        "title": "Movement summary",
+        "body": "Consolidates posted journal lines and reconciled bank transactions without an equivalent posted entry, avoiding duplicate accounting."
+      },
+      "retry": {
+        "title": "Retry",
+        "body": "Reloads the summary if a query failed."
+      },
+      "from": {
+        "title": "From",
+        "body": "First accounting date in the query period."
+      },
+      "to": {
+        "title": "To",
+        "body": "Last accounting date in the query period."
+      },
+      "filter": {
+        "title": "Filter",
+        "body": "Refreshes the summary according to selected dates and account."
+      },
+      "account": {
+        "title": "Ledger account",
+        "body": "Chart of accounts entry being queried; All includes available accounts within scope."
+      },
+      "debit": {
+        "title": "Debit",
+        "body": "Debit-side amount of included movements. Not equivalent to a bank inflow."
+      },
+      "credit": {
+        "title": "Credit",
+        "body": "Credit-side amount of included movements. Not equivalent to a bank outflow."
+      },
+      "net": {
+        "title": "Net movement",
+        "body": "Total debits minus credits of included movements, not profit or bank balance."
+      },
+      "count": {
+        "title": "Total transactions",
+        "body": "Number of transactions counted by the query without double-counting reconciled transactions with a posted entry."
+      },
+      "recent": {
+        "title": "Recent movements",
+        "body": "Recent movements from the query; does not necessarily contain every result."
+      },
+      "chart": {
+        "title": "By type",
+        "body": "Compares debits and credits by account type."
+      },
+      "byAccount": {
+        "title": "By account",
+        "body": "Groups debits, credits and their difference by ledger account."
+      },
+      "date": {
+        "title": "Date",
+        "body": "Accounting date of the movement."
+      },
+      "description": {
+        "title": "Description",
+        "body": "Description of the accounting movement."
+      },
+      "reference": {
+        "title": "Reference",
+        "body": "Auxiliary movement identifier, when provided."
+      },
+      "code": {
+        "title": "Code",
+        "body": "Ledger account identifying code."
+      },
+      "name": {
+        "title": "Name",
+        "body": "Ledger account name."
+      },
+      "type": {
+        "title": "Type",
+        "body": "Accounting group of the account."
+      }
+    },
+    "reports": {
+      "heading": {
+        "title": "Reports",
+        "body": "Reviews company accounting and reconciliation reports; filters and exports do not change transactions."
+      },
+      "trial": {
+        "title": "Trial balance",
+        "body": "Displays debits, credits and net balance by account at the selected cutoff."
+      },
+      "transactions": {
+        "title": "Transaction listing",
+        "body": "Displays accounting lines for the selected period and account."
+      },
+      "reconciliation": {
+        "title": "Reconciliation summary",
+        "body": "Shows indicators and pending transactions for the selected bank account."
+      },
+      "asOf": {
+        "title": "As-of date",
+        "body": "Report includes data through this accounting date."
+      },
+      "refresh": {
+        "title": "Refresh",
+        "body": "Reloads the selected report."
+      },
+      "csv": {
+        "title": "Download CSV",
+        "body": "Exports report data in tabular form without posting journal entries."
+      },
+      "pdf": {
+        "title": "Download PDF",
+        "body": "Generates a readable or shareable report without altering records."
+      },
+      "print": {
+        "title": "Print",
+        "body": "Opens the print version of the report."
+      },
+      "handoff": {
+        "title": "Accountant handoff",
+        "body": "Prepares working information for the accountant, not an official tax filing."
+      },
+      "descriptions": {
+        "title": "Include descriptions",
+        "body": "Includes detailed transaction descriptions in the accountant handoff when selected."
+      },
+      "handoffCsv": {
+        "title": "Accountant CSV",
+        "body": "Generates the working handoff as CSV for the selected period."
+      },
+      "handoffPdf": {
+        "title": "Accountant document",
+        "body": "Generates the working report for the accountant."
+      },
+      "prev": {
+        "title": "Previous page",
+        "body": "Loads the previous results page."
+      },
+      "next": {
+        "title": "Next page",
+        "body": "Loads the next results page without modifying data."
+      },
+      "total": {
+        "title": "Total transactions",
+        "body": "Total transactions reported for the selected bank account."
+      },
+      "reconciled": {
+        "title": "Reconciled",
+        "body": "Count and amount of reconciled transactions."
+      },
+      "pending": {
+        "title": "Unreconciled",
+        "body": "Count and amount of pending transactions."
+      },
+      "percentage": {
+        "title": "Reconciled percentage",
+        "body": "Share of reconciled transactions out of the total."
+      },
+      "balance": {
+        "title": "Net balance",
+        "body": "Difference between displayed debits and credits for the account."
+      },
+      "type": {
+        "title": "Report type",
+        "body": "Selects the financial report to generate."
+      },
+      "format": {
+        "title": "Output format",
+        "body": "Selects export or print format."
+      },
+      "generate": {
+        "title": "Generate report",
+        "body": "Requests the selected report in the chosen format and period."
+      }
+    },
+    "exports": {
+      "allData": {"title":"Chart of accounts export","body":"This option currently exports the chart of accounts in CSV. It is not a full database backup."},
+      "heading": {
+        "title": "Export data",
+        "body": "Generates company working files. Exporting does not change accounting records."
+      },
+      "csv": {
+        "title": "Select CSV",
+        "body": "Selects a tabular format for the file to generate."
+      },
+      "pdf": {
+        "title": "Select PDF",
+        "body": "Selects a document for reading and printing."
+      },
+      "from": {
+        "title": "From",
+        "body": "First date requested for this export."
+      },
+      "to": {
+        "title": "To",
+        "body": "Last date requested for this export."
+      },
+      "generate": {
+        "title": "Export",
+        "body": "Generates a file of the selected type, format and scope. Exported data may be sensitive; review scope before sharing."
+      },
+      "history": {
+        "title": "Recent exports",
+        "body": "History of exports with type, format and creation date."
+      }
+    },
+    "settings": {
+      "heading": {
+        "title": "Settings",
+        "body": "Manage profile, company, users, permissions, fiscal periods, backups and available tools. Help does not change settings."
+      },
+      "profile": {
+        "title": "User profile",
+        "body": "Personal information for the signed-in user."
+      },
+      "editProfile": {
+        "title": "Edit profile",
+        "body": "Enables the form to review and change personal details."
+      },
+      "name": {
+        "title": "Name",
+        "body": "Given or family name registered to identify the user."
+      },
+      "email": {
+        "title": "Email",
+        "body": "Registered email address. In the personal profile it is displayed as non-editable."
+      },
+      "phone": {
+        "title": "Phone",
+        "body": "Registered contact number."
+      },
+      "address": {
+        "title": "Address",
+        "body": "Registered street, city, state and postal code details."
+      },
+      "photo": {
+        "title": "Image",
+        "body": "Profile photo or logo identifying the user or company."
+      },
+      "save": {
+        "title": "Save changes",
+        "body": "Requests saving form data. Does not execute in help mode."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the form without confirming pending changes."
+      },
+      "company": {
+        "title": "Company data",
+        "body": "Identification and contact details for the active company."
+      },
+      "legal": {
+        "title": "Legal name",
+        "body": "Registered legal name of the company."
+      },
+      "tax": {
+        "title": "Tax identifier",
+        "body": "Company tax identification number."
+      },
+      "entityFirst": {
+        "title": "Entity mode",
+        "body": "Controls the company's entity review mode; does not change transactions by itself."
+      },
+      "dateFormat": {
+        "title": "Date format",
+        "body": "Selects how company dates are displayed; does not change the stored accounting date."
+      },
+      "companies": {
+        "title": "Registered companies",
+        "body": "Shows companies accessible according to permissions."
+      },
+      "newCompany": {
+        "title": "Create company",
+        "body": "Opens or confirms registration of another company depending on the selected control."
+      },
+      "users": {
+        "title": "Users",
+        "body": "Shows managed users and their status."
+      },
+      "invite": {
+        "title": "Invite user",
+        "body": "Prepares adding a user with the required details."
+      },
+      "password": {
+        "title": "Password",
+        "body": "Authentication information. Help explains the field without displaying its value."
+      },
+      "role": {
+        "title": "Role",
+        "body": "Assigned access level; does not imply granting all permissions."
+      },
+      "status": {
+        "title": "Status",
+        "body": "Identifies whether the record is active or inactive."
+      },
+      "periods": {
+        "title": "Fiscal periods",
+        "body": "Defines and reviews accounting work periods and their lock status."
+      },
+      "year": {
+        "title": "Fiscal year",
+        "body": "Year for which fiscal periods are generated or closed."
+      },
+      "closingAccount": {
+        "title": "Closing account",
+        "body": "Ledger account specified for fiscal closing."
+      },
+      "strategy": {
+        "title": "Period strategy",
+        "body": "Determines how the fiscal calendar is generated."
+      },
+      "month": {
+        "title": "Starting month",
+        "body": "Starting month for the custom fiscal calendar."
+      },
+      "generate": {
+        "title": "Generate periods",
+        "body": "Requests generating periods using the selected year and strategy."
+      },
+      "closeYear": {
+        "title": "Close fiscal year",
+        "body": "Requests year-end closing subject to system validations; requires review."
+      },
+      "newPeriod": {
+        "title": "Add period",
+        "body": "Prepares a fiscal period with name and dates."
+      },
+      "periodName": {
+        "title": "Period name",
+        "body": "Identifier of the fiscal interval."
+      },
+      "lock": {
+        "title": "Lock period",
+        "body": "Requests locking accounting operations for the period. Help does not execute it."
+      },
+      "backup": {
+        "title": "Create backup",
+        "body": "Generates a protected company backup with the required credentials."
+      },
+      "restore": {
+        "title": "Restore backup",
+        "body": "Requests restoring data from a backup. Review company and file before confirming; help never restores."
+      },
+      "backupHistory": {
+        "title": "Backup history",
+        "body": "Shows recorded backups and available options."
+      },
+      "download": {
+        "title": "Download backup",
+        "body": "Downloads the selected backup file. Keep its protection intact."
+      },
+      "portable": {
+        "title": "Portable restore",
+        "body": "Identity verification and authorization process for restoring a portable backup."
+      },
+      "token": {
+        "title": "Authorization code",
+        "body": "Code required to verify the restore; help never displays its value."
+      },
+      "diagnostics": {
+        "title": "Diagnostics",
+        "body": "Reviews system status and checks according to permissions."
+      },
+      "runDiagnostic": {
+        "title": "Run diagnostics",
+        "body": "Starts system checks; consulting help does not run them."
+      },
+      "provider": {
+        "title": "AI provider",
+        "body": "Provider to configure. Terms and limits depend on the provider."
+      },
+      "model": {
+        "title": "Model",
+        "body": "Selected model identifier, subject to availability and quota."
+      },
+      "key": {
+        "title": "API key",
+        "body": "Private provider credential. Help never reads or displays its value."
+      },
+      "showKey": {
+        "title": "Show or hide key",
+        "body": "Toggles field visibility; help does not reveal the key."
+      },
+      "verify": {
+        "title": "Verify connection",
+        "body": "Checks credentials and provider access; may make a request to the provider."
+      },
+      "activateAI": {
+        "title": "Save and activate AI",
+        "body": "Requests saving and activating the selected configuration."
+      },
+      "connectAI": {
+        "title": "Connect provider",
+        "body": "Opens provider authorization; not launched during help."
+      },
+      "entity": {
+        "title": "Entities",
+        "body": "Manages saved entity information; not equivalent to posting transactions."
+      },
+      "newEntity": {
+        "title": "New entity",
+        "body": "Opens the entity creation form."
+      },
+      "deleteEntity": {
+        "title": "Delete entity",
+        "body": "Requests deleting entity information subject to validation."
+      },
+      "reclassifyEntity": {
+        "title": "Reclassify entities",
+        "body": "Prepares changing the classification of selected entities."
+      },
+      "selected": {
+        "title": "Select records",
+        "body": "Selects records for a later operation without confirming it."
+      }
+    },
+    "workflow": {
+      "heading": {
+        "title": "Company accounting workflow",
+        "body": "Represents the system's actual stages. Green means complete, orange indicates pending or partial activity and gray indicates locked or not started."
+      },
+      "accounts": {
+        "title": "Chart of accounts",
+        "body": "Organizes company accounts before assigning transactions."
+      },
+      "banks": {
+        "title": "Banks",
+        "body": "Records bank accounts and their ledger links."
+      },
+      "import": {
+        "title": "Import",
+        "body": "Records bank statements and transactions."
+      },
+      "rules": {
+        "title": "Classification rules",
+        "body": "Rules automate assignments. Analyzed groups, created rules and assigned transactions are separate metrics."
+      },
+      "reconciliation": {
+        "title": "Reconciliation",
+        "body": "Shows transaction reconciliation progress independently of rule creation."
+      },
+      "journal": {
+        "title": "Journal entries",
+        "body": "Distinguishes posted transactions from entries still awaiting confirmation."
+      },
+      "reports": {
+        "title": "Reports",
+        "body": "Indicates whether information for complete or partial reports is available, according to prior accounting stages."
+      },
+      "edge": {
+        "title": "Workflow connection",
+        "body": "Represents a possible operational path between stages; shortcuts do not bypass operation validation."
+      }
+    },
+    "structure": {
+      "summary": {"title":"Structure overview","body":"Presents the same confirmed data as the diagram without inferring additional relationships."},
+      "summaryCounts": {"title":"Entities and categories","body":"Counts unique entities and populated categories; an entity may belong to more than one group."},
+      "summaryGroup": {"title":"Category details","body":"Shows the count and names of entities recorded under this relationship. Groups are not necessarily exclusive."},
+      "summaryGuide": {"title":"How to read the diagram","body":"Explains the meaning of cards and branches. It does not show ownership percentages or money movements."},
+      "heading": {
+        "title": "Company structure",
+        "body": "Represents the active company and known entities grouped by recorded relationship."
+      },
+      "company": {
+        "title": "Active company",
+        "body": "Name of the company and count of entities recorded in this view."
+      },
+      "category": {
+        "title": "Entity group",
+        "body": "Groups entities by recorded relationship. Selecting opens the group list."
+      },
+      "entity": {
+        "title": "Recorded entity",
+        "body": "Saved name or pattern and relationship; does not imply an assigned ledger account or active rule."
+      },
+      "refresh": {
+        "title": "Retry",
+        "body": "Reloads the active company's structure."
+      }
+    },
+    "assistant": {
+      "heading": {
+        "title": "AI assistant",
+        "body": "Allows consulting the assistant and preparing rules. F1 is local help and does not make AI requests."
+      },
+      "chat": {
+        "title": "Chat",
+        "body": "Opens the assistant conversation for the active company."
+      },
+      "rule": {
+        "title": "Create rule",
+        "body": "Opens conversational rule preparation. It does not activate or apply a rule by itself."
+      },
+      "message": {
+        "title": "Write message",
+        "body": "Field for a query or response to the assistant; F1 sends nothing."
+      },
+      "send": {
+        "title": "Send message",
+        "body": "Sends the text to the assistant according to AI settings. Not executed during help."
+      },
+      "prepareAccount": {
+        "title": "Prepare account",
+        "body": "Opens the ledger account creation wizard for review."
+      },
+      "saveAccount": {
+        "title": "Save account",
+        "body": "Requests creating the proposed account after confirmation."
+      },
+      "memory": {
+        "title": "Memory proposal",
+        "body": "Proposed information to record in memory; review before confirmation."
+      },
+      "saveMemory": {
+        "title": "Save memory",
+        "body": "Confirms proposed memory information for this company."
+      },
+      "discardMemory": {
+        "title": "Discard memory",
+        "body": "Discards the proposal without saving it."
+      },
+      "saveRule": {
+        "title": "Save rule",
+        "body": "Saves the prepared rule; activation and historical application are separate decisions."
+      },
+      "activate": {
+        "title": "Activate rule",
+        "body": "Requests activating the rule for new matches; does not apply to history by itself."
+      },
+      "apply": {
+        "title": "Apply to history",
+        "body": "Requests applying to the reviewed period and transactions, subject to system checks."
+      },
+      "period": {
+        "title": "Reviewed period",
+        "body": "Selects the interval used to prepare the historical preview."
+      },
+      "close": {
+        "title": "Close assistant",
+        "body": "Closes the assistant window; consulting help does not close it."
+      }
+    },
+    "selection": {
+      "heading": {
+        "title": "Select company",
+        "body": "Choose an accessible company to enter its accounting workspace. Selecting does not change data."
+      },
+      "choose": {
+        "title": "Enter company",
+        "body": "Selects this company as active and opens its Dashboard."
+      },
+      "console": {
+        "title": "Administration console",
+        "body": "Super administrator access to manage global companies, users and logs. This is not a company's accounting dashboard."
+      },
+      "logout": {
+        "title": "Sign out",
+        "body": "Ends the current session without deleting data."
+      },
+      "retry": {
+        "title": "Retry",
+        "body": "Reloads available companies without creating any."
+      },
+      "create": {
+        "title": "Create first company",
+        "body": "Requests registering a new company when none are available. Does not reuse or overwrite existing companies."
+      }
+    },
+    "admin": {
+      "heading": {
+        "title": "Administration console",
+        "body": "Oversees system-wide companies, users and audit logs according to super administrator permissions. This differs from a company's accounting Dashboard."
+      },
+      "dashboard": {
+        "title": "Control panel",
+        "body": "Global overview of companies, users and activity records."
+      },
+      "companies": {
+        "title": "Global companies",
+        "body": "Access to registered companies and their administrative details and controls."
+      },
+      "users": {
+        "title": "Global users",
+        "body": "Access to global user administration and roles."
+      },
+      "logs": {
+        "title": "Audit logs",
+        "body": "Global history of recorded system events and operations."
+      },
+      "companiesCount": {
+        "title": "Total companies",
+        "body": "Number of companies registered in the system. Selecting opens Global Companies."
+      },
+      "usersCount": {
+        "title": "Global users",
+        "body": "Number of users registered across the system. Selecting opens their administration."
+      },
+      "logsCount": {
+        "title": "Activity records",
+        "body": "Number of audit records reported by the system. Selecting opens the audit log."
+      },
+      "load": {
+        "title": "Server load",
+        "body": "This indicator does not yet receive a load measurement; a dash means unavailable, not zero."
+      },
+      "authorized": {
+        "title": "Authorized access",
+        "body": "Indicates the global super administrator console; help does not grant permissions."
+      },
+      "selectCompany": {
+        "title": "Select company",
+        "body": "Returns to company selection without signing out."
+      }
+    },
+    "adminCompanies": {
+      "heading": {
+        "title": "Global companies",
+        "body": "Manages registered company information according to permissions. Help mode does not make changes."
+      },
+      "search": {
+        "title": "Search companies",
+        "body": "Filters the company list by the search criteria."
+      },
+      "card": {
+        "title": "Registered company",
+        "body": "Company identification and status; actions allow editing, deletion or access review."
+      },
+      "edit": {
+        "title": "Edit company",
+        "body": "Opens the edit form for the selected company."
+      },
+      "delete": {
+        "title": "Delete company",
+        "body": "Requests permanent company deletion, subject to confirmation and restrictions. F1 does not delete it."
+      },
+      "access": {
+        "title": "Company access",
+        "body": "Opens company details and authorized users."
+      },
+      "assign": {
+        "title": "Assign user",
+        "body": "Prepares explicitly assigning a user and role to the selected company."
+      },
+      "revoke": {
+        "title": "Revoke access",
+        "body": "Requests removing a user's access to this company; does not delete their global user."
+      },
+      "chooseUser": {
+        "title": "Select user",
+        "body": "Selects the global user to grant access to this company."
+      },
+      "created": {
+        "title": "Creation date",
+        "body": "Registered date the company was created in the system."
+      },
+      "restore": {
+        "title": "Restore company from backup",
+        "body": "Opens authorized recovery of a portable backup. Help does not access the file or initiate restoration."
+      }
+    },
+    "adminUsers": {
+      "heading": {
+        "title": "Global users",
+        "body": "Manages system users and their global roles. Permissions are controlled by existing checks, which help does not change."
+      },
+      "search": {
+        "title": "Search users",
+        "body": "Filters users by available list information."
+      },
+      "new": {
+        "title": "New user",
+        "body": "Opens the form to register a global user."
+      },
+      "card": {
+        "title": "Registered user",
+        "body": "Shows a user's identity, role and status. Help does not modify access."
+      },
+      "edit": {
+        "title": "Edit user",
+        "body": "Opens editable details for the selected user."
+      },
+      "delete": {
+        "title": "Delete user",
+        "body": "Requests deleting the global user subject to system constraints. Requires confirmation and may be refused."
+      },
+      "showPassword": {
+        "title": "Show or hide password",
+        "body": "Controls visibility of the entered password, without revealing it during help."
+      },
+      "confirmPassword": {
+        "title": "Confirm password",
+        "body": "Repeats the password to check it matches. Help does not display the value."
+      },
+      "role": {
+        "title": "Global role",
+        "body": "User's system-wide role. A super administrator can access the console; assigning a role does not automatically grant unrelated access."
+      }
+    },
+    "adminLogs": {
+      "heading": {
+        "title": "Audit logs",
+        "body": "Reviews the global history of recorded events. Help is informational and does not alter audit records."
+      },
+      "search": {
+        "title": "Search logs",
+        "body": "Filters loaded records by user, action, entity, company or details."
+      },
+      "date": {
+        "title": "Timestamp",
+        "body": "Recorded time of the audit event, distinct from an accounting date."
+      },
+      "user": {
+        "title": "User",
+        "body": "Identity associated with the event, or system when no user is identified."
+      },
+      "action": {
+        "title": "Action and entity",
+        "body": "Recorded operation type and object it affected."
+      },
+      "company": {
+        "title": "Company",
+        "body": "Company associated with the event, when applicable."
+      },
+      "details": {
+        "title": "Details",
+        "body": "Additional information saved for the event. Help does not copy its contents or modify the log."
+      }
+    },
+    "accounts": {
+      "heading": {
+        "title": "Chart of accounts",
+        "body": "Organizes the company's ledger accounts by type and hierarchy. Consulting help does not modify any account."
+      },
+      "count": {
+        "title": "Account count",
+        "body": "Number of accounts loaded in the current view; it can depend on search or filters."
+      },
+      "newAccount": {
+        "title": "New account",
+        "body": "Opens the form to create a ledger account. Nothing is saved until the form is confirmed."
+      },
+      "newSubaccount": {
+        "title": "New subaccount",
+        "body": "Opens a form under the selected account, with a suggested code, inherited type and normal balance."
+      },
+      "search": {
+        "title": "Search accounts",
+        "body": "Filters accounts by text; does not alter the saved hierarchy."
+      },
+      "filter": {
+        "title": "Filter by type",
+        "body": "Limits the view to one account type or shows all types."
+      },
+      "expandAll": {
+        "title": "Expanded view",
+        "body": "Expands sections and branches to show their subaccounts."
+      },
+      "collapseAll": {
+        "title": "Collapsed view",
+        "body": "Collapses branches and sections without deleting or modifying accounts."
+      },
+      "typeFilter": {
+        "title": "Count by type",
+        "body": "Shows how many loaded accounts belong to this type; toggles its filter."
+      },
+      "section": {
+        "title": "Account section",
+        "body": "Groups accounts of this type; selecting it expands or collapses the section."
+      },
+      "row": {
+        "title": "Ledger account",
+        "body": "Selects the account to work with it. With a selection, Insert prepares a subaccount, Enter edits and Delete requests removal."
+      },
+      "expand": {
+        "title": "Expand or collapse",
+        "body": "Shows or hides this account's subaccounts without changing their hierarchy."
+      },
+      "code": {
+        "title": "Account code",
+        "body": "Account identifier in the chart; helps identify it within the hierarchy."
+      },
+      "name": {
+        "title": "Account name",
+        "body": "Description used to identify the account in the chart and accounting transactions."
+      },
+      "system": {
+        "title": "System account",
+        "body": "The lock identifies a protected system account; deletion is restricted."
+      },
+      "balance": {
+        "title": "Displayed balance",
+        "body": "Balance amount shown by the system for this account. It is not necessarily a bank account balance."
+      },
+      "accountType": {
+        "title": "Account type",
+        "body": "Determines the accounting group, such as asset, liability, equity, revenue or expense."
+      },
+      "inactive": {
+        "title": "Inactive account",
+        "body": "This account is marked inactive. This does not mean its historical records are deleted."
+      },
+      "activate": {
+        "title": "Activate account",
+        "body": "Requests enabling the account for use; does not change previous journal entries."
+      },
+      "deactivate": {
+        "title": "Deactivate account",
+        "body": "Requests disabling the account for new operations; this is not deletion."
+      },
+      "edit": {
+        "title": "Edit account",
+        "body": "Opens the form to review its details and hierarchy. It does not save changes automatically."
+      },
+      "delete": {
+        "title": "Delete account",
+        "body": "Requests account deletion, subject to system validation. This is not the same as disabling it."
+      },
+      "form": {
+        "title": "Account form",
+        "body": "Prepares or edits a ledger account's details. Changes are saved when confirmed."
+      },
+      "normalBalance": {
+        "title": "Normal balance",
+        "body": "Indicates the accounting side (debit or credit) on which the account normally increases, not the sign of a bank transaction."
+      },
+      "parent": {
+        "title": "Parent account",
+        "body": "Groups the account beneath another account. Without a parent, it is a root account."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the window without confirming the pending operation."
+      },
+      "save": {
+        "title": "Save account",
+        "body": "Validates and requests saving the form data. Help mode does not execute the save."
+      },
+      "confirmDelete": {
+        "title": "Confirm deletion",
+        "body": "Requests deleting the indicated account. System restrictions determine whether it is allowed; help mode does not execute it."
+      }
+    },
+    "activity": {
+      "heading": {
+        "title": "Bank activity",
+        "body": "Review inflows, outflows and balances for the selected account and year. This is not an accounting income statement."
+      },
+      "account": {
+        "title": "Bank account",
+        "body": "Selects the account whose statements and transactions are displayed."
+      },
+      "year": {
+        "title": "Year",
+        "body": "Selects the year of the bank transaction dates, not the import year."
+      },
+      "refresh": {
+        "title": "Refresh",
+        "body": "Reloads activity for the selected account and year; does not modify statements."
+      },
+      "import": {
+        "title": "Import statements",
+        "body": "Opens the banking section to manage accounts and their statements."
+      },
+      "overviewTab": {
+        "title": "Overview",
+        "body": "Shows original balances, transaction totals and accounting preparation for the account."
+      },
+      "movementsTab": {
+        "title": "Transactions",
+        "body": "Opens the query filters, indicators and list of bank transactions."
+      },
+      "chartsTab": {
+        "title": "Charts",
+        "body": "Shows visual summaries of transactions and balances; each chart explains its scope."
+      },
+      "monthlyTab": {
+        "title": "Monthly summary",
+        "body": "Groups inflows, outflows and their difference by month, alongside the original statement balance."
+      },
+      "filtersActive": {
+        "title": "Active filters",
+        "body": "Filters change the included transactions and subtotals, not the original bank balances."
+      },
+      "source": {
+        "title": "Statement balances",
+        "body": "Balances come from imported statements, independently of filters."
+      },
+      "opening": {
+        "title": "Opening balance",
+        "body": "Original amount at the start of the period covered by statements, without filters."
+      },
+      "closing": {
+        "title": "Closing balance",
+        "body": "Original closing balance of the relevant statement; filters do not recalculate it, and missing balances are not replaced with zero."
+      },
+      "coverage": {
+        "title": "Statement coverage",
+        "body": "Warns when the period is incomplete or balance continuity cannot be verified."
+      },
+      "activity": {
+        "title": "Period activity",
+        "body": "Bank totals for included transactions, not accounting revenue and expenses."
+      },
+      "count": {
+        "title": "Transaction count",
+        "body": "Counts transactions included in the query; the total refers to the loaded account and year."
+      },
+      "incoming": {
+        "title": "Inflows",
+        "body": "Totals money received in included transactions; it does not necessarily represent accounting revenue."
+      },
+      "outgoing": {
+        "title": "Outflows",
+        "body": "Totals money paid out in included transactions; it does not necessarily represent deductible expenses."
+      },
+      "net": {
+        "title": "Net movement",
+        "body": "Inflows minus outflows for included transactions. It is not profit or the final bank balance."
+      },
+      "preparation": {
+        "title": "Accounting preparation",
+        "body": "Indicators count all transactions for the loaded account and year, independent of list filters."
+      },
+      "unclassified": {
+        "title": "No saved classification",
+        "body": "Number of transactions without a saved classification in the system."
+      },
+      "pending": {
+        "title": "Pending reconciliation",
+        "body": "Transactions whose reconciliation status is not marked as reconciled."
+      },
+      "reconciled": {
+        "title": "Reconciled",
+        "body": "Transactions marked as reconciled in the system."
+      },
+      "ignored": {
+        "title": "Ignored",
+        "body": "Counts transactions marked as ignored; does not delete them from the statement."
+      },
+      "unclassifiedQuick": {
+        "title": "View unclassified",
+        "body": "Resets the other filters and shows transactions without a saved classification."
+      },
+      "pendingQuick": {
+        "title": "View pending",
+        "body": "Resets the other filters and shows unreconciled transactions."
+      },
+      "indicators": {
+        "title": "Indicators",
+        "body": "Expands a summary of counts, reconciliation and notable amounts for included transactions."
+      },
+      "creditCount": {
+        "title": "Inflow count",
+        "body": "Number of included transactions with credit direction."
+      },
+      "debitCount": {
+        "title": "Outflow count",
+        "body": "Number of included transactions with debit direction."
+      },
+      "progress": {
+        "title": "Reconciliation percentage",
+        "body": "Share of included transactions marked as reconciled."
+      },
+      "largestIn": {
+        "title": "Largest inflow",
+        "body": "Largest single inflow amount included in the query."
+      },
+      "largestOut": {
+        "title": "Largest outflow",
+        "body": "Largest single outflow amount included in the query."
+      },
+      "fees": {
+        "title": "Bank fees",
+        "body": "Shows fees identified by saved classification; they are part of outflows. Unidentified fees are not assumed to be zero."
+      },
+      "filters": {
+        "title": "Filters",
+        "body": "Limit the query by dates, months, status and classification without altering transactions."
+      },
+      "from": {
+        "title": "From",
+        "body": "First bank date included in the query."
+      },
+      "until": {
+        "title": "To",
+        "body": "Last bank date included in the query."
+      },
+      "statusFilter": {
+        "title": "Reconciliation status",
+        "body": "Filters transactions by reconciliation status without changing it."
+      },
+      "monthFilter": {
+        "title": "Months",
+        "body": "Includes only selected months within the date range."
+      },
+      "incomeFilter": {
+        "title": "Inflow classification",
+        "body": "Includes inflows with selected classifications; does not assign accounts or categories."
+      },
+      "expenseFilter": {
+        "title": "Outflow classification",
+        "body": "Includes outflows with selected classifications; does not assign accounts or categories."
+      },
+      "reset": {
+        "title": "Reset filters",
+        "body": "Restores the initial query for the selected account and year."
+      },
+      "movementsTable": {
+        "title": "Transaction list",
+        "body": "Shows included transactions and their saved data. Column headings sort the list."
+      },
+      "date": {
+        "title": "Date",
+        "body": "Bank transaction date, displayed according to the company's settings."
+      },
+      "description": {
+        "title": "Description",
+        "body": "Transaction text as shown in the imported data."
+      },
+      "direction": {
+        "title": "Direction",
+        "body": "Distinguishes credit (money in) from debit (money out), without determining its accounting treatment."
+      },
+      "amount": {
+        "title": "Amount",
+        "body": "Monetary magnitude of the transaction; the Direction column indicates whether it is an inflow or outflow."
+      },
+      "category": {
+        "title": "Saved classification",
+        "body": "Shows the available saved classification. Unassigned means none has been saved yet."
+      },
+      "status": {
+        "title": "Status",
+        "body": "Indicates whether the transaction is marked as reconciled or remains pending."
+      },
+      "more": {
+        "title": "Show more",
+        "body": "Displays more transactions included in the same query."
+      },
+      "exports": {
+        "title": "Exports",
+        "body": "Downloads CSV files for external review; does not create journal entries or modify data."
+      },
+      "exportRows": {
+        "title": "Export transactions",
+        "body": "Downloads all transactions included by current filters, not just the rows visible on screen."
+      },
+      "exportMonths": {
+        "title": "Export monthly summary",
+        "body": "Downloads the unfiltered annual summary when statements are verified. It is not an official accounting report."
+      },
+      "categories": {
+        "title": "Classifications",
+        "body": "Groups included transactions by saved classification and direction."
+      },
+      "categoryShare": {
+        "title": "Classification share",
+        "body": "Classification amount and percentage of the included total for the same direction."
+      },
+      "monthly": {
+        "title": "Monthly summary",
+        "body": "Groups filtered amounts by month and preserves original balances reported by statements."
+      },
+      "month": {
+        "title": "Month",
+        "body": "Month of the selected year covered by the summary."
+      },
+      "closingDate": {
+        "title": "Closing date",
+        "body": "Original closing date of the statement used for the monthly balance."
+      },
+      "chartFlow": {
+        "title": "Inflows and outflows",
+        "body": "Compares included inflows and outflows by month."
+      },
+      "chartBalances": {
+        "title": "Bank balances",
+        "body": "Plots the original closing balances of each month's last statement; months without statements remain missing."
+      },
+      "chartCategories": {
+        "title": "Classifications by amount",
+        "body": "Shows each classification's share of its direction, based on included transactions."
+      },
+      "chartNet": {
+        "title": "Monthly net movement",
+        "body": "Shows included inflows minus outflows by month; it is not accounting profit."
+      },
+      "chartTop": {
+        "title": "Classification trends",
+        "body": "Compares monthly trends of classifications with the largest amounts in the query."
+      },
+      "chartAverage": {
+        "title": "Average daily balance",
+        "body": "Calculated using all transactions and a verified opening balance; only for complete months, without filters."
+      },
+      "chartReview": {
+        "title": "Review status",
+        "body": "Compares included transaction counts by reconciliation status for each month."
+      },
+      "chartGroup": {
+        "overview": {
+          "title": "Overview",
+          "body": "Compares filtered inflows and outflows and original balances."
+        },
+        "categories": {
+          "title": "Classifications",
+          "body": "Breaks down included amounts by classification and direction."
+        },
+        "difference": {
+          "title": "Net movement",
+          "body": "Shows the net effect of included inflows and outflows."
+        },
+        "trends": {
+          "title": "Trends",
+          "body": "Compares classifications with the largest amounts by month."
+        },
+        "average": {
+          "title": "Average balance",
+          "body": "Shows average daily balances for complete verified months, independent of filters."
+        },
+        "review": {
+          "title": "Review",
+          "body": "Shows transaction counts by reconciliation status."
+        }
+      }
+    },
+    "dashboard": {
+      "heading": {
+        "title": "Dashboard",
+        "body": "Summary of the active company: balances, cash flow, reconciliation, recent transactions and shortcuts."
+      },
+      "error": {
+        "title": "Load incomplete",
+        "body": "Dashboard data could not be loaded. Fallback values do not represent a successful query."
+      },
+      "flowError": {
+        "title": "Cash flow unavailable",
+        "body": "The cash flow query failed. You can retry without changing journal entries."
+      },
+      "assets": {
+        "title": "Total assets",
+        "body": "Historical balances recorded as assets, including adjustments for reconciled transactions without journal entries. This is not just cash."
+      },
+      "liabilities": {
+        "title": "Total liabilities",
+        "body": "Historical balance of recorded obligations. The amount shown is its magnitude, not necessarily what is due today."
+      },
+      "revenue": {
+        "title": "Period revenue",
+        "body": "Accounting revenue for the active fiscal period or, if none exists, the current month. Not every bank deposit is revenue."
+      },
+      "expenses": {
+        "title": "Period expenses",
+        "body": "Accounting expenses for the active fiscal period, or current month if none is configured. Not every bank withdrawal is an expense."
+      },
+      "delta": {
+        "title": "Percentage change",
+        "body": "Compares against a previous reference. Assets and liabilities use the start of the period; revenue and expenses use the previous period. No percentage is shown if the reference is zero."
+      },
+      "cashBalance": {
+        "title": "Bank balance",
+        "body": "Sum of recorded balances of active bank accounts for this company. It differs from total assets."
+      },
+      "reconciled": {
+        "title": "Reconciled transactions",
+        "body": "Number of company transactions marked reconciled; not the number of posted journal entries."
+      },
+      "unreconciled": {
+        "title": "Unreconciled transactions",
+        "body": "Number of company bank transactions not marked reconciled. These are not pending rules."
+      },
+      "posted": {
+        "title": "Posted journal entries",
+        "body": "Number of posted journal entries in the active fiscal period if configured; otherwise across the company. Excludes drafts."
+      },
+      "flow": {
+        "title": "Cash flow",
+        "body": "Consolidates posted journal entries and reconciled bank transactions without duplicating linked records, for the Dashboard period."
+      },
+      "inflows": {
+        "title": "Cash inflows",
+        "body": "Total incoming funds included in the period cash flow. Not every inflow is accounting revenue."
+      },
+      "outflows": {
+        "title": "Cash outflows",
+        "body": "Total outgoing funds included in the period cash flow. Not every outflow is an accounting expense."
+      },
+      "netFlow": {
+        "title": "Net cash flow",
+        "body": "Difference between inflows and outflows of the consolidated cash flow. Not the same as accounting profit or bank balance."
+      },
+      "flowCount": {
+        "title": "Cash flow transactions",
+        "body": "Number of records included in the consolidated period cash flow. Not the total number of imported statements."
+      },
+      "refreshFlow": {
+        "title": "Refresh cash flow",
+        "body": "Fetches the cash flow for the selected period again. Consulting help does not refresh it."
+      },
+      "exportFlow": {
+        "title": "Export cash flow",
+        "body": "Downloads the consolidated period cash flow as CSV. Consulting help does not download files."
+      },
+      "assistant": {
+        "title": "Financial assistant",
+        "body": "Displays available company alerts such as outstanding items or deviations. This is not an accounting certification and does not make corrections."
+      },
+      "insight": {
+        "title": "Financial alert",
+        "body": "Describes a situation detected by the system and its context. Review its source before deciding what to do."
+      },
+      "severity": {
+        "title": "Alert severity",
+        "body": "Indicates whether the alert is informational, a warning or critical. Does not change accounting status."
+      },
+      "audit": {
+        "title": "Cash flow audit",
+        "body": "Reviews bank transactions included in cash flow that are not linked to a journal entry. The card expands or collapses details."
+      },
+      "auditPending": {
+        "title": "Pending audit candidates",
+        "body": "Number of cash flow transactions presented for possible linking to journal entries. Not the total of unreconciled transactions."
+      },
+      "auditTable": {
+        "title": "Audit list",
+        "body": "Shows date, description and amount of pending candidates, with actions to review possible matches."
+      },
+      "searchMatches": {
+        "title": "Find matches",
+        "body": "Searches for journal entries with similar data. Matches are suggestions, not confirmed links."
+      },
+      "manualLink": {
+        "title": "Manual link",
+        "body": "Opens journal entry selection for reviewing and linking this transaction. Help does not create the link."
+      },
+      "match": {
+        "title": "Suggested match",
+        "body": "Shows a candidate journal entry and its similarity to the transaction. Verify details before linking."
+      },
+      "confidence": {
+        "title": "Similarity",
+        "body": "Estimated similarity percentage from matching. It is not proof of the same transaction."
+      },
+      "autoLink": {
+        "title": "Link match",
+        "body": "Links to the indicated journal entry line. This changes the accounting link; help mode blocks it."
+      },
+      "balanceChart": {
+        "title": "Balances by account type",
+        "body": "Chart of the magnitude of assets, liabilities, equity, revenue and expense balances. Bars show absolute values."
+      },
+      "trendIncome": {"title":"Monthly inflows","body":"The inflow line represents positive bank transactions each month; not all are accounting revenue."},
+      "trendExpenses": {"title":"Monthly outflows","body":"The outflow line represents the magnitude of negative bank transactions each month; not all are accounting expenses."},
+      "trendChart": {
+        "title": "Monthly trend",
+        "body": "Compares incoming and outgoing bank transactions grouped by month over the last twelve months; not an income statement."
+      },
+      "recent": {
+        "title": "Recent transactions",
+        "body": "Up to ten company bank transactions, ordered from newest to oldest. Not a journal entry list."
+      },
+      "date": {
+        "title": "Transaction date",
+        "body": "The transaction's accounting date, displayed using the company's chosen format."
+      },
+      "description": {
+        "title": "Transaction description",
+        "body": "Text recorded from the bank statement. Helps identify the transaction but does not confirm its accounting meaning."
+      },
+      "account": {
+        "title": "General ledger account",
+        "body": "Account assigned to the transaction if available. Its presence does not guarantee the journal entry is posted."
+      },
+      "amount": {
+        "title": "Transaction amount",
+        "body": "Bank transaction amount: positive for incoming funds, negative for outgoing funds."
+      },
+      "status": {
+        "title": "Reconciliation status",
+        "body": "Indicates whether the transaction is marked reconciled. It does not indicate accountant approval by itself."
+      },
+      "banks": {
+        "title": "Bank accounts",
+        "body": "List of the company's active bank accounts and their recorded balances."
+      },
+      "bankAccount": {
+        "title": "Bank account",
+        "body": "Account name, bank institution and recorded balance. This is not a live bank query."
+      },
+      "quickActions": {
+        "title": "Quick actions",
+        "body": "Shortcuts to journal, banking and reports. Consulting them in help mode does not execute a financial operation."
+      },
+      "newEntry": {
+        "title": "New journal entry",
+        "body": "Opens the journal screen to work with entries. Consulting help does not create an entry."
+      },
+      "import": {
+        "title": "Import statement",
+        "body": "Opens the banking screen where a statement can be uploaded. Help mode does not import transactions."
+      },
+      "reports": {
+        "title": "Reports",
+        "body": "Opens the reports module to review accounting information. Help does not generate or publish reports."
+      },
+      "periodAlert": {
+        "title": "Period end alert",
+        "body": "Warns about unlocked fiscal periods ending within the next thirty days. Consulting this alert does not close any period."
+      }
+    },
+    "rules": {
+      "heading": {
+        "title": "Bank Rules",
+        "body": "Manage criteria that recognize transactions and propose or assign ledger accounts. A rule is not a journal entry."
+      },
+      "description": {
+        "title": "Purpose of this screen",
+        "body": "Reduces repetitive classification. Decisions and application depend on the relevant conditions and confirmations."
+      },
+      "analyze": {
+        "title": "Analyze statement",
+        "body": "Groups transactions from selected statements by entity and shows assigned items, matches, and unresolved items. Analysis does not save classifications or create entries."
+      },
+      "apply": {
+        "title": "Apply all",
+        "body": "Reviews matches from active rules. Preview and confirmation determine the scope before changes are applied."
+      },
+      "create": {
+        "title": "New rule",
+        "body": "Opens the form to define a condition, direction and ledger account. Creating a rule does not automatically apply it to historical transactions."
+      },
+      "selectAll": {
+        "title": "Select all rules",
+        "body": "Selects or deselects listed rules for a bulk action. Selecting does not apply or delete them."
+      },
+      "selectOne": {
+        "title": "Select rule",
+        "body": "Selects this rule for a bulk action. It does not change its condition or account."
+      },
+      "bulkActivate": {
+        "title": "Activate selected",
+        "body": "Prepares activation of selected inactive rules. It does not apply historical transactions by itself."
+      },
+      "bulkDeactivate": {
+        "title": "Deactivate selected",
+        "body": "Prepares deactivation of selected rules. Their conditions are retained."
+      },
+      "bulkDelete": {
+        "title": "Delete selected",
+        "body": "Requests confirmation before removing selected rules. It is not executed in help mode."
+      },
+      "table": {
+        "title": "Rules list",
+        "body": "One row per saved rule: condition, destination account, status and matches. Sortable columns organize the view without altering data."
+      },
+      "row": {
+        "title": "Bank rule",
+        "body": "This is a saved rule. Its criteria, account and status appear below. A match does not necessarily mean posting."
+      },
+      "name": {
+        "title": "Rule name",
+        "body": "Identifies the rule. A transaction group can need several rules when criteria differ."
+      },
+      "condition": {
+        "title": "Rule condition",
+        "body": "Configured criterion used to recognize transactions, such as text, direction or amount. It is distinct from the destination account."
+      },
+      "account": {
+        "title": "Destination account",
+        "body": "The ledger account configured for this rule. Assignment depends on direction and conditions; it does not by itself prove that an entry exists."
+      },
+      "status": {
+        "title": "Rule status",
+        "body": "Active: can participate in evaluation. Inactive: remains saved but does not participate while disabled."
+      },
+      "matches": {
+        "title": "Auto-matches",
+        "body": "Number of new matches reported by the list with current data. It is not historical processed transactions or entries."
+      },
+      "actions": {
+        "title": "Rule actions",
+        "body": "Controls for editing the rule or requesting its deletion. Viewing them in help mode does not execute actions."
+      },
+      "edit": {
+        "title": "Edit rule",
+        "body": "Opens this rule for review of editable values. Nothing changes until saving is confirmed."
+      },
+      "delete": {
+        "title": "Delete rule",
+        "body": "Requests confirmation to remove the rule. This is not the same as reversing posted journal entries or transactions."
+      },
+      "empty": {
+        "title": "No rules",
+        "body": "No rules are saved for this company. You can prepare one from New rule or analyze statements."
+      },
+      "recent": {
+        "title": "Recent applications",
+        "body": "History of rule applications. Each row records when and how many transactions were processed; undo is subject to system safeguards."
+      },
+      "recentRule": {
+        "title": "Applied rule",
+        "body": "Identifies the rule associated with this historical application."
+      },
+      "when": {
+        "title": "When",
+        "body": "Date and time the application was recorded. Display follows the company preference."
+      },
+      "movements": {
+        "title": "Transactions",
+        "body": "Number of transactions processed in that application; not the number of rules."
+      },
+      "undo": {
+        "title": "Undo application",
+        "body": "Requests confirmation to reverse an application when its transactions permit it. Reconciled transactions are protected."
+      },
+      "conflicts": {
+        "title": "Rule conflicts",
+        "body": "Shows conflicting matches that require review. The system does not automatically decide which rule to keep."
+      },
+      "keep": {
+        "title": "Keep rule active",
+        "body": "Allows review of which rule to keep active for a conflict. No action is executed during help."
+      },
+      "analysis": {
+        "title": "Statement analysis",
+        "body": "Review of selected statements. Opening it does not save classifications or create entries."
+      },
+      "analysisBack": {
+        "title": "Back to rules",
+        "body": "Returns to the rules list without automatically applying transactions."
+      },
+      "scope": {
+        "title": "Select statements",
+        "body": "Defines which statements will be reviewed. Selecting them does not change bank data."
+      },
+      "bankBalances": {
+        "title": "Statement balances",
+        "body": "Shows opening and closing balances of selected statements; they are not new journal entries."
+      },
+      "groupSummary": {
+        "title": "Group summary",
+        "body": "Distinguishes saved rules, covered groups, pending groups and transactions with an assigned account. They are different units."
+      },
+      "groupsPending": {
+        "title": "Pending groups",
+        "body": "Analysis groups with unresolved transactions or conflicts. This does not state how many rules must be created."
+      },
+      "groupCoverage": {
+        "title": "Covered groups",
+        "body": "Groups without unresolved coverage detected. It does not mean every transaction is posted."
+      },
+      "rulesSaved": {
+        "title": "Saved rules",
+        "body": "Number of existing company rules, active and inactive. Several may apply to the same group."
+      },
+      "assigned": {
+        "title": "Assigned transactions",
+        "body": "Transactions with a saved ledger account. This alone does not imply reconciliation or posting."
+      },
+      "pendingReview": {
+        "title": "Pending review",
+        "body": "Number of transactions still requiring review in the analysis. Not the number of groups or rules."
+      },
+      "entity": {
+        "title": "Transaction group",
+        "body": "Transactions grouped by recognized entity. Review them together or separately when their purposes differ."
+      },
+      "relation": {
+        "title": "Relationship to company",
+        "body": "Allows clarification of the entity's relationship to the company without assuming its accounting meaning."
+      },
+      "suggestAccount": {
+        "title": "Suggest accounts",
+        "body": "Requests account guidance from reviewed information. It does not confirm an assignment by itself."
+      },
+      "selectGroupMovements": {
+        "title": "Select group",
+        "body": "Selects the visible transactions in this group for review. It does not classify or post them."
+      },
+      "selectMovement": {
+        "title": "Select transaction",
+        "body": "Includes this row in the current review. Selecting it does not save an assignment or create journal entries."
+      },
+      "savedMovements": {
+        "title": "Saved assignments",
+        "body": "Expands or collapses the transactions that already have an assignment without changing their accounts."
+      },
+      "suggestRule": {
+        "title": "Suggest rule",
+        "body": "Prepares a proposal from selected transactions. It does not automatically execute a rule."
+      },
+      "transaction": {
+        "title": "Statement transaction",
+        "body": "Shows date, description, amount and account for reviewing a transaction. It is not itself a journal entry."
+      },
+      "assign": {
+        "title": "Assign account",
+        "body": "Selects or prepares the account for this transaction in the review flow. Viewing this button does not save or post."
+      },
+      "form": {
+        "title": "Rule form",
+        "body": "Configures criteria and destination before saving. It does not automatically apply transactions to history."
+      },
+      "formName": {
+        "title": "Name",
+        "body": "Descriptive name used to identify the rule."
+      },
+      "formType": {
+        "title": "Condition type",
+        "body": "Defines how the value is compared with a transaction, such as text in a description or matching amount."
+      },
+      "formValue": {
+        "title": "Condition value",
+        "body": "Value the rule must search or compare according to its type."
+      },
+      "direction": {
+        "title": "Direction",
+        "body": "Limits the rule to inflows, outflows or both depending on configuration. The sign alone does not define accounting treatment."
+      },
+      "formAccount": {
+        "title": "Destination account",
+        "body": "Choose the account for the transaction direction. It will be saved only when the form is confirmed."
+      },
+      "priority": {
+        "title": "Priority",
+        "body": "Value used by the engine along with specificity and match quality to order rules."
+      },
+      "preview": {
+        "title": "Preview",
+        "body": "Shows the expected result of criteria before saving or applying. It does not create entries by itself."
+      },
+      "save": {
+        "title": "Save rule",
+        "body": "Confirms configured rule changes. It does not automatically apply all historical transactions."
+      },
+      "cancel": {
+        "title": "Cancel",
+        "body": "Closes the operation without confirming pending changes."
+      },
+      "confirmation": {
+        "title": "Confirmation",
+        "body": "Shows scope and consequences. The operation does not execute until confirmed outside help mode."
+      }
+    }
+  },
   workflow: {
     title: 'Company Accounting Flow',
     menuTitle: 'Accounting Flow',
@@ -2121,6 +4274,17 @@ const en = {
     nextStep: 'Next Step',
     locked: 'Locked',
     ready: 'Ready',
+    pendingCount: '{count} pending',
+    groupsPending: '{count} pending groups',
+    groupsProgress: '{count} of {total} groups covered',
+    summaryUnknown: 'No summary',
+    unreconciledCount: '{count} unreconc.',
+    unpostedMovements: '{count} without posted entry',
+    pendingEntries: '{count} draft/review',
+    partial: 'Partial',
+    rulesProgress: '{count}/{total} movements assigned',
+    reconciliationProgress: '{count}/{total} reconciled',
+    journalProgress: '{count}/{total} movements posted',
     accountsCount: '{count} accounts',
     banksCount: '{count} banks',
     txsCount: '{count} txs',

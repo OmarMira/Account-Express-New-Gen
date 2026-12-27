@@ -14,6 +14,7 @@ import { useAuthStore, type ViewName } from '@/store/auth-store';
 import { useLanguageStore } from '@/store/language-store';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
+import { ContextualHelpProvider, HelpNavButton } from "@/components/app/ContextualHelp";
 import { ThemeToggle } from '@/components/spa/ThemeToggle';
 import { LanguageSelector } from '@/components/spa/LanguageSelector';
 
@@ -38,7 +39,7 @@ const NavBtn = ({ viewName, currentView, setCurrentView, icon: Icon, label }: Na
   const isActive = currentView === viewName;
   return (
     <button
-      onClick={() => setCurrentView(viewName)}
+      data-context-help={viewName === "admin-dashboard" ? "admin.dashboard" : viewName === "admin-companies" ? "admin.companies" : viewName === "admin-users" ? "admin.users" : "admin.logs"} onClick={() => setCurrentView(viewName)}
       className={cn(
         'flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200',
         isActive
@@ -100,7 +101,7 @@ export default function SuperAdminDashboardPage() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-background">
+    <ContextualHelpProvider available={user?.role === "super_admin"} scope={`${currentView}:${user?.id ?? ""}`}><div className="flex h-screen w-screen overflow-hidden bg-background">
       {/* ── Sidebar ── */}
       <aside className="w-64 border-r bg-card flex flex-col shrink-0 shadow-sm">
         {/* Logo & Header */}
@@ -147,6 +148,7 @@ export default function SuperAdminDashboardPage() {
               icon={Activity}
               label={t('superAdmin.logs')}
             />
+            <HelpNavButton />
           </div>
         </div>
 
@@ -155,7 +157,7 @@ export default function SuperAdminDashboardPage() {
         {/* Sidebar Footer */}
         <div className="p-4 space-y-2 bg-muted/20">
           <button
-            onClick={() => setCurrentView('select-company')}
+            data-context-help="admin.selectCompany" onClick={() => setCurrentView('select-company')}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-success-text hover:bg-success/15 transition-colors"
           >
             <ArrowLeft className="size-4 shrink-0" />
@@ -163,7 +165,7 @@ export default function SuperAdminDashboardPage() {
           </button>
 
           <button
-            onClick={handleLogout}
+            data-context-help="selection.logout" onClick={handleLogout}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-rose-600 hover:bg-rose-500/10 transition-colors"
           >
             <LogOut className="size-4 shrink-0" />
@@ -177,7 +179,7 @@ export default function SuperAdminDashboardPage() {
         {/* Header */}
         <header className="flex h-16 shrink-0 items-center justify-between border-b bg-background px-6">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-foreground capitalize tracking-tight">
+            <h2 data-context-help="admin.heading" data-context-help-default="" className="text-lg font-bold text-foreground capitalize tracking-tight">
               {currentView === 'admin-dashboard' && t('superAdmin.mainDashboardTitle')}
               {currentView === 'admin-companies' && t('superAdmin.manageCompaniesTitle')}
               {currentView === 'admin-company-detail' && t('superAdmin.companyDetailTitle')}
@@ -215,11 +217,11 @@ export default function SuperAdminDashboardPage() {
                 {/* Hero / Welcome card */}
                 <div className="relative overflow-hidden rounded-3xl border bg-gradient-to-r from-primary/25 via-inverse to-inverse p-8 text-white shadow-xl">
                   <div className="relative z-10 max-w-xl space-y-3">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/30 px-3 py-1 text-xs font-semibold text-inverse-foreground">
+                    <span data-context-help="admin.authorized" className="inline-flex items-center gap-1.5 rounded-full bg-primary/30 px-3 py-1 text-xs font-semibold text-inverse-foreground">
                       <ShieldAlert className="size-3.5" />
                       {t('superAdmin.authorizedAccess')}
                     </span>
-                    <h3 className="text-3xl font-extrabold tracking-tight">
+                    <h3 data-context-help="admin.dashboard" className="text-3xl font-extrabold tracking-tight">
                       {t('superAdmin.welcomeBack').replace('{name}', user?.firstName || '')}
                     </h3>
                     <p className="text-sm text-inverse-foreground/90 leading-relaxed">{t('superAdmin.heroDesc')}</p>
@@ -244,6 +246,6 @@ export default function SuperAdminDashboardPage() {
           </div>
         </main>
       </div>
-    </div>
+    </div></ContextualHelpProvider>
   );
 }

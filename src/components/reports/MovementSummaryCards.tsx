@@ -22,7 +22,7 @@ export function MovementSummaryCards({ data, loading }: MovementSummaryCardsProp
       className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
     >
       {/* Total Debits */}
-      <Card className="border-success/40">
+      <Card data-context-help="movements.debit" data-context-help-detail={data ? formatCurrency(data.summary.totalDebits) : undefined} className="border-success/40">
         <CardContent className="pt-4 pb-4">
           <div className="flex items-center gap-2 mb-1">
             <div className="flex size-8 items-center justify-center rounded-lg bg-success/15">
@@ -41,7 +41,7 @@ export function MovementSummaryCards({ data, loading }: MovementSummaryCardsProp
       </Card>
 
       {/* Total Credits */}
-      <Card className="border-warning/40">
+      <Card data-context-help="movements.credit" data-context-help-detail={data ? formatCurrency(data.summary.totalCredits) : undefined} className="border-warning/40">
         <CardContent className="pt-4 pb-4">
           <div className="flex items-center gap-2 mb-1">
             <div className="flex size-8 items-center justify-center rounded-lg bg-warning/15">
@@ -60,7 +60,7 @@ export function MovementSummaryCards({ data, loading }: MovementSummaryCardsProp
       </Card>
 
       {/* Net Movement */}
-      <Card className="border-primary/40">
+      <Card data-context-help="movements.net" data-context-help-detail={data ? formatCurrency(data.summary.netMovement) : undefined} className="border-primary/40">
         <CardContent className="pt-4 pb-4">
           <div className="flex items-center gap-2 mb-1">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/15">
@@ -85,7 +85,7 @@ export function MovementSummaryCards({ data, loading }: MovementSummaryCardsProp
       </Card>
 
       {/* Total Transactions */}
-      <Card>
+      <Card data-context-help="movements.count" data-context-help-detail={data ? String(data.summary.transactionCount) : undefined}>
         <CardContent className="pt-4 pb-4">
           <div className="flex items-center gap-2 mb-1">
             <div className="flex size-8 items-center justify-center rounded-lg bg-muted">

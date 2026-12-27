@@ -19,21 +19,21 @@ export function ReportsPage() {
       {/* Header */}
       <motion.div variants={itemVariants} className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('reports.title')}</h1>
+          <h1 data-context-help="reports.heading" className="text-2xl font-bold tracking-tight">{t('reports.title')}</h1>
         </div>
       </motion.div>
 
       <Tabs defaultValue="trial-balance" className="space-y-4">
         <TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-grid lg:grid-cols-3">
-          <TabsTrigger value="trial-balance" className="gap-1.5">
+          <TabsTrigger data-context-help="reports.trial" value="trial-balance" className="gap-1.5">
             <BarChart3 className="size-4" />
             <span className="hidden sm:inline">{t('reports.trialBalance')}</span>
           </TabsTrigger>
-          <TabsTrigger value="transactions" className="gap-1.5">
+          <TabsTrigger data-context-help="reports.transactions" value="transactions" className="gap-1.5">
             <FileText className="size-4" />
             <span className="hidden sm:inline">{t('reports.transactionListing')}</span>
           </TabsTrigger>
-          <TabsTrigger value="reconciliation" className="gap-1.5">
+          <TabsTrigger data-context-help="reports.reconciliation" value="reconciliation" className="gap-1.5">
             <ArrowLeftRight className="size-4" />
             <span className="hidden sm:inline">{t('reports.reconciliationSummary')}</span>
           </TabsTrigger>

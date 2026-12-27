@@ -299,7 +299,7 @@ export default function AiConfigTab() {
               className="w-full p-2.5 border border-input rounded-lg bg-white text-black focus:ring-2 focus:ring-ring focus:border-transparent text-sm font-medium"
               aria-label={isEn ? 'AI provider' : 'Proveedor de IA'}
               disabled={saving || configLoading}
-              value={provider}
+              data-context-help="settings.provider" value={provider}
               onChange={(e) => handleProviderChange(e.target.value as ProviderId)}
             >
               {AI_PROVIDERS.map((p) => (
@@ -319,7 +319,7 @@ export default function AiConfigTab() {
                 : 'Autorizá OpenRouter para esta instalación sin pegar una clave. Se activará el modelo gratuito, con los límites de OpenRouter.'}</p>
               <div className="flex flex-wrap items-center gap-3">
                 <form action="/api/config/ai/openrouter" method="post" target="_blank" rel="noopener noreferrer">
-                  <button type="submit" disabled={loading || saving || configLoading} className="rounded bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
+                  <button data-context-help="settings.connectAI" type="submit" disabled={loading || saving || configLoading} className="rounded bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
                     {isEn ? 'Connect and activate OpenRouter' : 'Conectar y activar OpenRouter'}
                   </button>
                 </form>
@@ -356,12 +356,12 @@ export default function AiConfigTab() {
           {/* Info del modelo seleccionado */}
           <div className="p-3 bg-warning/15 border border-warning/40 rounded-lg text-xs text-warning">
             <label htmlFor="ai-model" className="block font-semibold mb-2">{isEn ? 'Model' : 'Modelo'}</label>
-            <input id="ai-model" value={model} disabled={saving || configLoading}
+            <input data-context-help="settings.model" id="ai-model" value={model} disabled={saving || configLoading}
               onChange={event => { invalidateVerification(); setModel(event.target.value); }}
               className="w-full p-2 border rounded bg-white text-black" autoComplete="off" />
             <p className="mt-2">{isEn ? 'Recommended:' : 'Recomendado:'} {recommendation}</p>
             <button type="button" disabled={saving || configLoading} className="underline mt-2"
-              onClick={() => { invalidateVerification(); setModel(recommendation); }}>
+              data-context-help="settings.model" onClick={() => { invalidateVerification(); setModel(recommendation); }}>
               {isEn ? 'Use recommended model' : 'Usar modelo recomendado'}
             </button>
             <p className="mt-2">{isEn ? 'Each provider needs its own API key, model access and quota. Paid models may incur charges.' : 'Cada proveedor necesita su propia clave, acceso al modelo y cuota. Los modelos pagos pueden generar cargos.'}</p>
@@ -391,14 +391,14 @@ export default function AiConfigTab() {
                 autoComplete="off"
                 type={showKey ? 'text' : 'password'}
                 className="w-full p-2.5 pr-16 border border-input rounded-lg bg-white text-black focus:ring-2 focus:ring-ring focus:border-transparent text-sm font-mono"
-                value={apiKey}
+                data-context-help="settings.key" value={apiKey}
                 onChange={(e) => { invalidateVerification(); setApiKey(e.target.value); }}
                 placeholder={instructions.keyHint}
               />
               <button
                 type="button"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/70 px-2 py-1 rounded transition-colors"
-                onClick={() => setShowKey(!showKey)}
+                data-context-help="settings.showKey" onClick={() => setShowKey(!showKey)}
               >
                 {showKey ? t('aiAssistant.hide') : t('aiAssistant.show')}
               </button>
@@ -414,14 +414,14 @@ export default function AiConfigTab() {
               <button
                 disabled={loading || saving || configLoading || !apiKey.trim() || !model.trim()}
                 className="flex-1 bg-secondary hover:bg-secondary/70 disabled:opacity-50 text-foreground text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-                onClick={handleVerify}
+                data-context-help="settings.verify" onClick={handleVerify}
               >
                 {t('aiAssistant.verifyConnection')}
               </button>
               <button
                 disabled={loading || saving || configLoading || !apiKey.trim() || !model.trim()}
                 className="flex-1 bg-success hover:bg-success/90 disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-                onClick={handleSave}
+                data-context-help="settings.activateAI" onClick={handleSave}
               >
                 {t('aiAssistant.saveAndActivate')}
               </button>

@@ -85,7 +85,7 @@ function BankAccountDetail({
   return (
     <div className="space-y-4">
       {/* Back button */}
-      <Button variant="ghost" size="sm" onClick={onBack}>
+      <Button variant="ghost" size="sm" data-context-help="banks.back" onClick={onBack}>
         <ArrowLeft className="size-4 mr-1" />
         {t('common.back')}
       </Button>
@@ -98,7 +98,7 @@ function BankAccountDetail({
               <Landmark className="size-6 text-primary-text" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-foreground">
+              <h2 data-context-help="banks.heading" className="text-xl font-bold text-foreground">
                 {account.accountName}
               </h2>
               <p className="text-sm text-muted-foreground">
@@ -106,20 +106,20 @@ function BankAccountDetail({
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="text-xs">
+          <Badge data-context-help="banks.currency" variant="outline" className="text-xs">
             {account.currency}
           </Badge>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
           <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">{t('banks.currentBalance')}</p>
+            <p data-context-help="banks.balance" data-context-help-detail={fmtCurrency(account.balance)} className="text-xs text-muted-foreground">{t('banks.currentBalance')}</p>
             <p className={`text-lg font-bold font-mono ${account.balance >= 0 ? 'text-success-text' : 'text-red-600'}`}>
               {fmtCurrency(account.balance)}
             </p>
           </div>
           <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">{t('banks.linkedAccount')}</p>
+            <p data-context-help="banks.linked" data-context-help-detail={`${account.glAccount.code} · ${account.glAccount.name}`} className="text-xs text-muted-foreground">{t('banks.linkedAccount')}</p>
             <p className="text-sm font-medium">
               <span className="font-mono text-xs text-primary-text mr-1">
                 {account.glAccount.code}
@@ -128,11 +128,11 @@ function BankAccountDetail({
             </p>
           </div>
           <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">{t('banks.statements')}</p>
+            <p data-context-help="banks.statements" data-context-help-detail={String(account._count.statements)} className="text-xs text-muted-foreground">{t('banks.statements')}</p>
             <p className="text-sm font-medium">{account._count.statements}</p>
           </div>
           <div className="space-y-1 flex flex-col items-end">
-            <Button variant="outline" size="sm" onClick={() => onEdit(account)}>
+            <Button variant="outline" size="sm" data-context-help="banks.edit" onClick={() => onEdit(account)}>
               <Pencil className="size-3.5 mr-1" />
               {t('common.edit')}
             </Button>
@@ -142,7 +142,7 @@ function BankAccountDetail({
 
       {/* Transactions Card */}
       <div className="rounded-lg border bg-card p-6">
-        <h3 className="text-base font-semibold mb-4">{t('banks.recentTransactions')}</h3>
+        <h3 data-context-help="banks.recent" className="text-base font-semibold mb-4">{t('banks.recentTransactions')}</h3>
         {transactions.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <CircleDot className="size-8 text-muted-foreground/40 mb-2" />
@@ -152,10 +152,10 @@ function BankAccountDetail({
           <Table>
             <TableHeader>
               <TableRow>
-                    <SortableTableHead column='date' sort={sort} toggle={toggle} first='desc' label={t('common.date')} />
-                    <SortableTableHead column='description' sort={sort} toggle={toggle} label={t('common.description')} />
-                    <SortableTableHead className='text-right' column='amount' first='desc' sort={sort} toggle={toggle} label={t('common.amount')} />
-                    <SortableTableHead className='text-center' column='status' sort={sort} toggle={toggle} label={t('common.status')} />
+                    <SortableTableHead helpKey="banks.date" column='date' sort={sort} toggle={toggle} first='desc' label={t('common.date')} />
+                    <SortableTableHead helpKey="banks.description" column='description' sort={sort} toggle={toggle} label={t('common.description')} />
+                    <SortableTableHead className='text-right' helpKey="banks.amount" column='amount' first='desc' sort={sort} toggle={toggle} label={t('common.amount')} />
+                    <SortableTableHead className='text-center' helpKey="banks.status" column='status' sort={sort} toggle={toggle} label={t('common.status')} />
                     {onReclassify && <TableHead className="text-center" />}
                     {canUnderstand && <TableHead className="text-center" />}
               </TableRow>
@@ -164,10 +164,10 @@ function BankAccountDetail({
               {sortedTransactions.map((tx) => (
                 <Fragment key={tx.id}>
                 <TableRow>
-                  <TableCell className="text-sm"><CompanyDate value={tx.date} /></TableCell>
+                  <TableCell data-context-help="banks.date" className="text-sm"><CompanyDate value={tx.date} /></TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium">{tx.description}</span>
+                      <span data-context-help="banks.description" data-context-help-detail={tx.description} className="font-medium">{tx.description}</span>
                       {tx.glAccount && (
                         <span className="text-[10px] font-mono text-muted-foreground px-1.5 py-0.5 bg-muted rounded">
                           {tx.glAccount.code}
@@ -175,14 +175,14 @@ function BankAccountDetail({
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className={`text-right font-mono text-sm font-medium ${tx.amount < 0 ? 'text-red-600' : 'text-success-text'}`}>
+                  <TableCell data-context-help="banks.amount" data-context-help-detail={fmtCurrency(tx.amount)} className={`text-right font-mono text-sm font-medium ${tx.amount < 0 ? 'text-red-600' : 'text-success-text'}`}>
                     {fmtCurrency(tx.amount)}
                   </TableCell>
                   <TableCell className="text-center">
                     {tx.isReconciled ? (
-                      <CheckCircle2 className="size-4 text-success-text mx-auto" />
+                      <CheckCircle2 data-context-help="banks.status" className="size-4 text-success-text mx-auto" />
                     ) : (
-                      <XCircle className="size-4 text-muted-foreground/50 mx-auto" />
+                      <XCircle data-context-help="banks.status" className="size-4 text-muted-foreground/50 mx-auto" />
                     )}
                   </TableCell>
                   {onReclassify && (
@@ -191,7 +191,7 @@ function BankAccountDetail({
                         <Button
                           variant="ghost"
                           size="sm"
-                          data-testid={`reclassify-btn-${tx.id}`}
+                          data-context-help="banks.reclassify" data-testid={`reclassify-btn-${tx.id}`}
                           onClick={() => onReclassify(tx)}
                         >
                           <RefreshCcw className="size-4" />
@@ -200,7 +200,7 @@ function BankAccountDetail({
                     </TableCell>
                   )}
                   {canUnderstand && <TableCell className="text-center">
-                    <Button type="button" variant="outline" size="sm" aria-expanded={selection?.movementId === tx.id}
+                    <Button type="button" variant="outline" size="sm" data-context-help="banks.understand" aria-expanded={selection?.movementId === tx.id}
                       onClick={() => setSelection(selection?.movementId === tx.id ? undefined : {
                         movementId: tx.id, retryKey: crypto.randomUUID(),
                       })}>

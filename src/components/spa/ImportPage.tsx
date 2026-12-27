@@ -640,7 +640,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">{t('banks.importStatement')}</h2>
+        <h2 data-context-help="imports.heading" className="text-xl font-semibold tracking-tight">{t('banks.importStatement')}</h2>
         <p className="text-sm text-muted-foreground">{t('banks.importStatement')}</p>
       </div>
 
@@ -685,7 +685,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
             {/* Import button */}
             <div className="flex items-center gap-3">
               <Button
-                onClick={() => handleUpload()}
+                data-context-help="imports.run" onClick={() => handleUpload()}
                 disabled={selectedFiles.length === 0 || uploading}
                 className="w-full sm:w-auto h-10 px-6 text-sm font-semibold"
                 size="lg"
@@ -712,11 +712,11 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base font-semibold">{t('banks.importHistory')}</CardTitle>
+            <CardTitle data-context-help="imports.history" className="text-base font-semibold">{t('banks.importHistory')}</CardTitle>
             <Button
               variant="ghost"
               size="sm"
-              onClick={fetchHistory}
+              data-context-help="imports.refresh" onClick={fetchHistory}
               className="text-muted-foreground"
             >
               <RefreshCcw className="size-3.5 mr-1" />
@@ -739,17 +739,17 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortableTableHead column="date" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.date')} />
-                    <SortableTableHead column="name" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.name')} />
-                    <SortableTableHead column="type" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.type')} />
-                    <SortableTableHead className="hidden sm:table-cell" column="bank" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.title')} />
-                    <SortableTableHead className="text-center" column="count" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.transactionsImported')} />
-                    <SortableTableHead className="text-center hidden md:table-cell" column="percent" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.autoCategorized')} />
+                    <SortableTableHead helpKey="imports.date" column="date" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.date')} />
+                    <SortableTableHead helpKey="imports.name" column="name" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.name')} />
+                    <SortableTableHead helpKey="imports.type" column="type" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('common.type')} />
+                    <SortableTableHead className="hidden sm:table-cell" helpKey="imports.bank" column="bank" first="asc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.title')} />
+                    <SortableTableHead className="text-center" helpKey="imports.count" column="count" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.transactionsImported')} />
+                    <SortableTableHead className="text-center hidden md:table-cell" helpKey="imports.percent" column="percent" first="desc" sort={historySort.sort} toggle={historySort.toggle} label={t('banks.autoCategorized')} />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visibleHistory.map((stmt) => (
-                    <TableRow key={stmt.id}>
+                    <TableRow data-context-help="imports.history" key={stmt.id}>
                       <TableCell className="font-medium text-sm whitespace-nowrap">
                         <CompanyDate value={stmt.createdAt} kind="event" />
                       </TableCell>
@@ -761,19 +761,19 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>{getFormatBadge(stmt.format)}</TableCell>
-                      <TableCell className="hidden sm:table-cell text-sm">
+                      <TableCell data-context-help="imports.type">{getFormatBadge(stmt.format)}</TableCell>
+                      <TableCell data-context-help="imports.bank" className="hidden sm:table-cell text-sm">
                         <span className="flex items-center gap-1">
                           <Landmark className="size-3 text-muted-foreground" />
                           {stmt.bankAccount.accountName}
                         </span>
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell data-context-help="imports.count" className="text-center">
                         <Badge variant="outline" className="font-mono text-xs">
                           {stmt.transactionCount}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-center hidden md:table-cell">
+                      <TableCell data-context-help="imports.percent" className="text-center hidden md:table-cell">
                         <div className="flex items-center justify-center gap-1">
                           <BarChart3 className="size-3 text-muted-foreground" />
                           <span
@@ -803,14 +803,14 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
         <Dialog open onOpenChange={(open) => { if (!open) setPendingDateOrder(null); }}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t('importPage.dateOrderTitle')}</DialogTitle>
+              <DialogTitle data-context-help="imports.dateOrder">{t('importPage.dateOrderTitle')}</DialogTitle>
               <DialogDescription>{t('importPage.dateOrderDescription')}</DialogDescription>
             </DialogHeader>
             <p className="text-sm font-medium">{pendingDateOrder.run.files[pendingDateOrder.index]?.name}</p>
             <p className="text-sm">{t('importPage.dateOrderExample').replace('{example}', pendingDateOrder.example)}</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="outline" onClick={() => confirmStatementDateOrder('MDY')}>{t('importPage.dateOrderMDY')}</Button>
-              <Button variant="outline" onClick={() => confirmStatementDateOrder('DMY')}>{t('importPage.dateOrderDMY')}</Button>
+              <Button variant="outline" data-context-help="imports.dateOrder" onClick={() => confirmStatementDateOrder('MDY')}>{t('importPage.dateOrderMDY')}</Button>
+              <Button variant="outline" data-context-help="imports.dateOrder" onClick={() => confirmStatementDateOrder('DMY')}>{t('importPage.dateOrderDMY')}</Button>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setPendingDateOrder(null)}>{t('common.cancel')}</Button>
@@ -914,7 +914,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
               <div className="grid grid-cols-2 gap-2 bg-inverse/50 dark:bg-inverse/80 p-1 rounded-lg border">
                 <button
                   type="button"
-                  onClick={() => setFormGlOption('create')}
+                  data-context-help="imports.createLink" onClick={() => setFormGlOption('create')}
                   disabled={savingBank || createdGl !== null}
                   className={cn(
                     'py-1.5 text-xs font-semibold rounded-md transition-all',
@@ -927,7 +927,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFormGlOption('link')}
+                  data-context-help="imports.useLink" onClick={() => setFormGlOption('link')}
                   disabled={savingBank || createdGl !== null}
                   className={cn(
                     'py-1.5 text-xs font-semibold rounded-md transition-all',
@@ -1022,7 +1022,7 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
             <Button variant="outline" onClick={clearFiles} disabled={savingBank}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleSaveBank} disabled={savingBank || (formGlOption === 'create' && !createdGl && !suggestedGl)}>
+            <Button data-context-help="banks.save" onClick={handleSaveBank} disabled={savingBank || (formGlOption === 'create' && !createdGl && !suggestedGl)}>
               {savingBank && <Loader2 className="size-4 mr-1 animate-spin" />}
               {t('common.save')}
             </Button>

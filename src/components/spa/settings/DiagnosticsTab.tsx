@@ -135,12 +135,12 @@ export function DiagnosticsTab() {
       <motion.div variants={itemVariants}>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold flex items-center gap-2">
+            <h2 data-context-help="settings.diagnostics" className="text-lg font-semibold flex items-center gap-2">
               <Activity className="size-5" />
               {t('settings.diag.title')}
             </h2>
           </div>
-          <Button onClick={runDiagnostic} disabled={loading}>
+          <Button data-context-help="settings.runDiagnostic" onClick={runDiagnostic} disabled={loading}>
             {loading ? (
               <>
                 <Loader2 className="size-4 mr-1 animate-spin" />

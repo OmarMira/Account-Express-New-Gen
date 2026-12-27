@@ -76,6 +76,13 @@ const es = {
     activeCategories: 'categorías activas',
     entityCount: '{count} entidad',
     entityCountPlural: '{count} entidades',
+    summaryTitle: 'Resumen de la estructura empresarial',
+    summaryEntities: 'Entidades confirmadas',
+    summaryCategories: 'Categorías',
+    summaryOverlap: 'Una entidad puede figurar en más de una categoría; el total cuenta entidades únicas.',
+    summaryReadTitle: 'Cómo leer el diagrama',
+    summaryRead: 'La tarjeta superior representa la empresa activa. Las ramas muestran las relaciones registradas; los números indican cuántas entidades hay en cada categoría.',
+    summaryLimits: 'Las flechas no representan porcentajes de propiedad ni movimientos de dinero.',
   },
   auth: {
     login: 'Iniciar Sesión',
@@ -2111,6 +2118,2152 @@ const es = {
       'La entidad "{entity}" ya está clasificada como {role}. Confirmá o cambiá la cuenta contable abajo antes de guardar la regla.',
     confirmContextBtn: 'Confirmar Regla',
   },
+  contextHelp: {
+    "menuTooltip": "Ayuda contextual para conocer la función de cada elemento (F1).",
+    "label": "Ayuda",
+    "button": "Ayuda · F1",
+    "close": "Cerrar ayuda",
+    "hint": "Modo ayuda · F1 o Escape para salir",
+    "ruleDetail": "Regla: {name}\nCondición: {condition}\nCuenta mostrada: {account}\nEstado: {status}\nCoincidencias: {matches}",
+    "noAccount": "Sin cuenta mostrada",
+    "overview": {
+      "title": "Ayuda contextual",
+      "body": "Señalá un elemento para saber qué hace. En modo ayuda no se ejecutan operaciones."
+    },
+    "start": {
+      "title": "Ayuda activada",
+      "body": "Señalá o tocá cualquier elemento marcado. El globo indica qué hace; F1 o Escape vuelve al modo normal."
+    },
+    "unavailable": {
+      "title": "Ayuda aún no disponible",
+      "body": "La ayuda detallada todavía no está disponible en esta pantalla. Los controles mantienen su funcionamiento normal."
+    },
+    "company": {
+      "title": "Empresa activa",
+      "body": "Todos los datos y las reglas que ves pertenecen a esta empresa. Pulsar su nombre abre su estructura."
+    },
+    "changeCompany": {
+      "title": "Cambiar empresa",
+      "body": "Permite volver a seleccionar la empresa con la que se trabaja. No transfiere movimientos entre empresas."
+    },
+    "aes": {
+      "title": "Protección AES",
+      "body": "Identifica el indicador de cifrado del sistema."
+    },
+    "language": {
+      "title": "Idioma",
+      "body": "Cambia el idioma de presentación. No modifica los movimientos ni las fechas contables."
+    },
+    "theme": {
+      "title": "Tema",
+      "body": "Alterna entre la apariencia clara y oscura. No modifica datos."
+    },
+    "user": {
+      "title": "Menú de usuario",
+      "body": "Da acceso al perfil, la configuración y cerrar sesión."
+    },
+    "sidebar": {
+      "title": "Barra lateral",
+      "body": "Muestra los módulos habilitados y permite navegar entre ellos."
+    },
+    "collapse": {
+      "title": "Plegar menú",
+      "body": "Reduce o amplía la barra lateral sin cerrar la pantalla."
+    },
+    "menu": {
+      "title": "Menú de navegación",
+      "body": "Abre la barra de navegación cuando la pantalla es pequeña."
+    },
+    "journal": {
+      "heading": {
+        "title": "Asientos de diario",
+        "body": "Registra operaciones en partida doble y distingue borradores, confirmados y anulados."
+      },
+      "newEntry": {
+        "title": "Nuevo asiento",
+        "body": "Abre un formulario para preparar un asiento manual."
+      },
+      "batch": {
+        "title": "Confirmar seleccionados",
+        "body": "Confirma los borradores habilitados marcados, respetando los períodos bloqueados. No crea nuevas reglas."
+      },
+      "allDrafts": {
+        "title": "Seleccionar borradores",
+        "body": "Marca los borradores habilitados de todas las páginas del filtro; no confirma ninguno."
+      },
+      "select": {
+        "title": "Seleccionar borrador",
+        "body": "Marca este asiento para una confirmación posterior, sin contabilizarlo."
+      },
+      "search": {
+        "title": "Buscar asientos",
+        "body": "Limita el listado según el texto de búsqueda."
+      },
+      "filter": {
+        "title": "Filtrar estado",
+        "body": "Muestra asientos de los estados elegidos sin cambiar su estado."
+      },
+      "from": {
+        "title": "Fecha desde",
+        "body": "Limita la consulta desde esta fecha contable."
+      },
+      "to": {
+        "title": "Fecha hasta",
+        "body": "Limita la consulta hasta esta fecha contable."
+      },
+      "clear": {
+        "title": "Limpiar filtros",
+        "body": "Restablece estado y fechas; no modifica los asientos."
+      },
+      "row": {
+        "title": "Asiento",
+        "body": "Abre el detalle de sus líneas y estado."
+      },
+      "date": {
+        "title": "Fecha contable",
+        "body": "Día contable del asiento, presentado con el formato de la empresa."
+      },
+      "reference": {
+        "title": "Referencia",
+        "body": "Identificador auxiliar para relacionar el asiento con su comprobante u origen."
+      },
+      "description": {
+        "title": "Descripción",
+        "body": "Explica el motivo del asiento o de su línea."
+      },
+      "totalDebit": {
+        "title": "Total debe",
+        "body": "Suma de cargos al debe de las líneas del asiento."
+      },
+      "totalCredit": {
+        "title": "Total haber",
+        "body": "Suma de abonos al haber de las líneas del asiento."
+      },
+      "status": {
+        "title": "Estado del asiento",
+        "body": "Borrador no confirmado, confirmado contabilizado o anulado."
+      },
+      "draft": {
+        "title": "Borrador",
+        "body": "Asiento preparado que todavía no está confirmado."
+      },
+      "posted": {
+        "title": "Confirmado",
+        "body": "Asiento contabilizado; su edición directa ya no corresponde."
+      },
+      "void": {
+        "title": "Anulado",
+        "body": "El asiento permanece en el historial con estado anulado."
+      },
+      "actions": {
+        "title": "Acciones",
+        "body": "Da acceso a las operaciones permitidas según el estado del asiento."
+      },
+      "view": {
+        "title": "Ver detalle",
+        "body": "Consulta las líneas, cuentas, importes y totales del asiento."
+      },
+      "edit": {
+        "title": "Editar borrador",
+        "body": "Abre el borrador para revisión y cambios antes de confirmar."
+      },
+      "post": {
+        "title": "Confirmar asiento",
+        "body": "Solicita contabilizar el asiento, sujeto al balance y demás controles."
+      },
+      "voidAction": {
+        "title": "Anular asiento",
+        "body": "Solicita anular un asiento confirmado e indicar el motivo, conservando la trazabilidad."
+      },
+      "more": {
+        "title": "Cargar más",
+        "body": "Consulta la siguiente página de resultados."
+      },
+      "form": {
+        "title": "Formulario de asiento",
+        "body": "Prepara las líneas de partida doble; no guarda hasta confirmar una opción de guardado."
+      },
+      "account": {
+        "title": "Cuenta contable",
+        "body": "Selecciona la cuenta del plan a la que corresponde la línea."
+      },
+      "debit": {
+        "title": "Debe",
+        "body": "Importe de esta línea en el lado debe; no equivale necesariamente a una salida bancaria."
+      },
+      "credit": {
+        "title": "Haber",
+        "body": "Importe de esta línea en el lado haber; no equivale necesariamente a una entrada bancaria."
+      },
+      "add": {
+        "title": "Agregar línea",
+        "body": "Agrega otra línea al formulario sin contabilizar."
+      },
+      "remove": {
+        "title": "Quitar línea",
+        "body": "Quita esta línea del formulario, conservando las líneas mínimas requeridas."
+      },
+      "balance": {
+        "title": "Balance del asiento",
+        "body": "Indica si las sumas del debe y haber coinciden; confirmar requiere además cumplir las demás validaciones."
+      },
+      "saveDraft": {
+        "title": "Guardar borrador",
+        "body": "Guarda el asiento para revisión posterior, sin confirmarlo."
+      },
+      "savePosted": {
+        "title": "Guardar y confirmar",
+        "body": "Solicita guardar y contabilizar el asiento cuando está balanceado y cumple los controles."
+      },
+      "reason": {
+        "title": "Motivo de anulación",
+        "body": "Explicación obligatoria para documentar por qué se anula el asiento."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra la ventana sin ejecutar la operación pendiente."
+      },
+      "back": {
+        "title": "Volver",
+        "body": "Regresa al listado sin modificar el asiento."
+      }
+    },
+    "banks": {
+      "heading": {
+        "title": "Bancos e importaciones",
+        "body": "Gestiona cuentas bancarias y sus extractos importados."
+      },
+      "active": {
+        "title": "Cuentas activas",
+        "body": "Cantidad de cuentas bancarias habilitadas."
+      },
+      "inactive": {
+        "title": "Cuentas inactivas",
+        "body": "Cuentas deshabilitadas que conservan su información histórica."
+      },
+      "total": {
+        "title": "Saldo total",
+        "body": "Suma mostrada de los saldos de cuentas activas; no es una ganancia."
+      },
+      "import": {
+        "title": "Importar extracto",
+        "body": "Abre la pantalla de selección y procesamiento de archivos bancarios."
+      },
+      "new": {
+        "title": "Nueva cuenta bancaria",
+        "body": "Abre un formulario para vincular una cuenta bancaria con el plan contable."
+      },
+      "card": {
+        "title": "Cuenta bancaria",
+        "body": "Selecciona la cuenta para consultar sus datos y movimientos."
+      },
+      "name": {
+        "title": "Nombre de la cuenta",
+        "body": "Nombre identificador de esta cuenta bancaria."
+      },
+      "bank": {
+        "title": "Banco",
+        "body": "Entidad financiera a la que corresponde la cuenta."
+      },
+      "number": {
+        "title": "Número de cuenta",
+        "body": "Identificador bancario; en el listado se muestra enmascarado."
+      },
+      "routing": {
+        "title": "Número de ruta",
+        "body": "Identificador bancario de enrutamiento, si corresponde."
+      },
+      "currency": {
+        "title": "Moneda",
+        "body": "Moneda registrada para la cuenta."
+      },
+      "balance": {
+        "title": "Saldo",
+        "body": "Saldo bancario registrado para esta cuenta; no indica su resultado contable."
+      },
+      "initial": {
+        "title": "Saldo inicial",
+        "body": "Importe inicial indicado para comenzar el registro de esta cuenta."
+      },
+      "linked": {
+        "title": "Cuenta contable vinculada",
+        "body": "Cuenta del plan contable asociada a la cuenta bancaria."
+      },
+      "statements": {
+        "title": "Extractos",
+        "body": "Cantidad de extractos registrados para la cuenta."
+      },
+      "view": {
+        "title": "Ver detalle",
+        "body": "Consulta movimientos y datos de la cuenta."
+      },
+      "edit": {
+        "title": "Editar cuenta bancaria",
+        "body": "Abre los datos editables sin guardar automáticamente."
+      },
+      "deactivate": {
+        "title": "Desactivar cuenta",
+        "body": "Solicita desactivar la cuenta; no equivale a borrar sus extractos."
+      },
+      "save": {
+        "title": "Guardar cuenta",
+        "body": "Valida y guarda la información ingresada al confirmar."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra la ventana sin confirmar la acción pendiente."
+      },
+      "back": {
+        "title": "Volver",
+        "body": "Regresa al listado de cuentas bancarias."
+      },
+      "recent": {
+        "title": "Movimientos recientes",
+        "body": "Lista los movimientos recientes de esta cuenta bancaria."
+      },
+      "date": {
+        "title": "Fecha",
+        "body": "Fecha bancaria del movimiento según el formato de la empresa."
+      },
+      "description": {
+        "title": "Descripción",
+        "body": "Texto de la operación importado del banco."
+      },
+      "amount": {
+        "title": "Importe",
+        "body": "Importe del movimiento; el signo indica entrada o salida bancaria."
+      },
+      "status": {
+        "title": "Conciliación",
+        "body": "Indica si el movimiento está marcado como conciliado o pendiente."
+      },
+      "reclassify": {
+        "title": "Reclasificar",
+        "body": "Abre la revisión de clasificación del movimiento ya asignado."
+      },
+      "understand": {
+        "title": "Entender movimiento",
+        "body": "Abre el análisis de este movimiento; consultar la ayuda no inicia el análisis."
+      }
+    },
+    "imports": {
+      "heading": {
+        "title": "Importar extractos",
+        "body": "Selecciona archivos bancarios para detectar cuenta, formato y movimientos. La importación requiere la acción correspondiente."
+      },
+      "drop": {
+        "title": "Seleccionar archivos",
+        "body": "Arrastra o elige archivos compatibles para preparar la importación; no importa por sí solo."
+      },
+      "file": {
+        "title": "Archivo seleccionado",
+        "body": "Nombre y tamaño del archivo pendiente de procesar."
+      },
+      "remove": {
+        "title": "Quitar archivo",
+        "body": "Retira el archivo de la selección sin borrar extractos anteriores."
+      },
+      "clear": {
+        "title": "Limpiar selección",
+        "body": "Retira todos los archivos de la selección actual."
+      },
+      "run": {
+        "title": "Importar",
+        "body": "Inicia el procesamiento de los archivos seleccionados y las validaciones antes de registrar los movimientos."
+      },
+      "history": {
+        "title": "Historial de importaciones",
+        "body": "Lista los extractos registrados y sus datos de importación."
+      },
+      "refresh": {
+        "title": "Actualizar historial",
+        "body": "Vuelve a consultar el historial sin importar archivos."
+      },
+      "date": {
+        "title": "Fecha de importación",
+        "body": "Fecha que muestra el historial para el registro importado."
+      },
+      "name": {
+        "title": "Archivo",
+        "body": "Nombre del archivo del extracto registrado."
+      },
+      "type": {
+        "title": "Formato",
+        "body": "Formato del archivo reconocido por el sistema."
+      },
+      "bank": {
+        "title": "Cuenta bancaria",
+        "body": "Cuenta bancaria a la que pertenece el extracto registrado."
+      },
+      "count": {
+        "title": "Movimientos importados",
+        "body": "Cantidad de movimientos registrados para el extracto."
+      },
+      "percent": {
+        "title": "Clasificación automática",
+        "body": "Porcentaje registrado de movimientos clasificados automáticamente al importar; no significa conciliación."
+      },
+      "dateOrder": {
+        "title": "Orden de fecha",
+        "body": "Selecciona mes/día/año o día/mes/año según el texto original del extracto; no cambia el formato de visualización contable."
+      },
+      "profile": {
+        "title": "Perfil de lectura",
+        "body": "Vista previa de los parámetros detectados para leer el extracto; verificá los datos antes de aprobar."
+      },
+      "approve": {
+        "title": "Aprobar perfil",
+        "body": "Acepta los parámetros mostrados y permite continuar la importación según el sistema."
+      },
+      "reject": {
+        "title": "Rechazar perfil",
+        "body": "Rechaza los parámetros propuestos; no los aprueba para la lectura."
+      },
+      "result": {
+        "title": "Resultado de importación",
+        "body": "Resume el resultado de los archivos procesados y los movimientos registrados o pendientes."
+      },
+      "review": {
+        "title": "Revisar sin clasificación",
+        "body": "Abre los movimientos que requieren revisión de su cuenta contable."
+      },
+      "classify": {
+        "title": "Clasificar entidades",
+        "body": "Abre el proceso de revisión de entidades; no confirma todas automáticamente."
+      },
+      "reconcile": {
+        "title": "Ir a conciliación",
+        "body": "Abre la pantalla para revisar la conciliación bancaria."
+      },
+      "createLink": {
+        "title": "Crear cuenta contable",
+        "body": "Prepara una nueva cuenta contable para vincularla a la cuenta bancaria detectada."
+      },
+      "useLink": {
+        "title": "Vincular cuenta existente",
+        "body": "Permite seleccionar una cuenta contable existente para el banco detectado."
+      },
+      "mismatch": {
+        "title": "Advertencia de titular",
+        "body": "Compara la información del extracto con la empresa; revisá las diferencias antes de continuar."
+      },
+      "acceptMismatch": {
+        "title": "Aceptar advertencia",
+        "body": "Continúa según la decisión explícita del usuario; no elimina la discrepancia detectada."
+      }
+    },
+    "reconcile": {
+      "heading": {
+        "title": "Conciliación bancaria",
+        "body": "Compara movimientos del banco con la contabilidad y permite revisar las diferencias."
+      },
+      "account": {
+        "title": "Cuenta bancaria",
+        "body": "Selecciona la cuenta que se revisa."
+      },
+      "history": {
+        "title": "Historial",
+        "body": "Consulta los períodos de conciliación registrados."
+      },
+      "export": {
+        "title": "Exportar revisión",
+        "body": "Descarga un reporte de trabajo, no una presentación oficial."
+      },
+      "progress": {
+        "title": "Avance de conciliación",
+        "body": "Distingue clasificación, borradores, confirmados y conciliación; no son el mismo estado."
+      },
+      "auto": {
+        "title": "Conciliar automáticamente",
+        "body": "Abre la confirmación de coincidencias disponibles; no crea reglas nuevas."
+      },
+      "classified": {
+        "title": "Clasificados",
+        "body": "Movimientos con cuenta contable asignada."
+      },
+      "draft": {
+        "title": "Borradores",
+        "body": "Asientos vinculados aún sin confirmar."
+      },
+      "posted": {
+        "title": "Asientos confirmados",
+        "body": "Asientos vinculados contabilizados."
+      },
+      "reviewDrafts": {
+        "title": "Revisar borradores",
+        "body": "Abre el diario filtrado a borradores, sin confirmarlos."
+      },
+      "reconciled": {
+        "title": "Conciliados",
+        "body": "Movimientos marcados como conciliados."
+      },
+      "statementBalance": {
+        "title": "Saldo del extracto",
+        "body": "Saldo original informado por el banco en la fecha de corte."
+      },
+      "bookBalance": {
+        "title": "Saldo contable",
+        "body": "Saldo de la cuenta contable vinculada, según asientos confirmados al corte."
+      },
+      "difference": {
+        "title": "Diferencia",
+        "body": "Diferencia entre saldo del extracto y saldo contable. Por sí sola no demuestra un error de importación."
+      },
+      "cutoff": {
+        "title": "Fecha de corte",
+        "body": "Fecha hasta la que corresponde el saldo mostrado; dos cortes distintos no son directamente comparables."
+      },
+      "preparation": {
+        "title": "Preparación contable",
+        "body": "Resume cobertura de extractos, movimientos importados y pendientes de revisión."
+      },
+      "start": {
+        "title": "Iniciar período",
+        "body": "Abre un período de conciliación para la cuenta."
+      },
+      "complete": {
+        "title": "Completar período",
+        "body": "Solicita finalizar el período activo según las validaciones del sistema."
+      },
+      "cancelPeriod": {
+        "title": "Cancelar período",
+        "body": "Solicita cancelar el período de conciliación activo."
+      },
+      "unreconciled": {
+        "title": "Sin conciliar",
+        "body": "Filtra movimientos pendientes de conciliación."
+      },
+      "pending_review": {
+        "title": "Revisión interna",
+        "body": "Selecciona los movimientos pendientes de revisión interna."
+      },
+      "all": {
+        "title": "Todos",
+        "body": "Muestra movimientos de todos los estados de la consulta."
+      },
+      "search": {
+        "title": "Buscar",
+        "body": "Filtra por texto sin modificar las operaciones."
+      },
+      "statementFilter": {
+        "title": "Filtrar extracto",
+        "body": "Limita el listado al extracto seleccionado."
+      },
+      "dates": {
+        "title": "Rango de fechas",
+        "body": "Limita el período de movimientos que se consulta."
+      },
+      "select": {
+        "title": "Seleccionar movimiento",
+        "body": "Marca el movimiento para una operación posterior; no lo concilia."
+      },
+      "reconcile": {
+        "title": "Conciliar seleccionados",
+        "body": "Abre confirmación para conciliar los movimientos marcados."
+      },
+      "unreconcile": {
+        "title": "Deshacer conciliación",
+        "body": "Solicita revertir la conciliación de los seleccionados, sujeto a validaciones."
+      },
+      "adjust": {
+        "title": "Ajuste",
+        "body": "Abre el formulario de ajuste para revisar y confirmar explícitamente."
+      },
+      "createJE": {
+        "title": "Crear asientos contables",
+        "body": "Determina si al confirmar se solicitarán asientos contables publicados; cambiar la opción no publica por sí solo."
+      },
+      "deposits": {
+        "title": "Depósitos y créditos",
+        "body": "Movimientos bancarios de entrada en la consulta."
+      },
+      "payments": {
+        "title": "Pagos y débitos",
+        "body": "Movimientos bancarios de salida en la consulta."
+      },
+      "selectAll": {
+        "title": "Marcar todos",
+        "body": "Selecciona los movimientos visibles de este listado; no ejecuta la conciliación."
+      },
+      "date": {
+        "title": "Fecha bancaria",
+        "body": "Fecha del movimiento, no fecha de importación."
+      },
+      "description": {
+        "title": "Descripción",
+        "body": "Texto y referencia del movimiento bancario."
+      },
+      "amount": {
+        "title": "Importe",
+        "body": "Importe bancario del movimiento seleccionado."
+      },
+      "counterpart": {
+        "title": "Contrapartida",
+        "body": "Cuenta contable asignada al movimiento, distinta de la propia cuenta bancaria."
+      },
+      "matchedRule": {
+        "title": "Regla coincidente",
+        "body": "Regla o coincidencia indicada por el sistema para este movimiento."
+      },
+      "split": {
+        "title": "Dividir movimiento",
+        "body": "Permite distribuir un movimiento entre varias cuentas, manteniendo el total."
+      },
+      "approve": {
+        "title": "Aprobar revisión",
+        "body": "Confirma el movimiento sometido a revisión interna."
+      },
+      "reject": {
+        "title": "Rechazar revisión",
+        "body": "Rechaza la revisión interna del movimiento."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra la ventana sin confirmar la acción pendiente."
+      }
+    },
+    "movements": {
+      "heading": {
+        "title": "Resumen de movimientos",
+        "body": "Consolida líneas de asientos confirmados y movimientos bancarios conciliados sin asiento confirmado equivalente, evitando contar dos veces la misma operación."
+      },
+      "retry": {
+        "title": "Reintentar",
+        "body": "Vuelve a cargar el resumen si una consulta falló."
+      },
+      "from": {
+        "title": "Desde",
+        "body": "Fecha inicial del período contable consultado."
+      },
+      "to": {
+        "title": "Hasta",
+        "body": "Fecha final del período contable consultado."
+      },
+      "filter": {
+        "title": "Filtrar",
+        "body": "Actualiza el resumen de acuerdo con las fechas y cuenta elegidas."
+      },
+      "account": {
+        "title": "Cuenta contable",
+        "body": "Cuenta del plan que se consulta; todas incluye las cuentas disponibles en la consulta."
+      },
+      "debit": {
+        "title": "Cargo",
+        "body": "Importe del lado debe de los movimientos incluidos. No equivale a un ingreso bancario."
+      },
+      "credit": {
+        "title": "Abono",
+        "body": "Importe del lado haber de los movimientos incluidos. No equivale a un egreso bancario."
+      },
+      "net": {
+        "title": "Movimiento neto",
+        "body": "Total cargos menos total abonos de los movimientos incluidos, no utilidad ni saldo bancario."
+      },
+      "count": {
+        "title": "Total transacciones",
+        "body": "Cantidad de transacciones contabilizadas por la consulta sin duplicar las conciliadas con asiento."
+      },
+      "recent": {
+        "title": "Movimientos recientes",
+        "body": "Listado de movimientos recientes de la consulta; no necesariamente contiene todos los resultados."
+      },
+      "chart": {
+        "title": "Por tipo",
+        "body": "Compara cargos y abonos por tipo de cuenta contable."
+      },
+      "byAccount": {
+        "title": "Por cuenta",
+        "body": "Agrupa cargos, abonos y su diferencia por cuenta contable."
+      },
+      "date": {
+        "title": "Fecha",
+        "body": "Fecha contable del movimiento."
+      },
+      "description": {
+        "title": "Descripción",
+        "body": "Concepto del movimiento contable."
+      },
+      "reference": {
+        "title": "Referencia",
+        "body": "Identificador auxiliar del movimiento, si está informado."
+      },
+      "code": {
+        "title": "Código",
+        "body": "Código de identificación de la cuenta contable."
+      },
+      "name": {
+        "title": "Nombre",
+        "body": "Nombre de la cuenta contable."
+      },
+      "type": {
+        "title": "Tipo",
+        "body": "Grupo contable de la cuenta."
+      }
+    },
+    "reports": {
+      "heading": {
+        "title": "Reportes",
+        "body": "Consulta informes contables y de conciliación de la empresa; los filtros y exportaciones no cambian las operaciones."
+      },
+      "trial": {
+        "title": "Balance de comprobación",
+        "body": "Presenta cargos, abonos y saldo neto por cuenta al corte seleccionado."
+      },
+      "transactions": {
+        "title": "Listado de transacciones",
+        "body": "Presenta las líneas contables del período y cuenta seleccionados."
+      },
+      "reconciliation": {
+        "title": "Resumen de conciliación",
+        "body": "Muestra los indicadores y movimientos pendientes de la cuenta bancaria elegida."
+      },
+      "asOf": {
+        "title": "Fecha de corte",
+        "body": "El informe incluye los datos hasta esta fecha contable."
+      },
+      "refresh": {
+        "title": "Actualizar",
+        "body": "Vuelve a consultar el informe seleccionado."
+      },
+      "csv": {
+        "title": "Descargar CSV",
+        "body": "Exporta los datos del informe en formato tabular, sin publicar asientos."
+      },
+      "pdf": {
+        "title": "Descargar PDF",
+        "body": "Genera una versión del informe para leer o compartir, sin alterar los registros."
+      },
+      "print": {
+        "title": "Imprimir",
+        "body": "Abre la versión de impresión del informe."
+      },
+      "handoff": {
+        "title": "Entrega al contador",
+        "body": "Prepara información de trabajo para el contador, no una declaración fiscal oficial."
+      },
+      "descriptions": {
+        "title": "Incluir descripciones",
+        "body": "Incluye las descripciones detalladas en la entrega al contador si se marca."
+      },
+      "handoffCsv": {
+        "title": "CSV para contador",
+        "body": "Genera la entrega de trabajo en CSV del período seleccionado."
+      },
+      "handoffPdf": {
+        "title": "Documento para contador",
+        "body": "Genera la versión del informe de trabajo para el contador."
+      },
+      "prev": {
+        "title": "Página anterior",
+        "body": "Consulta la página anterior del listado."
+      },
+      "next": {
+        "title": "Página siguiente",
+        "body": "Consulta la página siguiente sin modificar datos."
+      },
+      "total": {
+        "title": "Movimientos totales",
+        "body": "Cantidad total de movimientos informados para la cuenta bancaria."
+      },
+      "reconciled": {
+        "title": "Conciliados",
+        "body": "Cantidad e importe de los movimientos conciliados."
+      },
+      "pending": {
+        "title": "Sin conciliar",
+        "body": "Cantidad e importe de movimientos pendientes."
+      },
+      "percentage": {
+        "title": "Porcentaje conciliado",
+        "body": "Proporción de movimientos conciliados respecto del total."
+      },
+      "balance": {
+        "title": "Saldo neto",
+        "body": "Diferencia entre cargos y abonos mostrados para la cuenta."
+      },
+      "type": {
+        "title": "Tipo de reporte",
+        "body": "Selecciona el informe financiero que se desea generar."
+      },
+      "format": {
+        "title": "Formato de salida",
+        "body": "Selecciona el formato de exportación o impresión."
+      },
+      "generate": {
+        "title": "Generar reporte",
+        "body": "Solicita generar el informe seleccionado en el formato y período elegidos."
+      }
+    },
+    "exports": {
+      "allData": {"title":"Exportación del plan de cuentas","body":"Esta opción exporta actualmente el plan de cuentas en CSV. No reemplaza un respaldo completo de la base de datos."},
+      "heading": {
+        "title": "Exportar datos",
+        "body": "Permite generar archivos de trabajo de la empresa. Exportar no cambia los registros contables."
+      },
+      "csv": {
+        "title": "Elegir CSV",
+        "body": "Selecciona un formato tabular para el archivo a generar."
+      },
+      "pdf": {
+        "title": "Elegir PDF",
+        "body": "Selecciona un documento para lectura e impresión."
+      },
+      "from": {
+        "title": "Desde",
+        "body": "Fecha inicial del período solicitado para esta exportación."
+      },
+      "to": {
+        "title": "Hasta",
+        "body": "Fecha final del período solicitado para esta exportación."
+      },
+      "generate": {
+        "title": "Exportar",
+        "body": "Genera el archivo del tipo, formato y alcance seleccionados. Los datos exportados pueden ser sensibles; consultá el alcance antes de compartir."
+      },
+      "history": {
+        "title": "Exportaciones recientes",
+        "body": "Historial de exportaciones con su tipo, formato y fecha de creación."
+      }
+    },
+    "settings": {
+      "heading": {
+        "title": "Configuración",
+        "body": "Administra el perfil, la empresa, usuarios, permisos, períodos fiscales, respaldos y herramientas disponibles. La ayuda no modifica la configuración."
+      },
+      "profile": {
+        "title": "Perfil de usuario",
+        "body": "Información personal del usuario que inició sesión."
+      },
+      "editProfile": {
+        "title": "Editar perfil",
+        "body": "Habilita el formulario para revisar y cambiar los datos personales."
+      },
+      "name": {
+        "title": "Nombre",
+        "body": "Nombre o apellido registrado para identificar al usuario."
+      },
+      "email": {
+        "title": "Correo electrónico",
+        "body": "Dirección de correo registrada. En el perfil personal se muestra como no editable."
+      },
+      "phone": {
+        "title": "Teléfono",
+        "body": "Número de contacto registrado."
+      },
+      "address": {
+        "title": "Domicilio",
+        "body": "Datos de calle, localidad, estado y código postal registrados."
+      },
+      "photo": {
+        "title": "Imagen",
+        "body": "Fotografía de perfil o logo que identifica al usuario o la empresa."
+      },
+      "save": {
+        "title": "Guardar cambios",
+        "body": "Solicita guardar los datos del formulario. No se ejecuta en modo ayuda."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra el formulario sin confirmar los cambios pendientes."
+      },
+      "company": {
+        "title": "Datos de empresa",
+        "body": "Identificación y datos de contacto de la empresa activa."
+      },
+      "legal": {
+        "title": "Razón social",
+        "body": "Nombre legal de la empresa registrada."
+      },
+      "tax": {
+        "title": "Identificación fiscal",
+        "body": "Número de identificación tributaria de la empresa."
+      },
+      "entityFirst": {
+        "title": "Modo de entidades",
+        "body": "Controla la modalidad de revisión de entidades para esta empresa; no modifica movimientos por sí solo."
+      },
+      "dateFormat": {
+        "title": "Formato de fechas",
+        "body": "Selecciona cómo se presentan las fechas de la empresa; no cambia la fecha contable almacenada."
+      },
+      "companies": {
+        "title": "Empresas registradas",
+        "body": "Muestra las empresas a las que se tiene acceso según permisos."
+      },
+      "newCompany": {
+        "title": "Crear empresa",
+        "body": "Abre o confirma el registro de otra empresa según el control seleccionado."
+      },
+      "users": {
+        "title": "Usuarios",
+        "body": "Muestra los usuarios administrados y sus estados."
+      },
+      "invite": {
+        "title": "Invitar usuario",
+        "body": "Prepara la incorporación de un usuario con los datos requeridos."
+      },
+      "password": {
+        "title": "Contraseña",
+        "body": "Dato de autenticación. La ayuda explica el campo sin mostrar su valor."
+      },
+      "role": {
+        "title": "Rol",
+        "body": "Nivel de acceso asignado; no equivale a dar todos los permisos."
+      },
+      "status": {
+        "title": "Estado",
+        "body": "Identifica si el registro está activo o inactivo."
+      },
+      "periods": {
+        "title": "Períodos fiscales",
+        "body": "Define y revisa los intervalos de trabajo contable y su estado de bloqueo."
+      },
+      "year": {
+        "title": "Año fiscal",
+        "body": "Año para el que se generan o cierran períodos fiscales."
+      },
+      "closingAccount": {
+        "title": "Cuenta de cierre",
+        "body": "Cuenta contable indicada para la operación de cierre fiscal."
+      },
+      "strategy": {
+        "title": "Estrategia de períodos",
+        "body": "Determina el método de generación del calendario fiscal."
+      },
+      "month": {
+        "title": "Mes de inicio",
+        "body": "Mes inicial del calendario fiscal personalizado."
+      },
+      "generate": {
+        "title": "Generar períodos",
+        "body": "Solicita generar períodos según el año y estrategia seleccionados."
+      },
+      "closeYear": {
+        "title": "Cerrar ejercicio",
+        "body": "Solicita el cierre anual según las validaciones del sistema; requiere revisión previa."
+      },
+      "newPeriod": {
+        "title": "Agregar período",
+        "body": "Prepara un período fiscal con nombre y fechas."
+      },
+      "periodName": {
+        "title": "Nombre del período",
+        "body": "Identificador del intervalo fiscal."
+      },
+      "lock": {
+        "title": "Bloquear período",
+        "body": "Solicita bloquear operaciones contables del período. No se ejecuta al consultar ayuda."
+      },
+      "backup": {
+        "title": "Crear respaldo",
+        "body": "Genera un respaldo protegido de la empresa con las credenciales requeridas."
+      },
+      "restore": {
+        "title": "Restaurar respaldo",
+        "body": "Solicita recuperar datos desde un respaldo. Revisá empresa y archivo antes de confirmar; la ayuda no restaura."
+      },
+      "backupHistory": {
+        "title": "Historial de respaldos",
+        "body": "Muestra los respaldos registrados y sus opciones disponibles."
+      },
+      "download": {
+        "title": "Descargar respaldo",
+        "body": "Descarga el archivo de respaldo seleccionado. Conservá su protección."
+      },
+      "portable": {
+        "title": "Restauración portable",
+        "body": "Proceso de validación de identidad y autorización para restaurar un respaldo portable."
+      },
+      "token": {
+        "title": "Código de autorización",
+        "body": "Código requerido para verificar la restauración; la ayuda nunca muestra su valor."
+      },
+      "diagnostics": {
+        "title": "Diagnóstico",
+        "body": "Consulta el estado y comprobaciones del sistema según permisos."
+      },
+      "runDiagnostic": {
+        "title": "Ejecutar diagnóstico",
+        "body": "Inicia las comprobaciones del sistema, no las realiza al consultar ayuda."
+      },
+      "provider": {
+        "title": "Proveedor de IA",
+        "body": "Proveedor que se desea configurar. Las condiciones y límites dependen del proveedor."
+      },
+      "model": {
+        "title": "Modelo",
+        "body": "Identificador del modelo elegido, sujeto a disponibilidad y cuota."
+      },
+      "key": {
+        "title": "Clave de API",
+        "body": "Credencial privada del proveedor. La ayuda nunca lee ni muestra su valor."
+      },
+      "showKey": {
+        "title": "Mostrar u ocultar clave",
+        "body": "Alterna la visibilidad del campo; no revela la clave mientras se consulta ayuda."
+      },
+      "verify": {
+        "title": "Verificar conexión",
+        "body": "Comprueba las credenciales y acceso del proveedor; puede efectuar una consulta al proveedor."
+      },
+      "activateAI": {
+        "title": "Guardar y activar IA",
+        "body": "Solicita guardar y activar la configuración seleccionada."
+      },
+      "connectAI": {
+        "title": "Conectar proveedor",
+        "body": "Abre el proceso de autorización del proveedor; no se inicia durante ayuda."
+      },
+      "entity": {
+        "title": "Entidades",
+        "body": "Administra la información guardada de entidades; no equivale a contabilizar movimientos."
+      },
+      "newEntity": {
+        "title": "Nueva entidad",
+        "body": "Abre el formulario de creación de una entidad."
+      },
+      "deleteEntity": {
+        "title": "Eliminar entidad",
+        "body": "Solicita eliminar la información de la entidad según las validaciones del sistema."
+      },
+      "reclassifyEntity": {
+        "title": "Reclasificar entidades",
+        "body": "Prepara el cambio de clasificación de las entidades seleccionadas."
+      },
+      "selected": {
+        "title": "Seleccionar registros",
+        "body": "Marca los registros para una operación posterior; no confirma la operación."
+      }
+    },
+    "workflow": {
+      "heading": {
+        "title": "Flujo contable de la empresa",
+        "body": "Representa las etapas reales del sistema. Verde indica etapa completa, naranja indica pendientes o actividad parcial y gris indica etapa bloqueada o no iniciada."
+      },
+      "accounts": {
+        "title": "Plan de Cuentas",
+        "body": "Organiza las cuentas de la empresa antes de imputar movimientos."
+      },
+      "banks": {
+        "title": "Bancos",
+        "body": "Registra las cuentas bancarias y su vinculación contable."
+      },
+      "import": {
+        "title": "Importación",
+        "body": "Registra los extractos y movimientos bancarios."
+      },
+      "rules": {
+        "title": "Reglas de clasificación",
+        "body": "Las reglas automatizan asignaciones. Los grupos analizados, reglas creadas y movimientos asignados son métricas distintas."
+      },
+      "reconciliation": {
+        "title": "Conciliación",
+        "body": "Muestra el avance de conciliación de movimientos, independiente de la creación de reglas."
+      },
+      "journal": {
+        "title": "Asientos de diario",
+        "body": "Distingue movimientos contabilizados y asientos todavía pendientes de confirmar."
+      },
+      "reports": {
+        "title": "Reportes",
+        "body": "Indica si existe información para reportes completos o parciales, según las etapas contables previas."
+      },
+      "edge": {
+        "title": "Conexión del flujo",
+        "body": "Representa una ruta operativa posible entre las etapas; los atajos no eliminan las validaciones de cada operación."
+      }
+    },
+    "structure": {
+      "summary": {"title":"Resumen de estructura","body":"Presenta los mismos datos confirmados del diagrama, sin inferir relaciones adicionales."},
+      "summaryCounts": {"title":"Entidades y categorías","body":"Cuenta entidades únicas y categorías con datos; una entidad puede pertenecer a más de un grupo."},
+      "summaryGroup": {"title":"Detalle por categoría","body":"Muestra la cantidad y los nombres de las entidades registradas bajo esta relación. Los grupos no son necesariamente excluyentes."},
+      "summaryGuide": {"title":"Cómo leer el diagrama","body":"Explica el significado de las tarjetas y ramas. No representa porcentajes de propiedad ni movimientos de dinero."},
+      "heading": {
+        "title": "Estructura de empresa",
+        "body": "Representa la empresa activa y las entidades conocidas agrupadas por su relación registrada."
+      },
+      "company": {
+        "title": "Empresa activa",
+        "body": "Nombre de la empresa y cantidad de entidades registradas en esta vista."
+      },
+      "category": {
+        "title": "Grupo de entidades",
+        "body": "Agrupa las entidades por su relación registrada. Pulsar abre el listado de ese grupo."
+      },
+      "entity": {
+        "title": "Entidad registrada",
+        "body": "Nombre o patrón y relación guardada; no implica una cuenta contable asignada ni una regla activa."
+      },
+      "refresh": {
+        "title": "Reintentar",
+        "body": "Vuelve a consultar la estructura de la empresa activa."
+      }
+    },
+    "assistant": {
+      "heading": {
+        "title": "Asistente IA",
+        "body": "Permite consultar al asistente y preparar reglas. El modo F1 es ayuda local y no realiza consultas a inteligencia artificial."
+      },
+      "chat": {
+        "title": "Conversación",
+        "body": "Abre la conversación con el asistente de la empresa activa."
+      },
+      "rule": {
+        "title": "Crear regla",
+        "body": "Abre la sección de preparación de reglas por conversación. No activa ni aplica una regla por sí sola."
+      },
+      "message": {
+        "title": "Escribir consulta",
+        "body": "Campo para escribir la consulta o respuesta que se enviaría al asistente; F1 no envía nada."
+      },
+      "send": {
+        "title": "Enviar consulta",
+        "body": "Envía el texto al asistente según la configuración de IA. No lo ejecuta durante la ayuda."
+      },
+      "prepareAccount": {
+        "title": "Preparar cuenta",
+        "body": "Abre el asistente de creación de una cuenta contable para revisión."
+      },
+      "saveAccount": {
+        "title": "Guardar cuenta",
+        "body": "Solicita crear la cuenta propuesta después de la confirmación."
+      },
+      "memory": {
+        "title": "Propuesta de memoria",
+        "body": "Información propuesta para registrar en la memoria; revisá el contenido antes de confirmarla."
+      },
+      "saveMemory": {
+        "title": "Guardar memoria",
+        "body": "Confirma la información propuesta para la memoria de esta empresa."
+      },
+      "discardMemory": {
+        "title": "Descartar memoria",
+        "body": "Descarta la propuesta sin guardarla."
+      },
+      "saveRule": {
+        "title": "Guardar regla",
+        "body": "Guarda la regla preparada; la activación y aplicación al historial son decisiones separadas."
+      },
+      "activate": {
+        "title": "Activar regla",
+        "body": "Solicita activar la regla para nuevas coincidencias; no aplica al historial por sí solo."
+      },
+      "apply": {
+        "title": "Aplicar al historial",
+        "body": "Solicita aplicar al período y movimientos revisados, sujeto a las validaciones del sistema."
+      },
+      "period": {
+        "title": "Período revisado",
+        "body": "Selecciona el intervalo que se utilizará para preparar la vista previa del historial."
+      },
+      "close": {
+        "title": "Cerrar asistente",
+        "body": "Cierra la ventana del asistente; consultar ayuda no la cierra."
+      }
+    },
+    "selection": {
+      "heading": {
+        "title": "Seleccionar empresa",
+        "body": "Elegí una empresa a la que tenés acceso para entrar a su espacio contable. La selección no cambia sus datos."
+      },
+      "choose": {
+        "title": "Entrar a la empresa",
+        "body": "Selecciona esta empresa como activa y abre su Panel."
+      },
+      "console": {
+        "title": "Consola de Administración",
+        "body": "Acceso de superadministrador para gestionar empresas, usuarios y bitácoras globales. No es el panel contable de una empresa."
+      },
+      "logout": {
+        "title": "Cerrar sesión",
+        "body": "Finaliza la sesión actual; no elimina datos."
+      },
+      "retry": {
+        "title": "Reintentar",
+        "body": "Vuelve a consultar las empresas disponibles sin crear ninguna."
+      },
+      "create": {
+        "title": "Crear primera empresa",
+        "body": "Solicita registrar una nueva empresa cuando no hay empresas disponibles. No reutiliza ni sobrescribe empresas existentes."
+      }
+    },
+    "admin": {
+      "heading": {
+        "title": "Consola de Administración",
+        "body": "Supervisa empresas, usuarios y bitácora de todo el sistema según los permisos de superadministrador. Se distingue del Panel contable de una empresa."
+      },
+      "dashboard": {
+        "title": "Panel de control",
+        "body": "Resumen global de empresas, usuarios y registros de actividad."
+      },
+      "companies": {
+        "title": "Empresas globales",
+        "body": "Acceso a las empresas registradas y a sus detalles y controles administrativos."
+      },
+      "users": {
+        "title": "Usuarios globales",
+        "body": "Acceso a la administración global de usuarios y sus roles."
+      },
+      "logs": {
+        "title": "Bitácora de logs",
+        "body": "Historial global de eventos y operaciones registrados en el sistema."
+      },
+      "companiesCount": {
+        "title": "Total de empresas",
+        "body": "Cantidad de empresas registradas en el sistema. Pulsar abre Empresas Globales."
+      },
+      "usersCount": {
+        "title": "Usuarios globales",
+        "body": "Cantidad de usuarios registrados en todo el sistema. Pulsar abre su administración."
+      },
+      "logsCount": {
+        "title": "Registros de actividad",
+        "body": "Cantidad de registros de bitácora informados por el sistema. Pulsar abre la bitácora."
+      },
+      "load": {
+        "title": "Carga del servidor",
+        "body": "Este indicador aún no recibe una medición de carga; el guion significa dato no disponible, no cero."
+      },
+      "authorized": {
+        "title": "Acceso autorizado",
+        "body": "Identifica que se está en la consola global de superadministrador; la ayuda no concede permisos."
+      },
+      "selectCompany": {
+        "title": "Seleccionar empresa",
+        "body": "Regresa al selector para entrar a una empresa, sin cerrar la sesión."
+      }
+    },
+    "adminCompanies": {
+      "heading": {
+        "title": "Empresas Globales",
+        "body": "Administra la información de empresas registradas respetando los permisos. No se hacen cambios mientras está activa la ayuda."
+      },
+      "search": {
+        "title": "Buscar empresas",
+        "body": "Filtra la lista de empresas por los criterios de búsqueda."
+      },
+      "card": {
+        "title": "Empresa registrada",
+        "body": "Datos de identificación y estado de la empresa; las acciones permiten editar, eliminar o revisar accesos."
+      },
+      "edit": {
+        "title": "Editar empresa",
+        "body": "Abre el formulario de edición de la empresa seleccionada."
+      },
+      "delete": {
+        "title": "Eliminar empresa",
+        "body": "Solicita la eliminación permanente de la empresa, sujeta a confirmación y restricciones. F1 no la elimina."
+      },
+      "access": {
+        "title": "Accesos de empresa",
+        "body": "Abre el detalle de la empresa y de los usuarios con acceso autorizado."
+      },
+      "assign": {
+        "title": "Asignar usuario",
+        "body": "Prepara la asignación explícita de un usuario y su rol en la empresa elegida."
+      },
+      "revoke": {
+        "title": "Revocar acceso",
+        "body": "Solicita retirar el acceso del usuario a esta empresa; no equivale a eliminar su usuario global."
+      },
+      "chooseUser": {
+        "title": "Seleccionar usuario",
+        "body": "Selecciona el usuario global al que se quiere dar acceso a esta empresa."
+      },
+      "created": {
+        "title": "Fecha de creación",
+        "body": "Fecha registrada de creación de la empresa en el sistema."
+      },
+      "restore": {
+        "title": "Restaurar empresa desde respaldo",
+        "body": "Abre la recuperación autorizada de un respaldo portable. La ayuda no accede al archivo ni inicia la restauración."
+      }
+    },
+    "adminUsers": {
+      "heading": {
+        "title": "Usuarios Globales",
+        "body": "Administra usuarios del sistema y sus roles globales. Los permisos se controlan por las validaciones existentes, que la ayuda no modifica."
+      },
+      "search": {
+        "title": "Buscar usuarios",
+        "body": "Filtra los usuarios por los datos disponibles en el listado."
+      },
+      "new": {
+        "title": "Nuevo usuario",
+        "body": "Abre el formulario para registrar un usuario global."
+      },
+      "card": {
+        "title": "Usuario registrado",
+        "body": "Muestra la identidad, rol y estado del usuario. La ayuda no modifica accesos."
+      },
+      "edit": {
+        "title": "Editar usuario",
+        "body": "Abre los datos editables del usuario seleccionado."
+      },
+      "delete": {
+        "title": "Eliminar usuario",
+        "body": "Solicita eliminar el usuario global según las restricciones del sistema. La operación requiere confirmación y puede ser rechazada."
+      },
+      "showPassword": {
+        "title": "Mostrar u ocultar contraseña",
+        "body": "Controla la visibilidad de la contraseña escrita, sin revelarla al consultar ayuda."
+      },
+      "confirmPassword": {
+        "title": "Confirmar contraseña",
+        "body": "Repite la contraseña para comprobar que coincide. La ayuda no muestra el valor."
+      },
+      "role": {
+        "title": "Rol global",
+        "body": "Permiso de ámbito global del usuario. El superadministrador puede acceder a la consola de administración; asignar un rol no concede otros accesos automáticamente."
+      }
+    },
+    "adminLogs": {
+      "heading": {
+        "title": "Bitácora de Logs",
+        "body": "Consulta el historial global de eventos registrados. La ayuda es informativa y no modifica los registros de auditoría."
+      },
+      "search": {
+        "title": "Buscar en bitácora",
+        "body": "Filtra los registros cargados por usuario, acción, entidad, empresa o detalles."
+      },
+      "date": {
+        "title": "Fecha y hora",
+        "body": "Momento registrado del evento de auditoría, distinto de una fecha contable."
+      },
+      "user": {
+        "title": "Usuario",
+        "body": "Identidad asociada al evento o sistema cuando no hay un usuario identificado."
+      },
+      "action": {
+        "title": "Acción y entidad",
+        "body": "Tipo de operación registrada y objeto sobre el que se realizó."
+      },
+      "company": {
+        "title": "Empresa",
+        "body": "Empresa asociada al evento, cuando corresponde."
+      },
+      "details": {
+        "title": "Detalles",
+        "body": "Información adicional guardada para el evento. La ayuda no copia su contenido ni modifica la bitácora."
+      }
+    },
+    "accounts": {
+      "heading": {
+        "title": "Plan de Cuentas",
+        "body": "Organiza las cuentas contables de la empresa por tipo y jerarquía. Consultar la ayuda no modifica ninguna cuenta."
+      },
+      "count": {
+        "title": "Cantidad de cuentas",
+        "body": "Cantidad de cuentas cargadas en la vista actual; puede depender de la búsqueda o filtro."
+      },
+      "newAccount": {
+        "title": "Nueva cuenta",
+        "body": "Abre el formulario para crear una cuenta contable. Nada se guarda hasta confirmar el formulario."
+      },
+      "newSubaccount": {
+        "title": "Nueva subcuenta",
+        "body": "Abre un formulario bajo la cuenta seleccionada, con código sugerido, tipo y saldo normal heredados."
+      },
+      "search": {
+        "title": "Buscar cuentas",
+        "body": "Filtra por texto de cuenta; no cambia la jerarquía guardada."
+      },
+      "filter": {
+        "title": "Filtrar por tipo",
+        "body": "Limita la vista a un tipo contable o muestra todos los tipos."
+      },
+      "expandAll": {
+        "title": "Vista expandida",
+        "body": "Despliega las secciones y ramas para ver sus subcuentas."
+      },
+      "collapseAll": {
+        "title": "Vista contraída",
+        "body": "Contrae las ramas y secciones sin eliminar ni modificar las cuentas."
+      },
+      "typeFilter": {
+        "title": "Resumen por tipo",
+        "body": "Muestra cuántas cuentas cargadas corresponden a este tipo; permite activar o quitar su filtro."
+      },
+      "section": {
+        "title": "Sección de cuentas",
+        "body": "Agrupa cuentas de este tipo; al pulsar se despliega o contrae la sección."
+      },
+      "row": {
+        "title": "Cuenta contable",
+        "body": "Selecciona la cuenta para trabajar con ella. Insert permite preparar una subcuenta, Enter editar y Delete solicitar eliminación cuando está seleccionada."
+      },
+      "expand": {
+        "title": "Expandir o contraer",
+        "body": "Muestra u oculta las subcuentas de esta cuenta; no cambia su pertenencia."
+      },
+      "code": {
+        "title": "Código contable",
+        "body": "Identificador de la cuenta en el plan; permite reconocerla dentro de la jerarquía."
+      },
+      "name": {
+        "title": "Nombre de la cuenta",
+        "body": "Descripción con la que se reconoce la cuenta en el plan y en las operaciones contables."
+      },
+      "system": {
+        "title": "Cuenta del sistema",
+        "body": "El candado indica una cuenta protegida del sistema; su eliminación está restringida."
+      },
+      "balance": {
+        "title": "Saldo mostrado",
+        "body": "Importe de saldo que el sistema muestra para esta cuenta. No es necesariamente el saldo de una cuenta bancaria."
+      },
+      "accountType": {
+        "title": "Tipo de cuenta",
+        "body": "Determina el grupo contable de la cuenta, por ejemplo activo, pasivo, patrimonio, ingreso o gasto."
+      },
+      "inactive": {
+        "title": "Cuenta inactiva",
+        "body": "Esta cuenta está marcada como inactiva. No equivale a borrar sus registros históricos."
+      },
+      "activate": {
+        "title": "Activar cuenta",
+        "body": "Solicita habilitar la cuenta para su uso; no modifica asientos anteriores."
+      },
+      "deactivate": {
+        "title": "Desactivar cuenta",
+        "body": "Solicita deshabilitar la cuenta para nuevas operaciones; no equivale a eliminarla."
+      },
+      "edit": {
+        "title": "Editar cuenta",
+        "body": "Abre el formulario para revisar sus datos y jerarquía. No guarda cambios automáticamente."
+      },
+      "delete": {
+        "title": "Eliminar cuenta",
+        "body": "Solicita la eliminación de la cuenta, sujeta a las validaciones del sistema. No es lo mismo que desactivarla."
+      },
+      "form": {
+        "title": "Formulario de cuenta",
+        "body": "Permite preparar o editar los datos de una cuenta contable. Los cambios se guardan al confirmar."
+      },
+      "normalBalance": {
+        "title": "Saldo normal",
+        "body": "Indica el lado contable (debe o haber) en que normalmente aumenta el saldo de la cuenta, no el signo de un movimiento bancario."
+      },
+      "parent": {
+        "title": "Cuenta padre",
+        "body": "Agrupa la cuenta debajo de otra cuenta. Sin padre queda como cuenta raíz."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra la ventana sin confirmar la operación pendiente."
+      },
+      "save": {
+        "title": "Guardar cuenta",
+        "body": "Valida y solicita guardar los datos del formulario. En modo ayuda no ejecuta el guardado."
+      },
+      "confirmDelete": {
+        "title": "Confirmar eliminación",
+        "body": "Solicita eliminar la cuenta indicada. Las restricciones del sistema determinan si se permite; en modo ayuda no se ejecuta."
+      }
+    },
+    "activity": {
+      "heading": {
+        "title": "Actividad bancaria",
+        "body": "Consultá entradas, salidas y saldos de la cuenta y el año elegidos. No es un estado de resultados contable."
+      },
+      "account": {
+        "title": "Cuenta bancaria",
+        "body": "Selecciona la cuenta cuyos extractos y movimientos se muestran."
+      },
+      "year": {
+        "title": "Año",
+        "body": "Selecciona el año de las fechas bancarias de los movimientos, no el año de importación."
+      },
+      "refresh": {
+        "title": "Actualizar",
+        "body": "Vuelve a consultar la actividad de la cuenta y año seleccionados; no modifica los extractos."
+      },
+      "import": {
+        "title": "Importar extractos",
+        "body": "Abre la sección de bancos para gestionar cuentas y sus extractos."
+      },
+      "overviewTab": {
+        "title": "Resumen",
+        "body": "Muestra saldos originales, totales de movimientos y preparación contable de la cuenta."
+      },
+      "movementsTab": {
+        "title": "Movimientos",
+        "body": "Abre los filtros, indicadores y listado de movimientos de la consulta."
+      },
+      "chartsTab": {
+        "title": "Gráficos",
+        "body": "Muestra representaciones visuales de los movimientos y saldos; cada gráfico indica su alcance."
+      },
+      "monthlyTab": {
+        "title": "Resumen mensual",
+        "body": "Agrupa entradas, salidas y diferencia por mes, junto al saldo original del extracto."
+      },
+      "filtersActive": {
+        "title": "Filtros activos",
+        "body": "Los filtros modifican los movimientos incluidos y sus subtotales, no los saldos originales del banco."
+      },
+      "source": {
+        "title": "Saldos de los extractos",
+        "body": "Los saldos proceden de los extractos importados, independientemente de los filtros."
+      },
+      "opening": {
+        "title": "Saldo inicial",
+        "body": "Importe original al inicio del período cubierto por los extractos, sin aplicar filtros."
+      },
+      "closing": {
+        "title": "Saldo final",
+        "body": "Saldo original al cierre del extracto correspondiente; no se recalcula con los filtros ni se sustituye por cero si falta."
+      },
+      "coverage": {
+        "title": "Cobertura de extractos",
+        "body": "Advierte si el período no está completo o no se puede verificar la continuidad de los saldos."
+      },
+      "activity": {
+        "title": "Actividad del período",
+        "body": "Totales bancarios de los movimientos incluidos, no ingresos y gastos contables."
+      },
+      "count": {
+        "title": "Cantidad de movimientos",
+        "body": "Cuenta los movimientos incluidos en la consulta; el total corresponde a la cuenta y año cargados."
+      },
+      "incoming": {
+        "title": "Entradas",
+        "body": "Suma el dinero ingresado en los movimientos incluidos; no significa necesariamente ingresos contables."
+      },
+      "outgoing": {
+        "title": "Salidas",
+        "body": "Suma el dinero retirado en los movimientos incluidos; no significa necesariamente gastos deducibles."
+      },
+      "net": {
+        "title": "Diferencia",
+        "body": "Entradas menos salidas de los movimientos incluidos. No representa ganancia ni saldo bancario final."
+      },
+      "preparation": {
+        "title": "Preparación contable",
+        "body": "Los indicadores cuentan todos los movimientos de la cuenta y año cargados; no dependen de los filtros del listado."
+      },
+      "unclassified": {
+        "title": "Sin clasificación guardada",
+        "body": "Cantidad de movimientos sin clasificación guardada según los datos del sistema."
+      },
+      "pending": {
+        "title": "Pendientes de conciliación",
+        "body": "Movimientos cuyo estado de conciliación aún no está marcado como conciliado."
+      },
+      "reconciled": {
+        "title": "Conciliados",
+        "body": "Movimientos marcados como conciliados en el sistema."
+      },
+      "ignored": {
+        "title": "Ignorados",
+        "body": "Cuenta movimientos marcados como ignorados; no los elimina del extracto."
+      },
+      "unclassifiedQuick": {
+        "title": "Ver sin clasificación",
+        "body": "Restablece los demás filtros y muestra los movimientos sin clasificación guardada."
+      },
+      "pendingQuick": {
+        "title": "Ver pendientes",
+        "body": "Restablece los demás filtros y muestra movimientos sin conciliar."
+      },
+      "indicators": {
+        "title": "Indicadores",
+        "body": "Expande un resumen de cantidades, conciliación e importes destacados de los movimientos incluidos."
+      },
+      "creditCount": {
+        "title": "Cantidad de entradas",
+        "body": "Número de movimientos incluidos cuyo tipo es crédito."
+      },
+      "debitCount": {
+        "title": "Cantidad de salidas",
+        "body": "Número de movimientos incluidos cuyo tipo es débito."
+      },
+      "progress": {
+        "title": "Porcentaje conciliado",
+        "body": "Proporción de movimientos incluidos que figuran como conciliados."
+      },
+      "largestIn": {
+        "title": "Mayor entrada",
+        "body": "Mayor importe de un movimiento de entrada incluido en la consulta."
+      },
+      "largestOut": {
+        "title": "Mayor salida",
+        "body": "Mayor importe de un movimiento de salida incluido en la consulta."
+      },
+      "fees": {
+        "title": "Comisiones bancarias",
+        "body": "Presenta comisiones identificadas por la clasificación guardada; forman parte de las salidas. Sin identificación no se presume que sean cero."
+      },
+      "filters": {
+        "title": "Filtros",
+        "body": "Permiten limitar la consulta por fechas, meses, estado y clasificación, sin alterar los movimientos."
+      },
+      "from": {
+        "title": "Desde",
+        "body": "Fecha bancaria inicial incluida en la consulta."
+      },
+      "until": {
+        "title": "Hasta",
+        "body": "Fecha bancaria final incluida en la consulta."
+      },
+      "statusFilter": {
+        "title": "Estado de conciliación",
+        "body": "Filtra los movimientos por su estado de conciliación, sin cambiarlo."
+      },
+      "monthFilter": {
+        "title": "Meses",
+        "body": "Incluye únicamente los meses seleccionados, dentro del rango de fechas."
+      },
+      "incomeFilter": {
+        "title": "Clasificación de entradas",
+        "body": "Incluye las entradas con las clasificaciones seleccionadas; no asigna cuentas ni categorías."
+      },
+      "expenseFilter": {
+        "title": "Clasificación de salidas",
+        "body": "Incluye las salidas con las clasificaciones seleccionadas; no asigna cuentas ni categorías."
+      },
+      "reset": {
+        "title": "Restablecer filtros",
+        "body": "Vuelve a la consulta inicial de la cuenta y año seleccionados."
+      },
+      "movementsTable": {
+        "title": "Listado de movimientos",
+        "body": "Muestra las operaciones incluidas y sus datos guardados. Los encabezados permiten ordenar el listado."
+      },
+      "date": {
+        "title": "Fecha",
+        "body": "Fecha bancaria del movimiento, presentada según la configuración de la empresa."
+      },
+      "description": {
+        "title": "Descripción",
+        "body": "Texto del movimiento tal como figura en los datos importados."
+      },
+      "direction": {
+        "title": "Dirección",
+        "body": "Distingue crédito (entrada de dinero) de débito (salida de dinero), sin definir su tratamiento contable."
+      },
+      "amount": {
+        "title": "Importe",
+        "body": "Magnitud monetaria del movimiento; la columna Dirección indica si es una entrada o salida."
+      },
+      "category": {
+        "title": "Clasificación guardada",
+        "body": "Muestra la clasificación disponible en el sistema. Sin asignar indica que todavía no hay una guardada."
+      },
+      "status": {
+        "title": "Estado",
+        "body": "Indica si el movimiento está marcado como conciliado o permanece pendiente."
+      },
+      "more": {
+        "title": "Mostrar más",
+        "body": "Amplía el listado con más movimientos incluidos en la misma consulta."
+      },
+      "exports": {
+        "title": "Exportaciones",
+        "body": "Descarga archivos CSV para consulta externa; no crea asientos ni modifica los datos."
+      },
+      "exportRows": {
+        "title": "Exportar movimientos",
+        "body": "Descarga todos los movimientos incluidos por los filtros actuales, no solo las filas visibles en pantalla."
+      },
+      "exportMonths": {
+        "title": "Exportar resumen mensual",
+        "body": "Descarga el resumen de todo el año sin filtros, cuando los extractos están verificados. No es un informe contable oficial."
+      },
+      "categories": {
+        "title": "Clasificaciones",
+        "body": "Agrupa los movimientos incluidos por clasificación guardada y dirección."
+      },
+      "categoryShare": {
+        "title": "Participación de la clasificación",
+        "body": "Importe de la clasificación y porcentaje respecto del total incluido de su misma dirección."
+      },
+      "monthly": {
+        "title": "Resumen mensual",
+        "body": "Agrupa los importes filtrados por mes y conserva el saldo original informado por los extractos."
+      },
+      "month": {
+        "title": "Mes",
+        "body": "Mes del año seleccionado al que corresponde el resumen."
+      },
+      "closingDate": {
+        "title": "Fecha de cierre",
+        "body": "Fecha original de cierre del extracto utilizado para el saldo del mes."
+      },
+      "chartFlow": {
+        "title": "Entradas y salidas",
+        "body": "Compara por mes las entradas y salidas incluidas en la consulta."
+      },
+      "chartBalances": {
+        "title": "Saldos bancarios",
+        "body": "Traza los cierres originales de los últimos extractos de cada mes; los meses sin extracto quedan sin dato."
+      },
+      "chartCategories": {
+        "title": "Clasificaciones por importe",
+        "body": "Muestra la participación de cada clasificación dentro de su dirección, según los movimientos incluidos."
+      },
+      "chartNet": {
+        "title": "Diferencia mensual",
+        "body": "Muestra entradas menos salidas incluidas por mes; no equivale al resultado contable."
+      },
+      "chartTop": {
+        "title": "Evolución por clasificación",
+        "body": "Compara la evolución mensual de las clasificaciones con mayores importes de la consulta."
+      },
+      "chartAverage": {
+        "title": "Saldo promedio diario",
+        "body": "Se calcula con todos los movimientos y un saldo inicial comprobado; solo en meses completos, sin aplicar los filtros."
+      },
+      "chartReview": {
+        "title": "Estado de revisión",
+        "body": "Compara por mes cantidades de movimientos incluidos según su estado de conciliación."
+      },
+      "chartGroup": {
+        "overview": {
+          "title": "Vista general",
+          "body": "Compara entradas y salidas filtradas y saldos originales."
+        },
+        "categories": {
+          "title": "Clasificaciones",
+          "body": "Distribuye los importes incluidos por clasificación y dirección."
+        },
+        "difference": {
+          "title": "Diferencia",
+          "body": "Muestra el efecto neto de las entradas y salidas incluidas."
+        },
+        "trends": {
+          "title": "Evolución",
+          "body": "Compara por mes las clasificaciones de mayor importe."
+        },
+        "average": {
+          "title": "Saldo promedio",
+          "body": "Muestra promedios de saldo diario de meses completos y verificados, independientes de los filtros."
+        },
+        "review": {
+          "title": "Revisión",
+          "body": "Muestra cantidades de movimientos por conciliación."
+        }
+      }
+    },
+    "dashboard": {
+      "heading": {
+        "title": "Panel",
+        "body": "Resumen de la empresa activa: saldos contables, flujo, conciliación, movimientos recientes y accesos rápidos."
+      },
+      "error": {
+        "title": "Carga incompleta",
+        "body": "No se pudieron obtener los datos del Panel. Los valores de respaldo no representan una consulta exitosa."
+      },
+      "flowError": {
+        "title": "Flujo no disponible",
+        "body": "La consulta del flujo de caja falló. Podés reintentar sin cambiar ningún asiento."
+      },
+      "assets": {
+        "title": "Total de activos",
+        "body": "Suma histórica de los saldos registrados como activos, incluidos ajustes de movimientos conciliados sin asiento. No es solamente efectivo."
+      },
+      "liabilities": {
+        "title": "Total de pasivos",
+        "body": "Saldo histórico de las obligaciones registradas. Se muestra su magnitud, no necesariamente el importe a pagar hoy."
+      },
+      "revenue": {
+        "title": "Ingresos del período",
+        "body": "Ingresos contables del período fiscal vigente o, si no existe, del mes actual. No son todas las entradas bancarias."
+      },
+      "expenses": {
+        "title": "Gastos del período",
+        "body": "Gastos contables del período fiscal vigente o del mes actual cuando no hay uno configurado. No incluyen automáticamente toda salida bancaria."
+      },
+      "delta": {
+        "title": "Variación porcentual",
+        "body": "Compara con el valor de referencia anterior. Activos y pasivos se comparan con el inicio del período; ingresos y gastos con el período anterior. No se calcula si la referencia es cero."
+      },
+      "cashBalance": {
+        "title": "Saldo bancario",
+        "body": "Suma de los saldos registrados de las cuentas bancarias activas de esta empresa. Es distinto del total de activos."
+      },
+      "reconciled": {
+        "title": "Movimientos conciliados",
+        "body": "Cantidad de movimientos de la empresa marcados como conciliados; no equivale al número de asientos publicados."
+      },
+      "unreconciled": {
+        "title": "Movimientos sin conciliar",
+        "body": "Cantidad de movimientos bancarios de la empresa que todavía no están marcados como conciliados. No son reglas pendientes."
+      },
+      "posted": {
+        "title": "Asientos publicados",
+        "body": "Cantidad de asientos con estado publicado, del período fiscal vigente si existe; si no, de toda la empresa. Excluye borradores."
+      },
+      "flow": {
+        "title": "Flujo de caja",
+        "body": "Consolida asientos publicados y movimientos bancarios conciliados sin duplicar registros vinculados, para el período que usa el Panel."
+      },
+      "inflows": {
+        "title": "Entradas de fondos",
+        "body": "Importe total de entradas incluido en el flujo del período. No todas las entradas son ingresos contables."
+      },
+      "outflows": {
+        "title": "Salidas de fondos",
+        "body": "Importe total de salidas incluido en el flujo del período. No todas las salidas son gastos contables."
+      },
+      "netFlow": {
+        "title": "Flujo neto",
+        "body": "Diferencia entre entradas y salidas del flujo consolidado. No equivale a utilidad contable ni a saldo bancario."
+      },
+      "flowCount": {
+        "title": "Transacciones del flujo",
+        "body": "Número de registros incluidos en el flujo consolidado del período. No es el total de extractos importados."
+      },
+      "refreshFlow": {
+        "title": "Actualizar flujo",
+        "body": "Vuelve a consultar el flujo del período seleccionado. Consultar la ayuda no ejecuta esa actualización."
+      },
+      "exportFlow": {
+        "title": "Exportar flujo",
+        "body": "Descarga el flujo consolidado del período en CSV. Consultar la ayuda no descarga archivos."
+      },
+      "assistant": {
+        "title": "Asistente financiero",
+        "body": "Presenta los avisos disponibles de la empresa, como pendientes o desviaciones. No es una certificación contable ni ejecuta correcciones."
+      },
+      "insight": {
+        "title": "Aviso financiero",
+        "body": "Describe una situación detectada por el sistema y sus datos de contexto. Revisá el origen antes de decidir cómo actuar."
+      },
+      "severity": {
+        "title": "Nivel del aviso",
+        "body": "Indica si el aviso es informativo, de advertencia o crítico. No cambia el estado de la contabilidad."
+      },
+      "audit": {
+        "title": "Auditoría del flujo",
+        "body": "Permite revisar movimientos bancarios incluidos en el flujo que no están vinculados con un asiento. La tarjeta abre o cierra su detalle."
+      },
+      "auditPending": {
+        "title": "Candidatos pendientes",
+        "body": "Cantidad de movimientos del flujo que se presentan para revisar su posible vínculo con asientos. No es el total de movimientos sin conciliar."
+      },
+      "auditTable": {
+        "title": "Listado de auditoría",
+        "body": "Muestra fecha, descripción e importe de los candidatos pendientes, con acciones para revisar coincidencias."
+      },
+      "searchMatches": {
+        "title": "Buscar coincidencias",
+        "body": "Busca asientos con datos similares a este movimiento. Las coincidencias son propuestas, no vínculos confirmados."
+      },
+      "manualLink": {
+        "title": "Vinculación manual",
+        "body": "Abre la selección de un asiento para revisar y vincular el movimiento. La ayuda no realiza el vínculo."
+      },
+      "match": {
+        "title": "Coincidencia sugerida",
+        "body": "Muestra un asiento candidato y su similitud con el movimiento. Verificá los datos antes de vincularlo."
+      },
+      "confidence": {
+        "title": "Similitud",
+        "body": "Porcentaje de similitud estimado por la búsqueda. No es una certeza de que se trate de la misma operación."
+      },
+      "autoLink": {
+        "title": "Vincular coincidencia",
+        "body": "Vincula con la línea de asiento indicada. Esta acción altera la vinculación contable; el modo ayuda la bloquea."
+      },
+      "balanceChart": {
+        "title": "Saldos por tipo de cuenta",
+        "body": "Gráfico de magnitudes de saldos de activos, pasivos, patrimonio, ingresos y gastos. Las barras muestran valores absolutos."
+      },
+      "trendIncome": {"title":"Entradas mensuales","body":"La línea de entradas representa el total de movimientos positivos de cada mes; no todos son ingresos contables."},
+      "trendExpenses": {"title":"Salidas mensuales","body":"La línea de salidas representa la magnitud de los movimientos negativos por mes; no todos son gastos contables."},
+      "trendChart": {
+        "title": "Tendencia mensual",
+        "body": "Compara entradas y salidas de movimientos bancarios agrupadas por mes en los últimos doce meses; no equivale a un estado de resultados."
+      },
+      "recent": {
+        "title": "Movimientos recientes",
+        "body": "Hasta diez movimientos bancarios de la empresa, ordenados por fecha de más reciente a más antigua. No es un listado de asientos de diario."
+      },
+      "date": {
+        "title": "Fecha del movimiento",
+        "body": "Fecha contable del movimiento, presentada en el formato elegido por la empresa."
+      },
+      "description": {
+        "title": "Descripción del movimiento",
+        "body": "Texto registrado del extracto bancario. Ayuda a reconocer la operación, pero no confirma su significado contable."
+      },
+      "account": {
+        "title": "Cuenta contable",
+        "body": "Cuenta asignada al movimiento si existe. Su presencia no garantiza que el asiento esté publicado."
+      },
+      "amount": {
+        "title": "Importe del movimiento",
+        "body": "Valor del movimiento bancario: positivo para una entrada, negativo para una salida."
+      },
+      "status": {
+        "title": "Estado de conciliación",
+        "body": "Indica si el movimiento está marcado como conciliado. No indica por sí solo una aprobación del contador."
+      },
+      "banks": {
+        "title": "Cuentas bancarias",
+        "body": "Lista de cuentas bancarias activas de la empresa y sus saldos registrados."
+      },
+      "bankAccount": {
+        "title": "Cuenta bancaria",
+        "body": "Nombre de la cuenta, institución bancaria y saldo registrado. No es una consulta en vivo al banco."
+      },
+      "quickActions": {
+        "title": "Acciones rápidas",
+        "body": "Accesos a las pantallas de diario, bancos y reportes. No ejecutan una operación financiera por el solo hecho de consultarlos en ayuda."
+      },
+      "newEntry": {
+        "title": "Nuevo asiento",
+        "body": "Abre la pantalla del diario para trabajar con asientos. Consultar la ayuda no crea un asiento."
+      },
+      "import": {
+        "title": "Importar extracto",
+        "body": "Lleva a la pantalla de bancos desde donde se puede cargar un extracto. La ayuda no importa movimientos."
+      },
+      "reports": {
+        "title": "Reportes",
+        "body": "Abre el módulo de reportes para consultar información contable. La ayuda no genera ni publica reportes."
+      },
+      "periodAlert": {
+        "title": "Vencimiento de período",
+        "body": "Advierte sobre períodos fiscales no bloqueados que finalizan en los próximos treinta días. Consultar este aviso no cierra ningún período."
+      }
+    },
+    "rules": {
+      "heading": {
+        "title": "Reglas Bancarias",
+        "body": "Administrá los criterios que reconocen movimientos y proponen o asignan cuentas contables. Una regla no es un asiento."
+      },
+      "description": {
+        "title": "Finalidad de esta pantalla",
+        "body": "Reduce la clasificación repetitiva. Las decisiones y aplicaciones dependen de las condiciones y confirmaciones correspondientes."
+      },
+      "analyze": {
+        "title": "Analizar extracto",
+        "body": "Agrupa los movimientos de los extractos seleccionados por entidad y muestra los asignados, coincidencias y pendientes. Analizar no guarda clasificaciones ni genera asientos."
+      },
+      "apply": {
+        "title": "Aplicar todas",
+        "body": "Revisa las coincidencias de las reglas activas. La vista previa y la confirmación determinan el alcance antes de aplicar cambios."
+      },
+      "create": {
+        "title": "Nueva regla",
+        "body": "Abre el formulario para definir la condición, dirección y cuenta contable. Crear una regla no aplica automáticamente el historial."
+      },
+      "selectAll": {
+        "title": "Seleccionar todas las reglas",
+        "body": "Marca o desmarca las reglas del listado para una acción en conjunto. Seleccionar no las aplica ni las elimina."
+      },
+      "selectOne": {
+        "title": "Seleccionar regla",
+        "body": "Marca esta regla para operar en conjunto. No modifica su condición ni cuenta."
+      },
+      "bulkActivate": {
+        "title": "Activar seleccionadas",
+        "body": "Prepara la activación de las reglas inactivas marcadas. No aplica el historial por sí solo."
+      },
+      "bulkDeactivate": {
+        "title": "Desactivar seleccionadas",
+        "body": "Prepara la desactivación de las reglas marcadas. Se conservan sus condiciones."
+      },
+      "bulkDelete": {
+        "title": "Eliminar seleccionadas",
+        "body": "Solicita confirmación antes de eliminar las reglas marcadas. No es una operación de ayuda ni se ejecuta aquí."
+      },
+      "table": {
+        "title": "Listado de reglas",
+        "body": "Una fila por regla guardada. Incluye condición, cuenta de destino, estado y coincidencias. Las columnas ordenables permiten organizar la vista sin cambiar datos."
+      },
+      "row": {
+        "title": "Regla bancaria",
+        "body": "Esta es una regla guardada. Sus criterios, cuenta y estado se detallan a continuación. La coincidencia no implica necesariamente contabilización."
+      },
+      "name": {
+        "title": "Nombre de la regla",
+        "body": "Identifica la regla. Un mismo grupo de movimientos puede necesitar varias reglas si existen condiciones diferentes."
+      },
+      "condition": {
+        "title": "Condición de la regla",
+        "body": "Criterio configurado para reconocer movimientos, por ejemplo texto, dirección o importe. No debe confundirse con la cuenta de destino."
+      },
+      "account": {
+        "title": "Cuenta de destino",
+        "body": "Cuenta contable configurada para esta regla. La asignación depende de la dirección y condiciones; no acredita por sí sola la existencia de un asiento."
+      },
+      "status": {
+        "title": "Estado de la regla",
+        "body": "Activa: puede participar en la evaluación. Inactiva: permanece guardada sin participar mientras esté deshabilitada."
+      },
+      "matches": {
+        "title": "Auto-coincidencias",
+        "body": "Cantidad de coincidencias nuevas que indica el listado con los datos actuales. No es la cantidad histórica procesada ni el número de asientos."
+      },
+      "actions": {
+        "title": "Acciones de regla",
+        "body": "Controles para editar la regla o solicitar su eliminación. Consultarlos en modo ayuda no ejecuta acciones."
+      },
+      "edit": {
+        "title": "Editar regla",
+        "body": "Abre la edición de esta regla para revisar los datos modificables. No cambia nada hasta confirmar el guardado."
+      },
+      "delete": {
+        "title": "Eliminar regla",
+        "body": "Solicita confirmación para eliminar la regla. No equivale a deshacer asientos o movimientos contabilizados."
+      },
+      "empty": {
+        "title": "Sin reglas",
+        "body": "No hay reglas guardadas para esta empresa. Podés preparar una desde Nueva regla o analizar extractos."
+      },
+      "recent": {
+        "title": "Aplicaciones recientes",
+        "body": "Historial de aplicaciones de reglas. Cada fila registra cuándo y cuántos movimientos se procesaron; deshacer está sujeto a las protecciones del sistema."
+      },
+      "recentRule": {
+        "title": "Regla aplicada",
+        "body": "Identifica la regla asociada a esta aplicación del historial."
+      },
+      "when": {
+        "title": "Cuándo",
+        "body": "Fecha y hora en que se registró la aplicación. Su presentación respeta la preferencia de la empresa."
+      },
+      "movements": {
+        "title": "Movimientos",
+        "body": "Cantidad de movimientos procesados en esa aplicación; no es la cantidad de reglas."
+      },
+      "undo": {
+        "title": "Deshacer aplicación",
+        "body": "Solicita confirmación para revertir una aplicación cuando sus movimientos lo permiten. Las operaciones conciliadas están protegidas."
+      },
+      "conflicts": {
+        "title": "Conflictos de reglas",
+        "body": "Muestra coincidencias incompatibles que requieren revisión. No se decide automáticamente cuál regla conservar."
+      },
+      "keep": {
+        "title": "Conservar regla activa",
+        "body": "Permite revisar qué regla conservar activa ante un conflicto. No se ejecuta durante la ayuda."
+      },
+      "analysis": {
+        "title": "Análisis de extractos",
+        "body": "Vista de revisión de los extractos elegidos. No guarda clasificaciones ni genera asientos al abrirse."
+      },
+      "analysisBack": {
+        "title": "Volver a reglas",
+        "body": "Regresa al listado de reglas sin aplicar movimientos automáticamente."
+      },
+      "scope": {
+        "title": "Seleccionar extractos",
+        "body": "Define qué extractos se revisarán. Elegirlos no altera el contenido del banco."
+      },
+      "bankBalances": {
+        "title": "Saldos del extracto",
+        "body": "Muestra saldos de apertura y cierre de los extractos elegidos; no son asientos contables nuevos."
+      },
+      "groupSummary": {
+        "title": "Resumen de grupos",
+        "body": "Diferencia reglas guardadas, grupos cubiertos, grupos pendientes y movimientos con cuenta asignada. No son la misma unidad."
+      },
+      "groupsPending": {
+        "title": "Grupos pendientes",
+        "body": "Grupos del análisis que tienen movimientos o conflictos sin resolver. No indica cuántas reglas hay que crear."
+      },
+      "groupCoverage": {
+        "title": "Grupos cubiertos",
+        "body": "Grupos sin pendientes de cobertura detectados. No significa que todos los movimientos estén contabilizados."
+      },
+      "rulesSaved": {
+        "title": "Reglas guardadas",
+        "body": "Número de reglas existentes en la empresa, activas e inactivas. Varias pueden corresponder al mismo grupo."
+      },
+      "assigned": {
+        "title": "Movimientos asignados",
+        "body": "Movimientos que ya tienen cuenta contable guardada. No implica por sí solo conciliación o contabilización."
+      },
+      "pendingReview": {
+        "title": "Pendientes de revisión",
+        "body": "Cantidad de movimientos que aún requieren revisión en el análisis. No representa el número de grupos ni de reglas."
+      },
+      "entity": {
+        "title": "Grupo de movimientos",
+        "body": "Movimientos agrupados por la entidad reconocida. Revisalos en conjunto o por separado cuando el concepto difiere."
+      },
+      "relation": {
+        "title": "Relación con la empresa",
+        "body": "Permite aclarar qué relación tiene la entidad con la empresa, sin asumir su significado contable."
+      },
+      "suggestAccount": {
+        "title": "Sugerir cuentas",
+        "body": "Solicita orientación de cuentas según la información revisada. No confirma una asignación por sí sola."
+      },
+      "selectGroupMovements": {
+        "title": "Seleccionar grupo",
+        "body": "Marca los movimientos visibles de este grupo para revisarlos en conjunto. No los clasifica ni contabiliza."
+      },
+      "selectMovement": {
+        "title": "Seleccionar movimiento",
+        "body": "Incluye esta fila en la revisión actual. Marcarla no guarda una asignación ni crea asientos."
+      },
+      "savedMovements": {
+        "title": "Asignaciones guardadas",
+        "body": "Expande o pliega el detalle de los movimientos ya asignados sin modificar sus cuentas."
+      },
+      "suggestRule": {
+        "title": "Sugerir regla",
+        "body": "Prepara una propuesta basada en los movimientos seleccionados. No ejecuta una regla automáticamente."
+      },
+      "transaction": {
+        "title": "Movimiento de extracto",
+        "body": "Muestra fecha, descripción, importe y cuenta del movimiento para revisarlo. No es un asiento de diario por sí solo."
+      },
+      "assign": {
+        "title": "Asignar cuenta",
+        "body": "Selecciona o prepara la cuenta para este movimiento según el flujo de revisión. Consultar este botón no guarda ni contabiliza."
+      },
+      "form": {
+        "title": "Formulario de regla",
+        "body": "Permite configurar los criterios y destino antes de guardar. No aplica movimientos al historial automáticamente."
+      },
+      "formName": {
+        "title": "Nombre",
+        "body": "Nombre descriptivo que permite reconocer la regla."
+      },
+      "formType": {
+        "title": "Tipo de condición",
+        "body": "Define cómo se compara el valor con el movimiento, por ejemplo si la descripción contiene un texto o el importe coincide."
+      },
+      "formValue": {
+        "title": "Valor de condición",
+        "body": "Dato que la regla debe buscar o comparar según el tipo indicado."
+      },
+      "direction": {
+        "title": "Dirección",
+        "body": "Limita la regla a entradas, salidas o ambas, según la configuración. El signo del movimiento no define por sí solo su tratamiento contable."
+      },
+      "formAccount": {
+        "title": "Cuenta de destino",
+        "body": "Elegí la cuenta correspondiente a la dirección del movimiento. Solo se guardará al confirmar el formulario."
+      },
+      "priority": {
+        "title": "Prioridad",
+        "body": "Valor utilizado por el motor junto con la especificidad y calidad de coincidencia para ordenar las reglas."
+      },
+      "preview": {
+        "title": "Vista previa",
+        "body": "Muestra el resultado previsto de los criterios antes de guardar o aplicar. No crea asientos por sí misma."
+      },
+      "save": {
+        "title": "Guardar regla",
+        "body": "Confirma los cambios configurados de la regla. No aplica automáticamente todos los movimientos históricos."
+      },
+      "cancel": {
+        "title": "Cancelar",
+        "body": "Cierra la operación sin confirmar los cambios pendientes."
+      },
+      "confirmation": {
+        "title": "Confirmación",
+        "body": "Muestra el alcance y las consecuencias de la operación. No se ejecuta hasta confirmar fuera de la ayuda."
+      }
+    }
+  },
   workflow: {
     title: 'Flujo Contable de la Empresa',
     menuTitle: 'Flujo Contable',
@@ -2121,7 +4274,7 @@ const es = {
     loading: 'Cargando ciclo de trabajo...',
     step: 'Paso {num}',
     initialSetup: '1. Configuración Inicial',
-    recordTransactions: '2. Registro y Clasif.',
+    recordTransactions: '2. Registro y clasificación',
     reconciliationJournal: '3. Conciliación y Libros',
     reportsClose: '4. Reportes y Cierre',
 
@@ -2131,7 +4284,7 @@ const es = {
     banksDesc: 'Bancos y tarjetas vinculados',
     importTitle: 'Importar Extracto',
     importDesc: 'Cargar transacciones bancarias',
-    rulesTitle: 'Reglas de Clasif.',
+    rulesTitle: 'Reglas de clasificación',
     rulesDesc: 'Automatizar categorización',
     reconciliationTitle: 'Conciliación',
     reconciliationDesc: 'Emparejar banco y sistema',
@@ -2144,6 +4297,17 @@ const es = {
     nextStep: 'Siguiente paso',
     locked: 'Bloqueado',
     ready: 'Listos',
+    pendingCount: '{count} pend.',
+    groupsPending: '{count} grupos pendientes',
+    groupsProgress: '{count} de {total} grupos cubiertos',
+    summaryUnknown: 'Sin resumen',
+    unreconciledCount: '{count} sin conc.',
+    unpostedMovements: '{count} mov. sin asiento publ.',
+    pendingEntries: '{count} borradores/revisión',
+    partial: 'Parciales',
+    rulesProgress: '{count}/{total} mov. asignados',
+    reconciliationProgress: '{count}/{total} conciliados',
+    journalProgress: '{count}/{total} mov. contabilizados',
     accountsCount: '{count} cuentas',
     banksCount: '{count} bancos',
     txsCount: '{count} txs',

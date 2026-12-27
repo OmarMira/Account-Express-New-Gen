@@ -89,48 +89,48 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <CardTitle>{t('reports.transactionListing')}</CardTitle>
+              <CardTitle data-context-help="reports.transactions">{t('reports.transactionListing')}</CardTitle>
               <CardDescription><CompanyDate value={startDate} /> — <CompanyDate value={endDate} /></CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => handleExport('csv')}>
+              <Button variant="outline" size="sm" data-context-help="reports.csv" onClick={() => handleExport('csv')}>
                 <Download className="size-4 mr-1" /> CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('pdf')}>
+              <Button variant="outline" size="sm" data-context-help="reports.pdf" onClick={() => handleExport('pdf')}>
                 <Download className="size-4 mr-1" /> PDF
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2 rounded-md border p-3">
+          <div data-context-help="reports.handoff" className="space-y-2 rounded-md border p-3">
             <p className="text-sm font-medium">{t('reports.accountantHandoff')}</p>
             <p className="text-xs text-muted-foreground">{t('reports.accountantScope')}</p>
-            <label className="flex items-center gap-2 text-xs">
+            <label data-context-help="reports.descriptions" className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={includeDescriptions} onChange={event => setIncludeDescriptions(event.target.checked)} />
               {t('reports.accountantDescriptions')}
             </label>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={!companyId || !startDate || !endDate}
-                onClick={() => handleExport('csv', 'accountant_handoff')}>{t('reports.accountantCsv')}</Button>
+                data-context-help="reports.handoffCsv" onClick={() => handleExport('csv', 'accountant_handoff')}>{t('reports.accountantCsv')}</Button>
               <Button variant="outline" size="sm" disabled={!companyId || !startDate || !endDate}
-                onClick={() => handleExport('pdf', 'accountant_handoff')}>{t('reports.accountantPrint')}</Button>
+                data-context-help="reports.handoffPdf" onClick={() => handleExport('pdf', 'accountant_handoff')}>{t('reports.accountantPrint')}</Button>
             </div>
           </div>
           {/* Filters */}
           <div className="flex flex-wrap gap-3">
-            <div className="flex items-center gap-2">
+            <div data-context-help="journal.from" className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.from')}</Label>
               <CompanyDateInput value={startDate} onValueChange={dateValue => { setStartDate(dateValue); setPage(1); }} className="w-36" />
             </div>
-            <div className="flex items-center gap-2">
+            <div data-context-help="journal.to" className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.to')}</Label>
               <CompanyDateInput value={endDate} onValueChange={dateValue => { setEndDate(dateValue); setPage(1); }} className="w-36" />
             </div>
             <div className="flex items-center gap-2">
               <Label className="text-sm">{t('reports.glAccountFilter')}</Label>
               <Select value={glAccountId} onValueChange={(v) => { setGlAccountId(v === '__all__' ? '' : v); setPage(1); }}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger data-context-help="movements.account" className="w-48">
                   <SelectValue placeholder={t('reports.allAccounts')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -143,7 +143,7 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
                 </SelectContent>
               </Select>
             </div>
-            <Button variant="outline" size="sm" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
+            <Button variant="outline" size="sm" data-context-help="reports.refresh" onClick={() => setRefreshKey((k) => k + 1)} disabled={loading}>
               <RefreshCw className={`size-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
               {t('common.refresh')}
             </Button>
@@ -159,25 +159,25 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <SortableTableHead className="w-[100px]" column="date" first="desc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.date')} />
-                    <SortableTableHead className="w-[100px]" column="reference" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.reference')} />
-                    <SortableTableHead column="description" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.description')} />
-                    <TableHead className="w-[100px]">{t('accounts.accountCode')}</TableHead>
-                    <TableHead className="hidden lg:table-cell">{t('accounts.accountName')}</TableHead>
-                    <TableHead className="text-right w-[110px]">{t('accounts.debit')}</TableHead>
-                    <TableHead className="text-right w-[110px]">{t('accounts.credit')}</TableHead>
+                    <SortableTableHead className="w-[100px]" helpKey="journal.date" column="date" first="desc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.date')} />
+                    <SortableTableHead className="w-[100px]" helpKey="journal.reference" column="reference" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.reference')} />
+                    <SortableTableHead helpKey="journal.description" column="description" first="asc" sort={entrySort.sort} toggle={toggleEntrySort} label={t('common.description')} />
+                    <TableHead data-context-help="accounts.code" className="w-[100px]">{t('accounts.accountCode')}</TableHead>
+                    <TableHead data-context-help="accounts.name" className="hidden lg:table-cell">{t('accounts.accountName')}</TableHead>
+                    <TableHead data-context-help="journal.debit" className="text-right w-[110px]">{t('accounts.debit')}</TableHead>
+                    <TableHead data-context-help="journal.credit" className="text-right w-[110px]">{t('accounts.credit')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {flatRows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="whitespace-nowrap"><CompanyDate value={row.entryDate} /></TableCell>
-                      <TableCell className="font-mono text-muted-foreground">{row.entryRef || '—'}</TableCell>
-                      <TableCell className="max-w-[200px] truncate">{row.entryDesc}</TableCell>
-                      <TableCell className="font-mono text-primary-text">{row.accountCode}</TableCell>
-                      <TableCell className="hidden lg:table-cell max-w-[180px] truncate">{row.accountName}</TableCell>
-                      <TableCell className="text-right font-mono">{row.debit > 0 ? formatCurrency(row.debit) : ''}</TableCell>
-                      <TableCell className="text-right font-mono">{row.credit > 0 ? formatCurrency(row.credit) : ''}</TableCell>
+                    <TableRow data-context-help="reports.transactions" key={row.id}>
+                      <TableCell data-context-help="journal.date" className="whitespace-nowrap"><CompanyDate value={row.entryDate} /></TableCell>
+                      <TableCell data-context-help="journal.reference" className="font-mono text-muted-foreground">{row.entryRef || '—'}</TableCell>
+                      <TableCell data-context-help="journal.description" data-context-help-detail={row.entryDesc} className="max-w-[200px] truncate">{row.entryDesc}</TableCell>
+                      <TableCell data-context-help="accounts.code" className="font-mono text-primary-text">{row.accountCode}</TableCell>
+                      <TableCell data-context-help="accounts.name" className="hidden lg:table-cell max-w-[180px] truncate">{row.accountName}</TableCell>
+                      <TableCell data-context-help="journal.debit" className="text-right font-mono">{row.debit > 0 ? formatCurrency(row.debit) : ''}</TableCell>
+                      <TableCell data-context-help="journal.credit" className="text-right font-mono">{row.credit > 0 ? formatCurrency(row.credit) : ''}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -198,11 +198,11 @@ export function TransactionListingTab({ companyId }: { companyId?: string }) {
                 {Math.min(data.pagination.page * data.pagination.limit, data.pagination.totalCount)} {t('reports.of')} {data.pagination.totalCount}
               </span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+                <Button variant="outline" size="sm" disabled={page <= 1} data-context-help="reports.prev" onClick={() => setPage((p) => p - 1)}>
                   {t('common.previous')}
                 </Button>
                 <span className="px-3 py-1">{t('reports.page')} {page} {t('reports.of')} {data.pagination.totalPages}</span>
-                <Button variant="outline" size="sm" disabled={page >= data.pagination.totalPages} onClick={() => setPage((p) => p + 1)}>
+                <Button variant="outline" size="sm" disabled={page >= data.pagination.totalPages} data-context-help="reports.next" onClick={() => setPage((p) => p + 1)}>
                   {t('common.next')}
                 </Button>
               </div>

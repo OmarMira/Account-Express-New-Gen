@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 import { ReconciliationPage } from '@/components/spa/ReconciliationPage';
 import { useLanguageStore } from '@/store/language-store';
 import { toast } from 'sonner';
@@ -37,12 +38,29 @@ beforeEach(() => {
   });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-async function openPage() {
-  const result = render(<ReconciliationPage />);
+async function openPage(help = false) {
+  const result = render(help ? <ContextualHelpProvider available scope="reconcile"><HelpNavButton/><ReconciliationPage/></ContextualHelpProvider> : <ReconciliationPage />);
   await screen.findByRole('button', { name: /Exportar|Export/ });
   await waitFor(() => expect(result.container.querySelector('#createJE')).not.toBeNull());
   return result;
 }
+it('F1 explains balances and prevents reconciliation controls from changing state', async () => {
+  vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  await openPage(true);
+  const calls = fetchMock.mock.calls.length;
+  const toggle = screen.getByRole('switch',{name:'Crear Asientos Contables'});
+  fireEvent.keyDown(window,{key:'F1'});
+  fireEvent.click(document.querySelector('[data-context-help="reconcile.statementBalance"]')!);
+  expect(screen.getByTestId('context-help-popover').textContent).toContain('Saldo original');
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(document.querySelector('[data-context-help="reconcile.adjust"]')!);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(fetchMock.mock.calls.length).toBe(calls);
+  fireEvent.keyDown(window,{key:'Escape'});
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+});
 it('shows the statement period, opening and pending preparation independently of import date', async () => {
   await openPage();
   const context = screen.getByRole('region', { name: 'Información bancaria para revisión contable' });

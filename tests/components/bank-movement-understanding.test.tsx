@@ -4,6 +4,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EconomicMovementPanel } from '@/components/spa/banks/EconomicMovementPanel';
+import { ContextualHelpProvider, HelpNavButton } from '@/components/app/ContextualHelp';
 import { BankDetailView } from '@/components/spa/banks/BankDetailView';
 import { BanksPage } from '@/components/spa/BanksPage';
 import { useAuthStore } from '@/store/auth-store';
@@ -72,6 +73,22 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useAuthStore.setState({ user: null, activeCompany: null }); });
 
+it('F1 explains details without starting movement analysis or reclassification', () => {
+  const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  const edit = vi.fn(), reclassify = vi.fn();
+  try {
+    render(<ContextualHelpProvider available scope="banks"><HelpNavButton/><BankDetailView {...detail} onEdit={edit} onReclassify={reclassify}/></ContextualHelpProvider>);
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(screen.getByTestId('reclassify-btn-tx-1'));
+    expect(screen.getByTestId('context-help-popover')).toHaveTextContent('Reclasificar');
+    open();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(reclassify).not.toHaveBeenCalled();
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(screen.getByTestId('reclassify-btn-tx-1'));
+    expect(reclassify).toHaveBeenCalledOnce();
+  } finally { cleanup(); rect.mockRestore(); }
+});
 it('delivers exactly what was received and presents only the selected visible alternative, without changing reclassification', async () => {
   fetchMock.mockResolvedValueOnce(json(prepared())).mockResolvedValueOnce(ok('DELIVERED', ['z-first', 'a-second']))
     .mockImplementationOnce(async () => {

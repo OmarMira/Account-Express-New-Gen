@@ -19,6 +19,7 @@ vi.mock('@/lib/db', () => ({
     user: { findUnique: mockDbUserFindUnique },
     company: { findUnique: mockDbCompanyFindUnique },
     companyMember: { findUnique: mockDbCompanyMemberFindUnique },
+    $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
     glAccount: { count: mockDbCount },
     bankAccount: { count: mockDbCount },
     bankTransaction: { count: mockDbCount },

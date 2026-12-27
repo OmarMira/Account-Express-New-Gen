@@ -30,6 +30,7 @@ import { SidebarNav } from '@/components/app/SidebarNav';
 import { DesktopSidebar } from '@/components/app/DesktopSidebar';
 import { PlaceholderView } from '@/components/app/PlaceholderView';
 import { ViewErrorBoundary } from '@/components/app/ViewErrorBoundary';
+import { ContextualHelpProvider } from '@/components/app/ContextualHelp';
 import { navItems, settingsItem } from '@/lib/constants/app-navigation';
 
 
@@ -104,6 +105,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
   }
 
   return (
+    <ContextualHelpProvider available={(pathname === '/accounts' || (pathname === '/' && ['bank-rules', 'dashboard', 'financial-dashboard', 'entity-management', 'users', 'company-structure', 'workflow', 'settings', 'export', 'reports', 'movement-summary', 'reconciliation', 'import', 'banks', 'journal'].includes(currentView))) && !!activeCompany && !isProcessing} scope={`${pathname}:${currentView}:${activeCompany?.id ?? ''}:${isProcessing}`}>
     <div className="flex h-screen overflow-hidden bg-background">
       {/* S11 — keyboard and screen-reader users land on the shell chrome first;
           the skip link jumps straight into the view content. */}
@@ -167,7 +169,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="lg:hidden"
+                className="lg:hidden" data-context-help="menu"
                 aria-label="Abrir menú de navegación"
               >
                 <Menu aria-hidden="true" className="size-5" />
@@ -193,14 +195,14 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
 
           {/* Company badge */}
           {activeCompany && (
-            <div className="hidden md:flex items-center gap-2 rounded-md border px-2.5 py-1">
+            <div data-context-help="company" className="hidden md:flex items-center gap-2 rounded-md border px-2.5 py-1">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-success-text">
                 {t('common.companyActive')}
               </span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
-                    onClick={handleOpenCompanyStructure}
+                    data-context-help="company" onClick={handleOpenCompanyStructure}
                     className="text-sm font-medium truncate max-w-[140px] hover:text-primary transition-colors"
                     aria-label={`${activeCompany.legalName}: ${t('common.viewCompanyStructureDetail')}`}
                   >
@@ -218,7 +220,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button
-                      onClick={handleChangeCompany}
+                      data-context-help="changeCompany" onClick={handleChangeCompany}
                       className="text-xs text-primary hover:underline font-medium"
                       aria-label={`${t('common.change')}: ${t('common.changeCompanyHint')}`}
                     >
@@ -229,7 +231,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                 </Tooltip>
               ) : (
                 <button
-                  onClick={handleChangeCompany}
+                  data-context-help="changeCompany" onClick={handleChangeCompany}
                   className="text-xs text-primary hover:underline font-medium"
                 >
                   {t('common.change')}
@@ -241,7 +243,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
           <div className="flex-1" />
 
           {/* AES Encryption Badge */}
-          <div className="hidden lg:flex items-center gap-1.5 rounded-md border px-2.5 py-1">
+          <div data-context-help="aes" className="hidden lg:flex items-center gap-1.5 rounded-md border px-2.5 py-1">
             <ShieldCheck aria-hidden="true" className="size-3.5 text-success-text" />
             <span className="text-[11px] font-medium text-muted-foreground">AES</span>
           </div>
@@ -260,7 +262,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
                       variant="ghost"
                       size="icon"
                       className="rounded-full"
-                      aria-label={`${t('common.userMenu')}: ${t('common.accountMenuHint')}`}
+                      data-context-help="user" aria-label={`${t('common.userMenu')}: ${t('common.accountMenuHint')}`}
                     >
                   <Avatar className="size-7">
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
@@ -312,6 +314,7 @@ export function AppShell({ children }: { children?: React.ReactNode }) {
         </main>
       </div>
     </div>
+    </ContextualHelpProvider>
   );
 }
 

@@ -126,7 +126,7 @@ export function ImportDropZone({
             : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50',
         uploading && 'pointer-events-none opacity-60',
       )}
-      onDragOver={handleDragOver}
+      data-context-help="imports.drop" onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={(e) => {
@@ -156,6 +156,7 @@ export function ImportDropZone({
             {files.map((file, idx) => (
               <div
                 key={idx}
+                data-context-help="imports.file" data-context-help-detail={file.name + " · " + formatFileSize(file.size)}
                 className="flex items-center justify-between p-2 rounded-lg border bg-background text-left"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -173,7 +174,7 @@ export function ImportDropZone({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8 text-muted-foreground hover:text-red-600 shrink-0"
+                    data-context-help="imports.remove" className="size-8 text-muted-foreground hover:text-red-600 shrink-0"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleRemove(idx);
@@ -189,7 +190,7 @@ export function ImportDropZone({
             <Button
               variant="ghost"
               size="sm"
-              className="text-muted-foreground hover:text-red-600"
+              data-context-help="imports.clear" className="text-muted-foreground hover:text-red-600"
               onClick={(e) => {
                 e.stopPropagation();
                 handleClear();

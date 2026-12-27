@@ -50,8 +50,8 @@ export function CompanyDateFormatSetting({ companyId, initialValue, canEdit, onS
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="company-date-format">{t('settings.dateFormat')}</Label>
-          <select id="company-date-format" className="h-9 rounded-md border bg-background px-3 text-sm"
+          <Label data-context-help="settings.dateFormat" htmlFor="company-date-format">{t('settings.dateFormat')}</Label>
+          <select data-context-help="settings.dateFormat" id="company-date-format" className="h-9 rounded-md border bg-background px-3 text-sm"
             value={draft} disabled={!canEdit || saving} onChange={(event) => {
               if (isCompanyDateFormat(event.target.value)) setDraft(event.target.value);
             }}>
@@ -60,7 +60,7 @@ export function CompanyDateFormatSetting({ companyId, initialValue, canEdit, onS
             ))}
           </select>
         </div>
-        {canEdit && <Button type="button" onClick={save} disabled={saving || draft === saved}>
+        {canEdit && <Button type="button" data-context-help="settings.dateFormat" onClick={save} disabled={saving || draft === saved}>
           {saving ? t('settings.saving') : t('common.save')}
         </Button>}
       </CardContent>

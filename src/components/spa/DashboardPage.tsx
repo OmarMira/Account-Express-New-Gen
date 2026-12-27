@@ -190,11 +190,11 @@ export function DashboardPage() {
         className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">{t('dashboard.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t('dashboard.overview')}</p>
+          <h2 data-context-help="dashboard.heading" className="text-2xl font-bold tracking-tight">{t('dashboard.title')}</h2>
+          <p data-context-help="dashboard.heading" className="text-sm text-muted-foreground">{t('dashboard.overview')}</p>
         </div>
         {error && !loading && (
-          <Badge variant="secondary" className="w-fit gap-1 text-warning border-warning/40">
+          <Badge data-context-help="dashboard.error" variant="secondary" className="w-fit gap-1 text-warning border-warning/40">
             <AlertTriangle className="size-3" />
             {t('common.warning')} — {t('dashboard.loadError')}
           </Badge>
@@ -204,7 +204,7 @@ export function DashboardPage() {
       {/* ── Top Cards Row ── */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title={t('dashboard.totalAssets')}
+          helpKey="dashboard.assets" title={t('dashboard.totalAssets')}
           value={formatCurrency(d.totalAssets)}
           icon={<TrendingUp className="size-5 text-success-text" />}
           iconBg="bg-success/15"
@@ -213,7 +213,7 @@ export function DashboardPage() {
           loading={loading}
         />
         <StatCard
-          title={t('dashboard.totalLiabilities')}
+          helpKey="dashboard.liabilities" title={t('dashboard.totalLiabilities')}
           value={formatCurrency(Math.abs(d.totalLiabilities))}
           icon={<TrendingDown className="size-5 text-warning" />}
           iconBg="bg-warning/15"
@@ -222,7 +222,7 @@ export function DashboardPage() {
           loading={loading}
         />
         <StatCard
-          title={t('dashboard.currentRevenue')}
+          helpKey="dashboard.revenue" title={t('dashboard.currentRevenue')}
           value={formatCurrency(d.periodRevenue)}
           icon={<ArrowUpRight className="size-5 text-primary-text" />}
           iconBg="bg-primary/15"
@@ -231,7 +231,7 @@ export function DashboardPage() {
           loading={loading}
         />
         <StatCard
-          title={t('dashboard.currentExpenses')}
+          helpKey="dashboard.expenses" title={t('dashboard.currentExpenses')}
           value={formatCurrency(Math.abs(d.periodExpenses))}
           icon={<ArrowDownRight className="size-5 text-rose-700" />}
           iconBg="bg-rose-100 dark:bg-rose-950"
@@ -253,13 +253,13 @@ export function DashboardPage() {
         <FlowErrorBoundary>
           {flowIsError && !flowData ? (
             <Card>
-              <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+              <CardContent data-context-help="dashboard.flowError" className="flex flex-col items-center gap-3 py-8 text-center">
                 <AlertCircle className="size-8 text-destructive" aria-hidden="true" />
                 <p className="text-sm font-medium">{t('dashboard.flowLoadError')}</p>
                 {flowError?.code && (
                   <p className="text-xs text-muted-foreground">{flowError.code}</p>
                 )}
-                <Button variant="outline" onClick={() => refetchFlow()}>
+                <Button data-context-help="dashboard.refreshFlow" variant="outline" onClick={() => refetchFlow()}>
                   {t('common.retry')}
                 </Button>
               </CardContent>
@@ -303,7 +303,7 @@ export function DashboardPage() {
       {d.upcomingPeriodEnds.length > 0 && (
         <motion.div variants={itemVariants}>
           <UtcEducationalModal>
-            <div className="flex items-center gap-3 rounded-lg border border-warning/40 bg-warning/15 p-4 cursor-pointer hover:bg-warning/25 transition-all select-none hover:shadow-sm">
+            <div data-context-help="dashboard.periodAlert" className="flex items-center gap-3 rounded-lg border border-warning/40 bg-warning/15 p-4 cursor-pointer hover:bg-warning/25 transition-all select-none hover:shadow-sm">
               <AlertTriangle className="size-5 shrink-0 text-warning" />
               <div className="flex-1 text-sm flex items-center justify-between gap-4">
                 <span className="font-medium text-warning">

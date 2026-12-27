@@ -44,7 +44,7 @@ export function JournalFilters({
       <div className="relative flex-1 max-w-sm">
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
         <Input
-          placeholder={`${t('common.search')}...`}
+          data-context-help="journal.search" placeholder={`${t('common.search')}...`}
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           className="pl-8 h-9"
@@ -52,7 +52,7 @@ export function JournalFilters({
       </div>
 
       <Select value={statusFilter} onValueChange={onStatusChange}>
-        <SelectTrigger className="w-[140px] h-9">
+        <SelectTrigger data-context-help="journal.filter" className="w-[140px] h-9">
           <Filter className="size-3.5 mr-1 text-muted-foreground" />
           <SelectValue />
         </SelectTrigger>
@@ -64,18 +64,18 @@ export function JournalFilters({
         </SelectContent>
       </Select>
 
-      <CompanyDateInput retainOnInvalid
+      <div data-context-help="journal.from"><CompanyDateInput retainOnInvalid
         value={startDate}
         onValueChange={dateValue => onStartDateChange(dateValue)}
         className="w-[150px] h-9"
       />
-      <CompanyDateInput retainOnInvalid
+      </div><div data-context-help="journal.to"><CompanyDateInput retainOnInvalid
         value={endDate}
         onValueChange={dateValue => onEndDateChange(dateValue)}
         className="w-[150px] h-9"
       />
-      {hasActiveFilters && (
-        <Button variant="ghost" size="sm" onClick={onClearFilters} className="h-9">
+      </div>{hasActiveFilters && (
+        <Button variant="ghost" size="sm" data-context-help="journal.clear" onClick={onClearFilters} className="h-9">
           <X className="size-3.5 mr-1" />
           Clear
         </Button>

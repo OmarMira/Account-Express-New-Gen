@@ -62,12 +62,12 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
         <CardHeader>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <CardTitle>{t('reports.reconciliationSummary')}</CardTitle>
+              <CardTitle data-context-help="reports.reconciliation">{t('reports.reconciliationSummary')}</CardTitle>
               <CardDescription>{t('reports.selectBankAccount')}</CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <Select value={bankAccountId} onValueChange={setBankAccountId}>
-                <SelectTrigger className="w-56">
+                <SelectTrigger data-context-help="reconcile.account" className="w-56">
                   <SelectValue placeholder={t('reports.selectBankAccount')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -76,10 +76,10 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
                   ))}
                 </SelectContent>
               </Select>
-              <Button variant="outline" size="sm" onClick={() => handleExport('csv')} disabled={!bankAccountId}>
+              <Button variant="outline" size="sm" data-context-help="reports.csv" onClick={() => handleExport('csv')} disabled={!bankAccountId}>
                 <Download className="size-4 mr-1" /> CSV
               </Button>
-              <Button variant="outline" size="sm" onClick={() => handleExport('pdf')} disabled={!bankAccountId}>
+              <Button variant="outline" size="sm" data-context-help="reports.pdf" onClick={() => handleExport('pdf')} disabled={!bankAccountId}>
                 <Download className="size-4 mr-1" /> PDF
               </Button>
             </div>
@@ -99,13 +99,13 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
             <div className="space-y-6">
               {/* Summary Cards */}
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Card className="border-primary/40">
+                <Card data-context-help="reports.total" data-context-help-detail={String(data.summary.totalTransactions)} className="border-primary/40">
                   <CardContent className="pt-4 pb-4">
                     <p className="text-xs text-muted-foreground">{t('reports.totalTransactions')}</p>
                     <p className="text-2xl font-bold text-primary-text">{data.summary.totalTransactions}</p>
                   </CardContent>
                 </Card>
-                <Card className="border-success/40">
+                <Card data-context-help="reports.reconciled" data-context-help-detail={String(data.summary.reconciledCount)} className="border-success/40">
                   <CardContent className="pt-4 pb-4">
                     <div className="flex items-center gap-1">
                       <CheckCircle2 className="size-4 text-success-text" />
@@ -115,7 +115,7 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
                     <p className="text-xs text-muted-foreground">{formatCurrency(data.summary.reconciledTotal)}</p>
                   </CardContent>
                 </Card>
-                <Card className="border-warning/40">
+                <Card data-context-help="reports.pending" data-context-help-detail={String(data.summary.unreconciledCount)} className="border-warning/40">
                   <CardContent className="pt-4 pb-4">
                     <div className="flex items-center gap-1">
                       <AlertTriangle className="size-4 text-warning" />
@@ -125,7 +125,7 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
                     <p className="text-xs text-muted-foreground">{formatCurrency(data.summary.unreconciledTotal)}</p>
                   </CardContent>
                 </Card>
-                <Card>
+                <Card data-context-help="reports.percentage" data-context-help-detail={String(data.summary.reconciledPercentage) + "%"}>
                   <CardContent className="pt-4 pb-4">
                     <p className="text-xs text-muted-foreground">{t('reports.reconciledPercentage')}</p>
                     <p className="text-2xl font-bold">{data.summary.reconciledPercentage}%</p>
@@ -144,16 +144,16 @@ export function ReconciliationTab({ companyId }: { companyId?: string }) {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <SortableTableHead className="w-[100px]" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
-                          <SortableTableHead column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
-                          <SortableTableHead className="text-right w-[110px]" column="amount" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.amount')} />
-                          <SortableTableHead className="w-[100px]" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
-                          <SortableTableHead className="hidden md:table-cell" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('journal.account')} />
+                          <SortableTableHead className="w-[100px]" helpKey="banks.date" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
+                          <SortableTableHead helpKey="banks.description" column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
+                          <SortableTableHead className="text-right w-[110px]" helpKey="banks.amount" column="amount" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.amount')} />
+                          <SortableTableHead className="w-[100px]" helpKey="journal.reference" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
+                          <SortableTableHead className="hidden md:table-cell" helpKey="reconcile.counterpart" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('journal.account')} />
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {sortListRows(data.unreconciledTransactions, tableSort.sort, {date: tx => tx.date, description: tx => tx.description, amount: tx => tx.amount, reference: tx => tx.reference, account: tx => tx.glAccount ? `${tx.glAccount.code} ${tx.glAccount.name}` : null}).map((tx) => (
-                          <TableRow key={tx.id}>
+                          <TableRow data-context-help="reports.pending" key={tx.id}>
                             <TableCell className="whitespace-nowrap"><CompanyDate value={tx.date} /></TableCell>
                             <TableCell className="max-w-[250px] truncate">{tx.description}</TableCell>
                             <TableCell className={`text-right font-mono ${tx.amount >= 0 ? 'text-success-text' : 'text-rose-600 dark:text-rose-400'}`}>

@@ -52,7 +52,7 @@ export function MismatchWarningDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle
+          <DialogTitle data-context-help="imports.mismatch"
             className={cn(
               'flex items-center gap-2',
               isStrict ? 'text-red-600 dark:text-red-400' : 'text-warning',
@@ -134,16 +134,16 @@ export function MismatchWarningDialog({
 
         <DialogFooter className="flex gap-2">
           {isStrict ? (
-            <Button className="w-full" variant="outline" onClick={onReject}>
+            <Button className="w-full" variant="outline" data-context-help="banks.cancel" onClick={onReject}>
               {t('importPage.close')}
             </Button>
           ) : (
             <>
-              <Button variant="outline" onClick={onReject}>
+              <Button variant="outline" data-context-help="banks.cancel" onClick={onReject}>
                 {t('importPage.rejectAndCancel')}
               </Button>
               <Button
-                onClick={onAccept}
+                data-context-help="imports.acceptMismatch" onClick={onAccept}
                 className="bg-primary hover:bg-primary/90 text-white"
               >
                 {t('importPage.acceptAndImport')}

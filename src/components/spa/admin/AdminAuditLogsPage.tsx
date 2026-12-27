@@ -83,7 +83,7 @@ export default function AdminAuditLogsPage() {
       {/* Header */}
       <div className="p-6 bg-card text-card-foreground rounded-2xl border shadow-sm flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+          <h1 data-context-help="adminLogs.heading" className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
             <Activity className="size-8 text-primary-text animate-pulse" />
             {t('adminAuditLogs.title')}
           </h1>
@@ -96,7 +96,7 @@ export default function AdminAuditLogsPage() {
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
         <Input
           placeholder={t('adminAuditLogs.searchPlaceholder')}
-          value={searchQuery}
+          data-context-help="adminLogs.search" value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-11 rounded-xl bg-card border-input text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-primary"
         />
@@ -118,11 +118,11 @@ export default function AdminAuditLogsPage() {
             <table className="min-w-full divide-y divide-border">
               <thead className="bg-muted/50">
                 <tr>
-                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thTimestamp')} />
-                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="user" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thUser')} />
-                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="action" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thAction')} />
-                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" column="company" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thCompany')} />
-                  <th className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="adminLogs.date" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thTimestamp')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="adminLogs.user" column="user" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thUser')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="adminLogs.action" column="action" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thAction')} />
+                  <SortableTableHead className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider" helpKey="adminLogs.company" column="company" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('adminAuditLogs.thCompany')} />
+                  <th data-context-help="adminLogs.details" className="px-6 py-3.5 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     {t('adminAuditLogs.thDetails')}
                   </th>
                 </tr>
@@ -131,7 +131,7 @@ export default function AdminAuditLogsPage() {
                 {sortListRows(filteredLogs, tableSort.sort, {date: log => log.createdAt, user: log => log.user ? `${log.user.firstName} ${log.user.lastName}` : null, action: log => log.action, company: log => log.company?.legalName}).map((log) => (
                   <tr key={log.id} className="hover:bg-muted/20 transition-all text-sm">
                     {/* Timestamp */}
-                    <td className="px-6 py-4 whitespace-nowrap text-foreground/80 font-mono text-xs">
+                    <td data-context-help="adminLogs.date" className="px-6 py-4 whitespace-nowrap text-foreground/80 font-mono text-xs">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="size-3.5 text-muted-foreground" />
                         {formatDate(log.createdAt, 'ISO')}
@@ -139,7 +139,7 @@ export default function AdminAuditLogsPage() {
                     </td>
 
                     {/* User */}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td data-context-help="adminLogs.user" className="px-6 py-4 whitespace-nowrap">
                       {log.user ? (
                         <div className="flex items-center gap-2">
                           <User className="size-3.5 text-primary-text" />
@@ -156,7 +156,7 @@ export default function AdminAuditLogsPage() {
                     </td>
 
                     {/* Action / Entity */}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td data-context-help="adminLogs.action" className="px-6 py-4 whitespace-nowrap">
                       <div className="font-mono text-xs text-primary-text font-bold bg-primary/10 border border-primary/20 px-2 py-1 rounded-md inline-block">
                         {log.action}
                       </div>
@@ -166,7 +166,7 @@ export default function AdminAuditLogsPage() {
                     </td>
 
                     {/* Company */}
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td data-context-help="adminLogs.company" className="px-6 py-4 whitespace-nowrap">
                       {log.company ? (
                         <div className="flex items-center gap-1.5 text-foreground/80">
                           <Building className="size-3.5 text-muted-foreground" />
@@ -178,7 +178,7 @@ export default function AdminAuditLogsPage() {
                     </td>
 
                     {/* Details */}
-                    <td className="px-6 py-4 max-w-xs truncate text-foreground/80">
+                    <td data-context-help="adminLogs.details" className="px-6 py-4 max-w-xs truncate text-foreground/80">
                       <div className="flex items-center gap-1.5">
                         <Info className="size-3.5 text-muted-foreground shrink-0" />
                         <span className="truncate">{log.details || '-'}</span>

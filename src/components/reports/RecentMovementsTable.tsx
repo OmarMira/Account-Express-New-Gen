@@ -27,7 +27,7 @@ export function RecentMovementsTable({ data, loading }: RecentMovementsTableProp
   const tableSort = useListSort<'date' | 'description' | 'account' | 'debit' | 'credit' | 'reference'>();
 
   return (
-    <Card className="lg:col-span-2">
+    <Card data-context-help="movements.recent" className="lg:col-span-2">
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <Activity className="size-4" />
@@ -46,26 +46,26 @@ export function RecentMovementsTable({ data, loading }: RecentMovementsTableProp
             <Table>
               <TableHeader>
                 <TableRow>
-                  <SortableTableHead className="w-[100px]" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
-                  <SortableTableHead column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
-                  <SortableTableHead className="hidden md:table-cell" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.account')} />
-                  <SortableTableHead className="text-right w-[110px]" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.debit')} />
-                  <SortableTableHead className="text-right w-[110px]" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.credit')} />
-                  <SortableTableHead className="hidden sm:table-cell w-[100px]" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
+                  <SortableTableHead className="w-[100px]" helpKey="movements.date" column="date" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.date')} />
+                  <SortableTableHead helpKey="movements.description" column="description" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.description')} />
+                  <SortableTableHead className="hidden md:table-cell" helpKey="movements.account" column="account" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.account')} />
+                  <SortableTableHead className="text-right w-[110px]" helpKey="movements.debit" column="debit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.debit')} />
+                  <SortableTableHead className="text-right w-[110px]" helpKey="movements.credit" column="credit" first="desc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('movementSummary.credit')} />
+                  <SortableTableHead className="hidden sm:table-cell w-[100px]" helpKey="movements.reference" column="reference" first="asc" sort={tableSort.sort} toggle={tableSort.toggle} label={t('common.reference')} />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sortListRows(data.recentMovements, tableSort.sort, {date: m => m.date, description: m => m.description, account: m => m.account, debit: m => m.debit, credit: m => m.credit, reference: m => m.reference}).map((mv) => (
                   <TableRow key={`${mv.id}-${mv.account}`}>
-                    <TableCell className="whitespace-nowrap"><CompanyDate value={mv.date} /></TableCell>
-                    <TableCell className="max-w-[200px] truncate">{mv.description}</TableCell>
-                    <TableCell className="hidden md:table-cell font-mono text-primary-text text-xs">
+                    <TableCell data-context-help="movements.date" className="whitespace-nowrap"><CompanyDate value={mv.date} /></TableCell>
+                    <TableCell data-context-help="movements.description" data-context-help-detail={mv.description} className="max-w-[200px] truncate">{mv.description}</TableCell>
+                    <TableCell data-context-help="movements.account" data-context-help-detail={mv.account} className="hidden md:table-cell font-mono text-primary-text text-xs">
                       {mv.account}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell data-context-help="movements.debit" className="text-right font-mono">
                       {mv.debit > 0 ? formatCurrency(mv.debit) : ''}
                     </TableCell>
-                    <TableCell className="text-right font-mono">
+                    <TableCell data-context-help="movements.credit" className="text-right font-mono">
                       {mv.credit > 0 ? formatCurrency(mv.credit) : ''}
                     </TableCell>
                     <TableCell className="hidden sm:table-cell text-muted-foreground text-xs">

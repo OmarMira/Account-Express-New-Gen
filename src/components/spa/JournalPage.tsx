@@ -195,7 +195,7 @@ export function JournalPage() {
     const active = sort.column === column;
     const Icon = active ? (sort.order === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-      <TableHead className={className} aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <TableHead data-context-help={`journal.${column}`} className={className} aria-sort={active ? (sort.order === 'asc' ? 'ascending' : 'descending') : 'none'}>
         <button type="button" className="inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
           disabled={batchLoading || selectingAll || actionLoading}
           onClick={() => setSort(current => ({ column, order: current.column === column ? (current.order === 'asc' ? 'desc' : 'asc') : ['date', 'totalDebit', 'totalCredit'].includes(column) ? 'desc' : 'asc' }))}>
@@ -509,10 +509,10 @@ export function JournalPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">{t('journal.title')}</h2>
+          <h2 data-context-help="journal.heading" className="text-xl font-semibold tracking-tight">{t('journal.title')}</h2>
           <p className="text-sm text-muted-foreground">{t('journal.subtitle')}</p>
         </div>
-        <Button onClick={openNewModal}>
+        <Button data-context-help="journal.newEntry" onClick={openNewModal}>
           <Plus className="size-4 mr-1" />
           {t('journal.newEntry')}
         </Button>
@@ -535,7 +535,7 @@ export function JournalPage() {
       />
 
       {!loading && (drafts.length > 0 || mayHaveDrafts) && (
-        <Button onClick={confirmBatch} disabled={checkedDrafts.length === 0 || actionLoading || batchLoading || selectingAll}>
+        <Button data-context-help="journal.batch" data-context-help-detail={String(checkedDrafts.length)} onClick={confirmBatch} disabled={checkedDrafts.length === 0 || actionLoading || batchLoading || selectingAll}>
           {(batchLoading || selectingAll) && <Loader2 className="size-4 mr-1 animate-spin" />}
           {t('journal.confirmSelectedDrafts')} ({checkedDrafts.length})
         </Button>
@@ -556,7 +556,7 @@ export function JournalPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-44 bg-muted/40">
+                <TableHead data-context-help="journal.allDrafts" className="w-44 bg-muted/40">
                   <div className="flex items-center gap-2">
                     <Checkbox
                       id="journal-select-filtered-drafts"
@@ -578,20 +578,21 @@ export function JournalPage() {
                 {sortHeading('totalDebit', t('journal.debitTotal'), 'text-right hidden md:table-cell')}
                 {sortHeading('totalCredit', t('journal.creditTotal'), 'text-right hidden md:table-cell')}
                 {sortHeading('status', t('common.status'))}
-                <TableHead className="text-right">{t('common.actions')}</TableHead>
+                <TableHead data-context-help="journal.actions" className="text-right">{t('common.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {entries.map((entry) => (
                 <TableRow
                   key={entry.id}
+                  data-context-help="journal.row" data-context-help-detail={entry.description}
                   className="cursor-pointer"
                   onClick={() => openDetail(entry)}
                 >
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     {entry.status === 'draft' && (
                       <Checkbox
-                        className="size-5 border-2 border-foreground/60"
+                        data-context-help="journal.select" className="size-5 border-2 border-foreground/60"
                         aria-label={t('journal.selectDraft', { description: entry.description })}
                         checked={checkedIds.has(entry.id)}
                         disabled={entry.companyId !== activeCompany?.id || batchLoading || selectingAll || isPeriodLocked(new Date(entry.date), fiscalPeriods)}
@@ -604,15 +605,15 @@ export function JournalPage() {
                       />
                     )}
                   </TableCell>
-                  <TableCell className="font-medium"><CompanyDate value={entry.date} /></TableCell>
-                  <TableCell className="hidden sm:table-cell text-muted-foreground">
+                  <TableCell data-context-help="journal.date" className="font-medium"><CompanyDate value={entry.date} /></TableCell>
+                  <TableCell data-context-help="journal.reference" data-context-help-detail={entry.reference || undefined} className="hidden sm:table-cell text-muted-foreground">
                     {entry.reference || '—'}
                   </TableCell>
-                  <TableCell className="max-w-[250px] truncate">{entry.description}</TableCell>
-                  <TableCell className="text-right font-mono hidden md:table-cell">
+                  <TableCell data-context-help="journal.description" data-context-help-detail={entry.description} className="max-w-[250px] truncate">{entry.description}</TableCell>
+                  <TableCell data-context-help="journal.totalDebit" data-context-help-detail={fmt(entry._totalDebit ?? 0)} className="text-right font-mono hidden md:table-cell">
                     {fmt(entry._totalDebit ?? 0)}
                   </TableCell>
-                  <TableCell className="text-right font-mono hidden md:table-cell">
+                  <TableCell data-context-help="journal.totalCredit" data-context-help-detail={fmt(entry._totalCredit ?? 0)} className="text-right font-mono hidden md:table-cell">
                     {fmt(entry._totalCredit ?? 0)}
                   </TableCell>
                   <TableCell>
@@ -628,7 +629,7 @@ export function JournalPage() {
                           e.stopPropagation();
                           openDetail(entry);
                         }}
-                        title={t('journal.viewEntry')}
+                        data-context-help="journal.view" title={t('journal.viewEntry')}
                       >
                         <Eye className="size-3.5" />
                       </Button>
@@ -642,7 +643,7 @@ export function JournalPage() {
                               e.stopPropagation();
                               openEditModal(entry);
                             }}
-                            title={t('common.edit')}
+                            data-context-help="journal.edit" title={t('common.edit')}
                           >
                             <Pencil className="size-3.5" />
                           </Button>
@@ -654,7 +655,7 @@ export function JournalPage() {
                               e.stopPropagation();
                               requestAction(entry.id, 'post');
                             }}
-                            title={t('journal.postEntry')}
+                            data-context-help="journal.post" title={t('journal.postEntry')}
                           >
                             <SendHorizontal className="size-3.5" />
                           </Button>
@@ -669,7 +670,7 @@ export function JournalPage() {
                             e.stopPropagation();
                             requestAction(entry.id, 'void');
                           }}
-                          title={t('journal.voidEntry')}
+                          data-context-help="journal.voidAction" title={t('journal.voidEntry')}
                         >
                           <Ban className="size-3.5" />
                         </Button>
@@ -684,7 +685,7 @@ export function JournalPage() {
       </div>
 
       {!loading && nextCursor && (
-        <Button variant="outline" disabled={batchLoading || selectingAll} onClick={() => void fetchEntries(nextCursor)}>
+        <Button variant="outline" disabled={batchLoading || selectingAll} data-context-help="journal.more" onClick={() => void fetchEntries(nextCursor)}>
           {t('journal.loadMoreEntries')}
         </Button>
       )}

@@ -36,7 +36,7 @@ export function BankProfilePreviewDialog({ open, busy, preview, onClose, onDecis
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle>{t('importPage.profileTitle')}</DialogTitle>
+          <DialogTitle data-context-help="imports.profile">{t('importPage.profileTitle')}</DialogTitle>
           <DialogDescription>{t('importPage.profileDescription')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -60,8 +60,8 @@ export function BankProfilePreviewDialog({ open, busy, preview, onClose, onDecis
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={busy}>{t('common.cancel')}</Button>
-          <Button variant="outline" onClick={() => onDecision('reject')} disabled={busy}>{t('importPage.profileReject')}</Button>
-          <Button onClick={() => onDecision('accept')} disabled={busy}>{t('importPage.profileApprove')}</Button>
+          <Button variant="outline" data-context-help="imports.reject" onClick={() => onDecision('reject')} disabled={busy}>{t('importPage.profileReject')}</Button>
+          <Button data-context-help="imports.approve" onClick={() => onDecision('accept')} disabled={busy}>{t('importPage.profileApprove')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

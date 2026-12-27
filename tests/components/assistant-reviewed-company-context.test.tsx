@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ContextualHelpProvider } from '@/components/app/ContextualHelp';
 import { AIAssistantModal } from '@/components/spa/AIAssistantModal';
 
 const state = vi.hoisted(() => ({
@@ -9,7 +10,8 @@ const state = vi.hoisted(() => ({
   setAiAssistantOpen: vi.fn(),
 }));
 vi.mock('@/store/auth-store', () => ({ useAuthStore: (pick: (value: typeof state) => unknown) => pick(state) }));
-vi.mock('@/store/language-store', () => ({ useLanguageStore: (pick: (value: unknown) => unknown) => pick({ t: (key: string) => key }) }));
+const tFn = (key:string) => key;
+vi.mock('@/store/language-store', () => ({ useLanguageStore: (pick: (value: unknown) => unknown) => pick({ t: tFn }) }));
 vi.mock('@/components/assistant/ChatView', () => ({ ChatView: () => null }));
 vi.mock('@/components/assistant/RuleView', () => ({ RuleView: (p: any) => <div>
   <button onClick={() => p.setParsedRule({
@@ -28,6 +30,24 @@ vi.mock('@/components/assistant/RuleView', () => ({ RuleView: (p: any) => <div>
 </div> }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); state.activeCompany = { id: 'tenant-fixture' }; });
 
+it('F1 in the assistant does not change modes or invoke the assistant', async () => {
+  const fetchMock=vi.fn(async()=>Response.json({accounts:[],messages:[]}));
+  vi.stubGlobal('fetch',fetchMock);
+  const rect=vi.spyOn(HTMLElement.prototype,'getBoundingClientRect').mockReturnValue(new DOMRect(100,100,100,32));
+  try {
+    render(<ContextualHelpProvider available scope="assistant"><AIAssistantModal/></ContextualHelpProvider>);
+    const rule=screen.getByRole('button',{name:'aiAssistant.createRule'});
+    const before=fetchMock.mock.calls.length;
+    fireEvent.keyDown(window,{key:'F1'});
+    fireEvent.click(rule);
+    expect(screen.queryByText('Fill draft fixture')).toBeNull();
+    expect(fetchMock.mock.calls.length).toBe(before);
+    expect(screen.getByTestId('context-help-popover')).toBeTruthy();
+    fireEvent.keyDown(window,{key:'Escape'});
+    fireEvent.click(rule);
+    expect(await screen.findByText('Fill draft fixture')).toBeTruthy();
+  } finally {cleanup();rect.mockRestore();}
+});
 it('sends the active company for preview, activation, apply and stale-preview retry; no company never posts', async () => {
   const first = 'a'.repeat(64), updated = 'b'.repeat(64);
   const preview = (previewSnapshot: string, id: string) => ({

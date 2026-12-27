@@ -377,7 +377,7 @@ export function EntityManagementPage() {
   return (
     <div className="space-y-6 p-4">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">{t('entityManagement.title')}</h1>
+        <h1 data-context-help="settings.entity" className="text-2xl font-bold tracking-tight">{t('entityManagement.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('entityManagement.description')}</p>
       </div>
 
@@ -419,7 +419,7 @@ export function EntityManagementPage() {
                 </Select>
               </div>
             </div>
-            <Button onClick={() => setCreateDialogOpen(true)}>
+            <Button data-context-help="settings.newEntity" onClick={() => setCreateDialogOpen(true)}>
               <Plus className="mr-2 size-4" />
               {t('entityManagement.create.title')}
             </Button>
@@ -480,7 +480,7 @@ export function EntityManagementPage() {
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleBulkDelete}>
+                    <AlertDialogAction data-context-help="settings.deleteEntity" onClick={handleBulkDelete}>
                       {t('common.delete')}
                     </AlertDialogAction>
                   </AlertDialogFooter>
@@ -494,7 +494,7 @@ export function EntityManagementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">
-                    <Checkbox
+                    <Checkbox data-context-help="settings.selected"
                       checked={
                         entities.length > 0 &&
                         entities.every((e) => selected.has(e.id))
@@ -518,7 +518,7 @@ export function EntityManagementPage() {
                     onDoubleClick={() => setEditEntity(entity)}
                   >
                     <TableCell onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
+                      <Checkbox data-context-help="settings.selected"
                         checked={selected.has(entity.id)}
                         onCheckedChange={() => toggleSelect(entity.id)}
                       />
@@ -563,7 +563,7 @@ export function EntityManagementPage() {
                             </AlertDialogHeader>
                             <AlertDialogFooter>
                               <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDelete(entity.id)}>
+                              <AlertDialogAction data-context-help="settings.deleteEntity" onClick={() => handleDelete(entity.id)}>
                                 {t('common.delete')}
                               </AlertDialogAction>
                             </AlertDialogFooter>
@@ -583,7 +583,7 @@ export function EntityManagementPage() {
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
-                onClick={() => loadEntities(page - 1)}
+                data-context-help="reports.prev" onClick={() => loadEntities(page - 1)}
               >
                 {t('common.previous')}
               </Button>
@@ -594,7 +594,7 @@ export function EntityManagementPage() {
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages}
-                onClick={() => loadEntities(page + 1)}
+                data-context-help="reports.next" onClick={() => loadEntities(page + 1)}
               >
                 {t('common.next')}
               </Button>
@@ -635,7 +635,7 @@ export function EntityManagementPage() {
             <Button variant="outline" onClick={() => setEditEntity(null)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleSaveEdit} disabled={saving}>
+            <Button data-context-help="settings.save" onClick={handleSaveEdit} disabled={saving}>
               {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
               {t('entityManagement.edit.save')}
             </Button>
@@ -678,7 +678,7 @@ export function EntityManagementPage() {
             <Button variant="outline" onClick={() => setReclassifyDialogOpen(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleBatchReclassify} disabled={reclassifying || !reclassifyRole}>
+            <Button data-context-help="settings.reclassifyEntity" onClick={handleBatchReclassify} disabled={reclassifying || !reclassifyRole}>
               {reclassifying && <Loader2 className="mr-2 size-4 animate-spin" />}
               {t('entityManagement.reclassify.submit')}
             </Button>
@@ -764,7 +764,7 @@ export function EntityManagementPage() {
             >
               {t('common.cancel')}
             </Button>
-            <Button onClick={handleCreateEntity} disabled={creating}>
+            <Button data-context-help="settings.newEntity" onClick={handleCreateEntity} disabled={creating}>
               {creating && <Loader2 className="mr-2 size-4 animate-spin" />}
               {t('entityManagement.create.submit')}
             </Button>

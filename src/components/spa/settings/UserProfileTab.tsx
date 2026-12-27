@@ -214,7 +214,7 @@ export function UserProfileTab() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-base flex items-center gap-2">
+            <CardTitle data-context-help="settings.profile" className="text-base flex items-center gap-2">
               <User className="size-4" />
               {t('userProfile.title')}
             </CardTitle>
@@ -223,7 +223,7 @@ export function UserProfileTab() {
             </CardDescription>
           </div>
           {!editingUser && !loading && (
-            <Button variant="outline" size="sm" onClick={() => setEditingUser(true)}>
+            <Button variant="outline" size="sm" data-context-help="settings.editProfile" onClick={() => setEditingUser(true)}>
               <Pencil className="size-3.5 mr-1" />
               {t('common.edit')}
             </Button>
@@ -241,7 +241,7 @@ export function UserProfileTab() {
           <div className="grid gap-4 sm:grid-cols-2">
             {/* Avatar upload */}
             <div className="flex flex-col items-center justify-center gap-2 sm:col-span-2 py-4 border border-dashed rounded-lg bg-muted/20">
-              <Label className="text-sm font-semibold">{t('userProfile.profilePhoto')}</Label>
+              <Label data-context-help="settings.photo" className="text-sm font-semibold">{t('userProfile.profilePhoto')}</Label>
               <div className="relative group size-20 rounded-full overflow-hidden border bg-background flex items-center justify-center">
                 {avatarPreview ? (
                   <img src={avatarPreview} alt="Avatar" className="size-full object-cover" />
@@ -284,25 +284,25 @@ export function UserProfileTab() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="firstName">{t('userProfile.firstName')}</Label>
+              <Label data-context-help="settings.name" htmlFor="firstName">{t('userProfile.firstName')}</Label>
               <Input
-                id="firstName"
+                data-context-help="settings.name" id="firstName"
                 value={userData.firstName}
                 onChange={(e) => setUserData((prev) => ({ ...prev, firstName: e.target.value }))}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="lastName">{t('userProfile.lastName')}</Label>
+              <Label data-context-help="settings.name" htmlFor="lastName">{t('userProfile.lastName')}</Label>
               <Input
-                id="lastName"
+                data-context-help="settings.name" id="lastName"
                 value={userData.lastName}
                 onChange={(e) => setUserData((prev) => ({ ...prev, lastName: e.target.value }))}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="userEmail">{t('userProfile.emailNotEditable')}</Label>
+              <Label data-context-help="settings.email" htmlFor="userEmail">{t('userProfile.emailNotEditable')}</Label>
               <Input
-                id="userEmail"
+                data-context-help="settings.email" id="userEmail"
                 type="email"
                 value={userData.email}
                 disabled
@@ -310,9 +310,9 @@ export function UserProfileTab() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="userPhone">{t('userProfile.phone')}</Label>
+              <Label data-context-help="settings.phone" htmlFor="userPhone">{t('userProfile.phone')}</Label>
               <Input
-                id="userPhone"
+                data-context-help="settings.phone" id="userPhone"
                 value={userData.phone}
                 onChange={(e) => setUserData((prev) => ({ ...prev, phone: e.target.value }))}
                 placeholder="+1 (555) 019-2834"
@@ -321,7 +321,7 @@ export function UserProfileTab() {
 
             {/* Localized US Address fields */}
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="userStreetLine1">{t('userProfile.addressStreet')}</Label>
+              <Label data-context-help="settings.address" htmlFor="userStreetLine1">{t('userProfile.addressStreet')}</Label>
               <AddressAutocomplete
                 defaultValue={userData.streetLine1}
                 onSelect={(addr) => {
@@ -354,27 +354,27 @@ export function UserProfileTab() {
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="userStreetLine2">{t('userProfile.addressSuite')}</Label>
+              <Label data-context-help="settings.address" htmlFor="userStreetLine2">{t('userProfile.addressSuite')}</Label>
               <Input
-                id="userStreetLine2"
+                data-context-help="settings.address" id="userStreetLine2"
                 value={userData.streetLine2}
                 onChange={(e) => setUserData((prev) => ({ ...prev, streetLine2: e.target.value }))}
                 placeholder="Apt 4C"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="userCity">{t('userProfile.city')}</Label>
+              <Label data-context-help="settings.address" htmlFor="userCity">{t('userProfile.city')}</Label>
               <Input
-                id="userCity"
+                data-context-help="settings.address" id="userCity"
                 value={userData.city}
                 onChange={(e) => setUserData((prev) => ({ ...prev, city: e.target.value }))}
                 placeholder="Austin"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="userState">{t('userProfile.state')}</Label>
+              <Label data-context-help="settings.address" htmlFor="userState">{t('userProfile.state')}</Label>
               <select
-                id="userState"
+                data-context-help="settings.address" id="userState"
                 value={userData.state}
                 onChange={(e) => setUserData((prev) => ({ ...prev, state: e.target.value }))}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 dark:bg-background"
@@ -388,9 +388,9 @@ export function UserProfileTab() {
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="userZipCode">{t('userProfile.zipCode')}</Label>
+              <Label data-context-help="settings.address" htmlFor="userZipCode">{t('userProfile.zipCode')}</Label>
               <Input
-                id="userZipCode"
+                data-context-help="settings.address" id="userZipCode"
                 value={userData.zipCode}
                 onChange={(e) => setUserData((prev) => ({ ...prev, zipCode: e.target.value }))}
                 placeholder="78701"
@@ -398,7 +398,7 @@ export function UserProfileTab() {
             </div>
 
             <div className="flex gap-2 sm:col-span-2 pt-2">
-              <Button onClick={handleSaveUser} disabled={savingUser}>
+              <Button data-context-help="settings.save" onClick={handleSaveUser} disabled={savingUser}>
                 {savingUser ? (
                   <>
                     <Loader2 className="size-4 mr-1 animate-spin" /> {t('settings.saving')}
@@ -409,7 +409,7 @@ export function UserProfileTab() {
                   </>
                 )}
               </Button>
-              <Button variant="outline" onClick={() => setEditingUser(false)}>
+              <Button variant="outline" data-context-help="settings.cancel" onClick={() => setEditingUser(false)}>
                 {t('common.cancel')}
               </Button>
             </div>

@@ -172,7 +172,7 @@ export function UsersTab() {
           <CardHeader>
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base flex items-center gap-2">
+                <CardTitle data-context-help="settings.users" className="text-base flex items-center gap-2">
                   <Users className="size-4" />
                   {t('settings.userManagement')}
                 </CardTitle>
@@ -180,7 +180,7 @@ export function UsersTab() {
               </div>
               <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
                 <DialogTrigger asChild>
-                  <Button size="sm">
+                  <Button data-context-help="settings.invite" size="sm">
                     <Plus className="size-3.5 mr-1" />
                     {t('users.inviteUser')}
                   </Button>
@@ -195,7 +195,7 @@ export function UsersTab() {
                       <div className="space-y-1.5">
                         <Label>{t('users.firstName')}</Label>
                         <Input
-                          value={inviteForm.firstName}
+                          data-context-help="settings.name" value={inviteForm.firstName}
                           onChange={(e) =>
                             setInviteForm((p) => ({ ...p, firstName: e.target.value }))
                           }
@@ -204,7 +204,7 @@ export function UsersTab() {
                       <div className="space-y-1.5">
                         <Label>{t('users.lastName')}</Label>
                         <Input
-                          value={inviteForm.lastName}
+                          data-context-help="settings.name" value={inviteForm.lastName}
                           onChange={(e) =>
                             setInviteForm((p) => ({ ...p, lastName: e.target.value }))
                           }
@@ -215,7 +215,7 @@ export function UsersTab() {
                       <Label>{t('auth.email')}</Label>
                       <Input
                         type="email"
-                        value={inviteForm.email}
+                        data-context-help="settings.email" value={inviteForm.email}
                         onChange={(e) => setInviteForm((p) => ({ ...p, email: e.target.value }))}
                       />
                     </div>
@@ -223,17 +223,17 @@ export function UsersTab() {
                       <Label>{t('auth.password')}</Label>
                       <Input
                         type="password"
-                        value={inviteForm.password}
+                        data-context-help="settings.password" value={inviteForm.password}
                         onChange={(e) => setInviteForm((p) => ({ ...p, password: e.target.value }))}
                       />
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button variant="outline" onClick={() => setInviteOpen(false)}>
+                    <Button variant="outline" data-context-help="settings.cancel" onClick={() => setInviteOpen(false)}>
                       {t('common.cancel')}
                     </Button>
                     <Button
-                      onClick={handleInvite}
+                      data-context-help="settings.invite" onClick={handleInvite}
                       disabled={
                         inviting ||
                         !inviteForm.email ||
@@ -293,7 +293,7 @@ export function UsersTab() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{u.email}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="text-xs">
+                          <Badge data-context-help="settings.role" variant="outline" className="text-xs">
                             {u.role === 'super_admin'
                               ? t('users.superAdmin')
                               : t('users.companyAdmin')}
@@ -301,7 +301,7 @@ export function UsersTab() {
                         </TableCell>
                         <TableCell>
                           <Badge
-                            variant={u.isActive ? 'default' : 'secondary'}
+                            data-context-help="settings.status" variant={u.isActive ? 'default' : 'secondary'}
                             className={`text-xs ${u.isActive ? 'bg-success/15 text-success-text' : ''}`}
                           >
                             {u.isActive ? t('users.active') : t('users.inactive')}

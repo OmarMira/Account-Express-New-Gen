@@ -44,7 +44,7 @@ export function PreparationContext({ statements, transactions, totalTransactions
       <Card>
         <CardContent className="p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id="preparation-title" className="text-sm font-semibold">{t('reconciliation.report.title')}</h3>
+            <h3 data-context-help="reconcile.preparation" id="preparation-title" className="text-sm font-semibold">{t('reconciliation.report.title')}</h3>
             <span className="text-xs text-muted-foreground">{currency}</span>
           </div>
           {first && last ? (

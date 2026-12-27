@@ -332,14 +332,14 @@ export default function AdminUsersPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-6 bg-card text-card-foreground rounded-2xl border shadow-sm">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+          <h1 data-context-help="adminUsers.heading" className="text-3xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
             <Users className="size-8 text-primary-text animate-pulse" />
             {t('adminUsers.title')}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">{t('adminUsers.subtitle')}</p>
         </div>
         <Button
-          onClick={handleOpenCreate}
+          data-context-help="adminUsers.new" onClick={handleOpenCreate}
           className="bg-primary hover:bg-primary/90 text-white font-semibold shadow-lg shadow-indigo-500/20 transition-all gap-2 self-start sm:self-center"
         >
           <UserPlus className="size-5" />
@@ -352,7 +352,7 @@ export default function AdminUsersPage() {
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" />
         <Input
           placeholder={t('adminUsers.searchPlaceholder')}
-          value={searchQuery}
+          data-context-help="adminUsers.search" value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="pl-11 rounded-xl bg-card border-input text-foreground placeholder-muted-foreground focus:ring-2 focus:ring-ring"
         />
@@ -391,10 +391,10 @@ export default function AdminUsersPage() {
                         )}
                       </div>
                       <div>
-                        <h3 className="font-bold text-lg text-foreground group-hover:text-primary-text transition-colors leading-snug">
+                        <h3 data-context-help="adminUsers.card" className="font-bold text-lg text-foreground group-hover:text-primary-text transition-colors leading-snug">
                           {u.firstName} {u.lastName}
                         </h3>
-                        <Badge
+                        <Badge data-context-help="adminUsers.role"
                           className={
                             u.role === 'super_admin'
                               ? 'bg-warning/15 text-warning border border-warning/20 mt-1'
@@ -405,7 +405,7 @@ export default function AdminUsersPage() {
                         </Badge>
                       </div>
                     </div>
-                    <Badge
+                    <Badge data-context-help="settings.status"
                       className={
                         u.isActive
                           ? 'bg-success/15 text-success-text border-success/20'
@@ -453,7 +453,7 @@ export default function AdminUsersPage() {
                       variant="ghost"
                       size="icon"
                       className="size-9 text-muted-foreground hover:text-primary-text hover:bg-primary/15 rounded-lg transition-colors"
-                      onClick={() => handleOpenEdit(u)}
+                      data-context-help="adminUsers.edit" onClick={() => handleOpenEdit(u)}
                       title="Editar"
                     >
                       <Pencil className="size-4.5" />
@@ -462,7 +462,7 @@ export default function AdminUsersPage() {
                       variant="ghost"
                       size="icon"
                       className="size-9 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
-                      onClick={() => {
+                      data-context-help="adminUsers.delete" onClick={() => {
                         setDeleteFailure(null);
                         setDeleteTarget(u);
                       }}
@@ -548,7 +548,7 @@ export default function AdminUsersPage() {
                 </Label>
                 <Input
                   required
-                  value={formData.firstName}
+                  data-context-help="settings.name" value={formData.firstName}
                   onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
                   placeholder={t('adminUsers.placeholderFirstName')}
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -560,7 +560,7 @@ export default function AdminUsersPage() {
                 </Label>
                 <Input
                   required
-                  value={formData.lastName}
+                  data-context-help="settings.name" value={formData.lastName}
                   onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                   placeholder={t('adminUsers.placeholderLastName')}
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -573,7 +573,7 @@ export default function AdminUsersPage() {
                 <Input
                   type="email"
                   required
-                  value={formData.email}
+                  data-context-help="settings.email" value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder={t('adminUsers.placeholderEmail')}
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -589,12 +589,12 @@ export default function AdminUsersPage() {
                     id="admin-user-password"
                     type={showPassword ? 'text' : 'password'}
                     required={!editingUser}
-                    value={formData.password}
+                    data-context-help="settings.password" value={formData.password}
                     onChange={(e) => { setFormData({ ...formData, password: e.target.value }); setPasswordMismatch(false); }}
                     placeholder={editingUser ? '••••••••' : t('adminUsers.placeholderPassword')}
                     className="pl-11 pr-11 bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
                   />
-                  <button type="button" aria-label={t(showPassword ? 'adminUsers.hidePassword' : 'adminUsers.showPassword')} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-md text-inverse-muted-foreground hover:text-inverse-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                  <button type="button" aria-label={t(showPassword ? 'adminUsers.hidePassword' : 'adminUsers.showPassword')} aria-pressed={showPassword} data-context-help="adminUsers.showPassword" onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-md text-inverse-muted-foreground hover:text-inverse-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
                   </button>
                 </div>
@@ -604,8 +604,8 @@ export default function AdminUsersPage() {
                   {t('adminUsers.confirmPassword')}
                 </Label>
                 <div className="relative">
-                  <Input id="admin-user-confirm-password" type={showConfirmation ? 'text' : 'password'} value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMismatch(false); }} aria-invalid={passwordMismatch} aria-describedby={passwordMismatch ? 'admin-user-password-error' : undefined} autoComplete="new-password" className="pr-11 bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring" />
-                  <button type="button" aria-label={t(showConfirmation ? 'adminUsers.hideConfirmation' : 'adminUsers.showConfirmation')} aria-pressed={showConfirmation} onClick={() => setShowConfirmation(!showConfirmation)} className="absolute right-1 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-md text-inverse-muted-foreground hover:text-inverse-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                  <Input id="admin-user-confirm-password" type={showConfirmation ? 'text' : 'password'} data-context-help="adminUsers.confirmPassword" value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordMismatch(false); }} aria-invalid={passwordMismatch} aria-describedby={passwordMismatch ? 'admin-user-password-error' : undefined} autoComplete="new-password" className="pr-11 bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring" />
+                  <button type="button" aria-label={t(showConfirmation ? 'adminUsers.hideConfirmation' : 'adminUsers.showConfirmation')} aria-pressed={showConfirmation} data-context-help="adminUsers.showPassword" onClick={() => setShowConfirmation(!showConfirmation)} className="absolute right-1 top-1/2 -translate-y-1/2 flex size-9 items-center justify-center rounded-md text-inverse-muted-foreground hover:text-inverse-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
                     {showConfirmation ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
                   </button>
                 </div>
@@ -621,7 +621,7 @@ export default function AdminUsersPage() {
                 </Label>
                 <select
                   required
-                  value={formData.role}
+                  data-context-help="adminUsers.role" value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="block w-full rounded-xl border border-inverse-border bg-inverse text-inverse-foreground px-4 py-2 text-sm focus:ring-ring outline-none h-[38px]"
                 >
@@ -636,7 +636,7 @@ export default function AdminUsersPage() {
                   Teléfono
                 </Label>
                 <Input
-                  value={formData.phone}
+                  data-context-help="settings.phone" value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="+1 555-0199"
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -682,7 +682,7 @@ export default function AdminUsersPage() {
                   Suite / Oficina / Unidad (Opcional)
                 </Label>
                 <Input
-                  value={formData.streetLine2}
+                  data-context-help="settings.address" value={formData.streetLine2}
                   onChange={(e) => setFormData({ ...formData, streetLine2: e.target.value })}
                   placeholder="Apt 2B"
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -693,7 +693,7 @@ export default function AdminUsersPage() {
                   Ciudad / Localidad
                 </Label>
                 <Input
-                  value={formData.city}
+                  data-context-help="settings.address" value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                   placeholder="Miami"
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -704,7 +704,7 @@ export default function AdminUsersPage() {
                   Estado
                 </Label>
                 <select
-                  value={formData.state}
+                  data-context-help="settings.address" value={formData.state}
                   onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                   className="flex h-9 w-full rounded-xl border border-inverse-border bg-inverse text-inverse-foreground px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -721,7 +721,7 @@ export default function AdminUsersPage() {
                   Código Postal (ZIP Code)
                 </Label>
                 <Input
-                  value={formData.zipCode}
+                  data-context-help="settings.address" value={formData.zipCode}
                   onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
                   placeholder="33101"
                   className="bg-inverse border-inverse-border text-inverse-foreground rounded-xl focus:ring-ring"
@@ -750,13 +750,13 @@ export default function AdminUsersPage() {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setModalOpen(false)}
+                data-context-help="settings.cancel" onClick={() => setModalOpen(false)}
                 className="text-inverse-muted-foreground hover:text-inverse-foreground rounded-xl"
               >
                 {t('adminUsers.cancelBtn')}
               </Button>
               <Button
-                type="submit"
+                data-context-help="settings.save" type="submit"
                 disabled={submitting}
                 className="bg-primary hover:bg-primary/90 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/20"
               >
@@ -771,7 +771,7 @@ export default function AdminUsersPage() {
       <Dialog open={!!deleteTarget} onOpenChange={closeDeleteDialog}>
         <DialogContent className="bg-inverse text-inverse-foreground border border-inverse-border rounded-2xl max-w-md shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-rose-500">
+            <DialogTitle data-context-help="adminUsers.delete" className="text-xl font-bold flex items-center gap-2 text-rose-500">
               <ShieldAlert className="size-6 text-rose-500" />
               {t(deleteFailure === 'last-superadmin'
                 ? 'adminUsers.deleteBlockedTitle'
@@ -797,14 +797,14 @@ export default function AdminUsersPage() {
           </DialogDescription>
           <DialogFooter className="pt-4 border-t border-white/5">
             {deleteFailure ? (
-              <Button type="button" onClick={closeDeleteDialog}>{t('adminUsers.acknowledgeBtn')}</Button>
+              <Button type="button" data-context-help="settings.cancel" onClick={closeDeleteDialog}>{t('adminUsers.acknowledgeBtn')}</Button>
             ) : (
               <>
                 <Button
                   type="button"
                   variant="ghost"
                   disabled={deleting}
-                  onClick={closeDeleteDialog}
+                  data-context-help="settings.cancel" onClick={closeDeleteDialog}
                   className="text-inverse-muted-foreground hover:text-inverse-foreground rounded-xl"
                 >
                   {t('adminUsers.cancelBtn')}
@@ -812,7 +812,7 @@ export default function AdminUsersPage() {
                 <Button
                   type="button"
                   disabled={deleting}
-                  onClick={executeDelete}
+                  data-context-help="adminUsers.delete" onClick={executeDelete}
                   className="bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl shadow-lg shadow-rose-500/20"
                 >
                   {deleting ? t('adminUsers.deletingBtn') : t('adminUsers.deleteBtn')}

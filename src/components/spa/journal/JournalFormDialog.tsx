@@ -88,7 +88,7 @@ export function JournalFormDialog({
       <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto p-0">
         <div className="p-6 space-y-4">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle data-context-help="journal.form">
               {editingEntryId ? t('journal.editEntry') : t('journal.newEntry')}
             </DialogTitle>
             <DialogDescription>
@@ -98,14 +98,14 @@ export function JournalFormDialog({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium">{t('journal.entryDate')}</label>
-              <CompanyDateInput value={formDate} onValueChange={dateValue => onFormDateChange(dateValue)} />
+              <label data-context-help="journal.date" className="text-sm font-medium">{t('journal.entryDate')}</label>
+              <div data-context-help="journal.date"><CompanyDateInput value={formDate} onValueChange={dateValue => onFormDateChange(dateValue)} /></div>
             </div>
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t('journal.entryReference')}</label>
               <Input
                 placeholder="e.g. INV-001"
-                value={formReference}
+                data-context-help="journal.reference" value={formReference}
                 onChange={(e) => onFormReferenceChange(e.target.value)}
               />
             </div>
@@ -113,7 +113,7 @@ export function JournalFormDialog({
               <label className="text-sm font-medium">{t('journal.entryDescription')}</label>
               <Input
                 placeholder={t('journal.entryDescription')}
-                value={formDescription}
+                data-context-help="journal.description" value={formDescription}
                 onChange={(e) => onFormDescriptionChange(e.target.value)}
               />
             </div>
@@ -123,7 +123,7 @@ export function JournalFormDialog({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[45%]">{t('journal.account')}</TableHead>
+                  <TableHead data-context-help="journal.account" className="w-[45%]">{t('journal.account')}</TableHead>
                   <TableHead className="hidden sm:table-cell">
                     {t('common.description')}
                   </TableHead>
@@ -135,7 +135,7 @@ export function JournalFormDialog({
               <TableBody>
                 {formLines.map((line, idx) => (
                   <TableRow key={line.id}>
-                    <TableCell>
+                    <TableCell data-context-help="journal.account">
                       <AccountSelector
                         accounts={accounts}
                         value={line.glAccountId}
@@ -145,7 +145,7 @@ export function JournalFormDialog({
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       <Input
-                        value={line.description}
+                        data-context-help="journal.description" value={line.description}
                         onChange={(e) => onUpdateLine(line.id, 'description', e.target.value)}
                         placeholder="—"
                         className="h-9"
@@ -156,7 +156,7 @@ export function JournalFormDialog({
                         type="number"
                         step="0.01"
                         min="0"
-                        value={line.debit || ''}
+                        data-context-help="journal.debit" value={line.debit || ''}
                         onChange={(e) => {
                           const val = parseFloat(e.target.value) || 0;
                           onUpdateLine(line.id, 'debit', val);
@@ -170,7 +170,7 @@ export function JournalFormDialog({
                         type="number"
                         step="0.01"
                         min="0"
-                        value={line.credit || ''}
+                        data-context-help="journal.credit" value={line.credit || ''}
                         onChange={(e) => {
                           const val = parseFloat(e.target.value) || 0;
                           onUpdateLine(line.id, 'credit', val);
@@ -184,7 +184,7 @@ export function JournalFormDialog({
                         variant="ghost"
                         size="icon"
                         className="size-8 text-muted-foreground hover:text-red-600"
-                        onClick={() => onRemoveLine(line.id)}
+                        data-context-help="journal.remove" onClick={() => onRemoveLine(line.id)}
                         disabled={formLines.length <= 2}
                       >
                         <X className="size-3.5" />
@@ -200,7 +200,7 @@ export function JournalFormDialog({
                       <Button
                         variant="outline"
                         size="sm"
-                        onClick={onAddLine}
+                        data-context-help="journal.add" onClick={onAddLine}
                         className="h-7 text-xs"
                       >
                         <Plus className="size-3 mr-1" />
@@ -222,19 +222,19 @@ export function JournalFormDialog({
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            <Button variant="outline" data-context-help="journal.cancel" onClick={() => onOpenChange(false)} disabled={saving}>
               {t('common.cancel')}
             </Button>
             <Button
               variant="secondary"
-              onClick={() => onSave('draft')}
+              data-context-help="journal.saveDraft" onClick={() => onSave('draft')}
               disabled={saving || !formDate || formLines.length < 2}
             >
               {saving && <Loader2 className="size-4 mr-1 animate-spin" />}
               {t('journal.saveDraft')}
             </Button>
             <Button
-              onClick={() => onSave('posted')}
+              data-context-help="journal.savePosted" onClick={() => onSave('posted')}
               disabled={saving || !formDate || formLines.length < 2 || !isBalanced}
             >
               {saving && <Loader2 className="size-4 mr-1 animate-spin" />}
