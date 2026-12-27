@@ -13,9 +13,11 @@ import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { AiProposalSection } from '../../src/components/import/AiProposalSection';
+import { useAuthStore } from '@/store/auth-store';
 
 afterEach(() => {
   cleanup();
+  useAuthStore.getState().logout();
   vi.unstubAllGlobals();
 });
 
@@ -194,13 +196,18 @@ describe('S10 §12 — AiProposalSection (T1–T17)', () => {
     expect(screen.queryByTestId('ai-proposal-section')).not.toBeInTheDocument();
   });
 
-  it('T5: loaded state shows description, date, amount, proposed GL code+name and role', async () => {
+  it.each([
+    ['MDY', '01/15/2026'],
+    ['DMY', '15/01/2026'],
+    ['ISO', '2026-01-15'],
+  ] as const)('T5: %s shows description, company date, amount, proposed GL code+name and role', async (dateFormat, expectedDate) => {
+    useAuthStore.getState().setActiveCompany({ id: 'company-1', legalName: 'Synthetic company', taxId: null, role: 'company_admin', isOnboardingComplete: true, dateFormat });
     renderSection();
     await waitFor(() => expect(screen.getByTestId('ai-proposal-section')).toBeInTheDocument());
     // Description
     expect(screen.getByText('AMAZON WEB SERVICES')).toBeInTheDocument();
-    // Date + amount (same rendering rules as the component)
-    const expectedLine = `${new Date(PROPOSAL.transaction.date).toLocaleDateString(undefined, { timeZone: 'UTC' })} · ${PROPOSAL.transaction.amount.toFixed(2)}`;
+    // Independent expectations: exact format selected for the company, and unchanged amount.
+    const expectedLine = `${expectedDate} · -123.45`;
     expect(screen.getByText(expectedLine)).toBeInTheDocument();
     // proposedGlAccount.code + name
     expect(screen.getByTestId('ai-proposed-account')).toHaveTextContent('5.1.1 Office Expense');
@@ -539,6 +546,7 @@ describe('S10 §12 — AiProposalSection (T1–T17)', () => {
   it('T16e: 401/403 show the access error and never mutate anything', async () => {
     for (const status of [401, 403]) {
       cleanup();
+  useAuthStore.getState().logout();
       vi.clearAllMocks();
       fetchMock.mockReset();
       fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
