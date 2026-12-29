@@ -761,7 +761,7 @@ it('BR-02 validation: rejected candidates answer 400 with the write-path message
     { body: { candidate: { conditions: [] } }, error: 'candidate.conditions must be a non-empty array' },
     {
       body: { candidate: { conditions: [{ field: 'description', operator: 'regex', value: 'x' }] } },
-      error: 'condition operator must be one of: contains, starts_with, ends_with, equals, amount_greater, amount_less, greater_than, less_than',
+      error: 'condition operator must be one of: contains, starts_with, ends_with, recurring_rent, reviewed_variants, equals, amount_greater, amount_less, greater_than, less_than',
     },
     {
       body: { candidate: { conditions: [{ field: 'description', operator: 'contains', value: '   ' }] } },
