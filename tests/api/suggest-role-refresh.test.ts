@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   transactions: vi.fn(),
   selectionCount: vi.fn(),
   memoryRead: vi.fn(),
+  memoryList: vi.fn(),
   memoryWrite: vi.fn(),
   contexts: vi.fn(),
   safeFetch: vi.fn(),
@@ -25,7 +26,7 @@ vi.mock('@/lib/db', () => ({ db: {
   company: { findUnique: mocks.company },
   companyKnowledge: { findFirst: mocks.identity, findMany: mocks.identities },
   bankTransaction: { findMany: mocks.transactions, count: mocks.selectionCount },
-  systemMemory: { findFirst: mocks.memoryRead, upsert: mocks.memoryWrite },
+  systemMemory: { findFirst: mocks.memoryRead, findMany: mocks.memoryList, upsert: mocks.memoryWrite },
   entityContext: { findMany: mocks.contexts },
   glAccount: { findMany: mocks.accounts },
 } }));
@@ -53,6 +54,7 @@ beforeEach(() => {
   mocks.identity.mockResolvedValue({ id: 'confirmed-1', companyId: 'active-company', canonicalName: 'EXAMPLE ENTITY', status: 'active', source: 'company_knowledge', mergedIntoId: null, relationship: 'owner', metadata: {} });
   mocks.identities.mockResolvedValue([]);
   mocks.transactions.mockResolvedValue([]);
+  mocks.memoryList.mockResolvedValue([]);
   mocks.webSearch.mockResolvedValue(null);
   mocks.company.mockResolvedValue({ autoRoleAssignment: true, legalName: 'Active Company' });
   mocks.contexts.mockImplementation(async () => structuredClone(storedContexts));
@@ -1591,6 +1593,22 @@ describe('bank statement account preview', () => {
       });
       expect(await res.json()).toMatchObject({ accountId: 'receivables', question: null });
     });
+    it('proposes a sibling under the actual service revenue parent instead of borrowing any other entity account', async () => {
+      const foreign = {...revenue,id:'foreign',code:'OTHER',name:'Ingresos por servicios · First Vendor',parentId:revenue.id};
+      const contaminated = {...revenue,id:'mixed',code:'MIXED',name:'Ingresos por servicios · First Vendor · Second Vendor',parentId:revenue.id};
+      const output={economicTreatment:'SERVICE_REVENUE',evidence:'cobro de servicios prestados',accountCode:foreign.code,subaccountName:foreign.name,needsClarification:false};
+      const input={previewCounterparty:'Second Vendor',movementClarification:'Es un cobro de servicios prestados que no estaba registrado.',directionProfile:{debitPct:0,creditPct:1}};
+      const res=await tryTreatment(output,[revenue,foreign,contaminated,otherRevenue],input);
+      expect(await res.json()).toMatchObject({accountId:null,question:null,subaccountProposal:{parent:{id:revenue.id},name:'Second Vendor'}});
+      const correct = {...revenue,id:'second',code:'OTHER-2',name:'Second Vendor',parentId:revenue.id};
+      const reused=await tryTreatment(output,[revenue,foreign,contaminated,correct,otherRevenue],input);
+      expect(await reused.json()).toMatchObject({accountId:'second',question:null});
+    });
+    it('does not reuse a receivable scoped to another entity', async () => {
+      const foreign={...receivables,id:'foreign-ar',code:'AR-OLD',name:'Cuentas por cobrar · First Vendor',parentId:receivables.id};
+      const res=await tryTreatment({economicTreatment:'SERVICE_RECEIVABLE',accountCode:foreign.code,evidence:'factura por servicios ya registrada',needsClarification:false},[assetRoot,receivables,foreign],{previewCounterparty:'Second Vendor',movementClarification:'Es el cobro de una factura por servicios ya registrada.',directionProfile:{debitPct:0,creditPct:1}});
+      expect(await res.json()).toMatchObject({accountId:null,question:null});
+    });
     it('does not make a revenue suggestion when the same facts are attached to an outgoing movement', async () => {
       const res = await tryTreatment({ economicTreatment: 'SERVICE_REVENUE', evidence: 'cobro de servicios prestados', needsClarification: false }, [revenue], {
         movementClarification: 'Es un cobro de servicios prestados', directionProfile: { debitPct: 1, creditPct: 0 },
@@ -1949,5 +1967,609 @@ describe('movement-scoped local memory', () => {
     expect(text).toContain(samples[0]);
     expect(text).toContain(samples[3]);
     expect(text).not.toContain(samples[1]);
+  });
+});
+
+describe('statement relationship evidence', () => {
+  const scope = { ids: ['a', 'b', 'c'], observedName: 'Private Counterparty' };
+  const rows = [
+    { id: 'a', description: 'Private Counterparty DES:ACH PMT ID:SECRET123 INDN:PRIVATE PERSON', amount: -123.45 },
+    { id: 'b', description: 'Private Counterparty DES:ACH PMT ID:SECRET456', amount: -42.50 },
+    { id: 'c', description: 'Refund from Private Counterparty', amount: 10 },
+  ];
+  function answer(relationship: string | null, question: string | null, interpretation?: string) {
+    mocks.safeFetch.mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify({ relationship, question, ...(interpretation && { interpretation }) }) } }],
+    })));
+  }
+  it.each(['es','en'])('reads authoritative company-scoped rows before asking in %s, and sends only aggregate evidence', async locale => {
+    mocks.transactions.mockResolvedValue(rows);
+    const question = locale === 'es' ? '¿A qué obligación corresponden estos pagos?' : 'What obligation do these payments relate to?';
+    const interpretation = locale === 'es' ? 'Los débitos ACH podrían ser pagos de una obligación; el reintegro debe revisarse por separado.' : 'ACH debits may pay an obligation; the refund needs separate review.';
+    answer(null, question, interpretation);
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, locale);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ relationship: null, question, interpretation });
+    expect(mocks.transactions).toHaveBeenCalledWith({
+      where: { id: { in: scope.ids }, isIgnored: false, statement: { companyId: 'active-company', bankAccount: { companyId: 'active-company' } } },
+      select: { id: true, description: true, amount: true },
+    });
+    const payload = JSON.parse(String(mocks.safeFetch.mock.calls.at(-1)?.[1]?.body));
+    const sent = JSON.parse(payload.messages[1].content);
+    expect(sent.bankEvidence).toMatchObject({
+      total: 3, directionCounts: { debit: 2, credit: 1, zero: 0 },
+      channels: [{ kind: 'ach', count: 2 }], paymentCount: 2,
+      clues: [{ clue: locale === 'es' ? 'reembolso / devolución' : 'refund / reimbursement', matchingOperations: 1, directions: ['credit'] }],
+    });
+    expect(sent.description).toBe('');
+    expect(JSON.stringify(payload)).not.toMatch(/Private Counterparty|PRIVATE PERSON|SECRET123|SECRET456|123\.45|42\.50/);
+    expect(payload.messages[0].content).toContain('Read bankEvidence before');
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+    expect(mocks.accounts).not.toHaveBeenCalled();
+  });
+  it('refuses a missing or foreign row before any provider call', async () => {
+    mocks.transactions.mockResolvedValue(rows.slice(0,2));
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, 'es');
+    expect(response.status).toBe(404);
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it.each([null, { ids: [], observedName: 'X' }, { ids: ['a','a'], observedName: 'X' }, { ids: ['a'], observedName: '' }])('rejects malformed selection %j', async selection => {
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: selection }, 'es');
+    expect(response.status).toBe(400);
+    expect(mocks.transactions).not.toHaveBeenCalled();
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('does not accept an invented relationship before the operator supplies facts', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    answer('Tu empresa paga su tarjeta de crédito.', null);
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, 'es');
+    expect(response.status).toBe(502);
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('rejects a question without any preliminary interpretation on the evidence-first path', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    answer(null, '¿Qué relación tiene con la empresa?');
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, 'es');
+    expect(response.status).toBe(502);
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('passes the previous question as context and keeps the answer a proposal', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    answer('Tu empresa paga la tarjeta de un socio.', null);
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope,
+      relationshipPreviousQuestion: '¿De quién es la tarjeta?', movementClarification: 'Es de un socio.' }, 'es');
+    expect(response.status).toBe(200);
+    const payload = JSON.parse(String(mocks.safeFetch.mock.calls.at(-1)?.[1]?.body));
+    expect(JSON.parse(payload.messages[1].content)).toMatchObject({ previousQuestion: '¿De quién es la tarjeta?', clarification: 'Es de un socio.' });
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it.each([
+    '¿Esos pagos corresponden al pago de saldos de tarjetas de crédito?',
+    '¿Estos pagos corresponden al pago de saldos de tarjetas de crédito?',
+  ])('refuses to repeat an answered question: %s', async repeated => {
+    mocks.transactions.mockResolvedValue(rows);
+    const question = '¿Estos pagos corresponden al pago de saldos de tarjetas de crédito?';
+    const userAnswer = 'Sí, son pagos de saldos de tarjetas de crédito.';
+    answer(null, repeated, 'Posible pago de una tarjeta.');
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope,
+      relationshipPreviousQuestion: question, movementClarification: userAnswer,
+      relationshipHistory: [{ question, answer: userAnswer }] }, 'es');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ code: 'AI_RELATIONSHIP_REPEATED_QUESTION' });
+    const payload = JSON.parse(String(mocks.safeFetch.mock.calls.at(-1)?.[1]?.body));
+    expect(JSON.parse(payload.messages[1].content).answeredQuestions).toEqual([{ question, answer: userAnswer }]);
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('uses all previous answers on a retry, even without a new clarification, and accepts a proposal', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    const history = [{ question: '¿Son pagos de tarjeta?', answer: 'Sí, pagos de tarjeta.' },
+      { question: '¿Es una entidad financiera?', answer: 'Es la entidad emisora.' }];
+    const relationship = 'Tu empresa realiza pagos de saldo de tarjeta a la entidad emisora.';
+    answer(relationship, null, 'La relación fue aclarada por el operador.');
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope, relationshipHistory: history }, 'es');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ relationship, question: null });
+    const payload = JSON.parse(String(mocks.safeFetch.mock.calls.at(-1)?.[1]?.body));
+    expect(JSON.parse(payload.messages[1].content).answeredQuestions).toEqual(history);
+    expect(payload.messages[0].content).toContain('not the ledger account or ownership of an obligation');
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('rejects a compound question instead of asking for purpose and ownership together', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    answer(null, '¿Son pagos de tarjeta, y en caso afirmativo, de quién es la obligación?', 'Posible pago de tarjeta.');
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, 'es');
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ code: 'AI_RELATIONSHIP_MULTIPLE_QUESTIONS' });
+  });
+  it('rejects malformed history before contacting the provider', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope,
+      relationshipHistory: [{ question: '¿Qué es?', answer: '' }] }, 'es');
+    expect(response.status).toBe(400);
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('returns a clear unavailable response with no provider or writes when unconfigured', async () => {
+    mocks.transactions.mockResolvedValue(rows);
+    mocks.getAiConfig.mockResolvedValue(null);
+    const response = await request({ relationshipOnly: true, description: '', relationshipSelection: scope }, 'es');
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+});
+
+
+it('asks only card ownership for an existing associated partner, then uses the actual corporate liability account', async () => {
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'tx', description:'DEMO CARD DES:ACH PMT ID:REF INDN:Fixture Partner CO ID:123', amount:-100}]);
+  mocks.contexts.mockResolvedValue([{pattern:'fixture partner',role:'SOCIO'}]);
+  mocks.accounts.mockResolvedValue([{id:'card-payable',code:'L999',name:'Credit Cards Payable',accountType:'liability',normalBalance:'credit',parentId:null}]);
+  const input = {previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewRole:'Tu empresa realiza pagos de saldos de tarjeta de crédito vinculados a esta entidad.',previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0}};
+  const first = await request(input,'es');
+  expect(first.status).toBe(200);
+  const question = await first.json();
+  expect(question).toMatchObject({accountId:null,question:'¿La tarjeta asociada a Fixture Partner es personal o de la empresa?'});
+  expect(question.interpretation).toContain('Tu empresa pagó a DEMO CARD');
+  expect(question.interpretation).toContain('SOCIO');
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+  const second = await request({...input,previewQuestion:question.question,previewAnswer:'De la empresa'},'es');
+  expect(await second.json()).toMatchObject({accountId:'card-payable',question:null});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+it.each(['persona', 'de una persona', 'personal'])('continues a recognized personal card reply (%s) from verified ACH evidence', async (answer) => {
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'tx',description:'DEMO CARD DES:ACH PMT ID:REF INDN:Fixture Partner CO ID:123',amount:-100}]);
+  mocks.contexts.mockResolvedValue([{pattern:'fixture partner',role:'SOCIO'}]);
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:'\u00bfLa tarjeta asociada a Fixture Partner es personal o de la empresa?',answer}])});
+  const input={previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewRole:'Tu empresa realiza pagos de saldos de tarjeta de cr\u00e9dito vinculados a esta entidad.',previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0}};
+  const response=await request(input,'es');
+  expect(await response.json()).toMatchObject({accountId:null,interpretation:'La tarjeta es personal.',question:expect.stringContaining('consumos personales')});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+it('uses the verified associated person for personal charges after the remembered persona answer', async () => {
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'tx',description:'DEMO CARD DES:ACH PMT ID:REF INDN:Fixture Partner CO ID:123',amount:-100}]);
+  mocks.accounts.mockResolvedValue([
+    {id:'root',code:'W1',name:'Retiros de socios',accountType:'equity',normalBalance:'debit',parentId:null},
+    {id:'holder',code:'W1-01',name:'Retiros de Socio \u00b7 Fixture Partner',accountType:'equity',normalBalance:'debit',parentId:'root'},
+    {id:'other',code:'W1-02',name:'Retiros de Socio \u00b7 Other Person',accountType:'equity',normalBalance:'debit',parentId:'root'},
+  ]);
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:'\u00bfLa tarjeta asociada a Fixture Partner es personal o de la empresa?',answer:'persona'}])});
+  const response=await request({previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0},previewQuestion:'\u00bfSe pagaron consumos personales o se reintegraron gastos de la empresa hechos con esa tarjeta?',previewAnswer:'personales'},'es');
+  expect(await response.json()).toMatchObject({accountId:null,question:null,subaccountProposal:{parent:{id:'holder'}}});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+it.each(['s\u00ed','de nombre Fixture Partner','no s\u00e9'])('keeps the ownership question actionable for an ambiguous answer (%s)', async (answer) => {
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'tx',description:'DEMO CARD DES:ACH PMT ID:REF INDN:Fixture Partner CO ID:123',amount:-100}]);
+  mocks.contexts.mockResolvedValue([{pattern:'fixture partner',role:'SOCIO'}]);
+  mocks.accounts.mockResolvedValue([{id:'card-payable',code:'L999',name:'Credit Cards Payable',accountType:'liability',normalBalance:'credit',parentId:null}]);
+  const input={previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewRole:'Tu empresa realiza pagos de saldos de tarjeta de cr\u00e9dito vinculados a esta entidad.',previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0}};
+  const response=await request({...input,previewQuestion:'\u00bfLa tarjeta asociada a Fixture Partner es personal o de la empresa?',previewAnswer:answer},'es');
+  const result=await response.json();
+  expect(result).toMatchObject({accountId:null,question:expect.stringContaining('tarjeta personal o empresarial')});
+  const corrected=await request({...input,previewQuestion:result.question,previewAnswer:'empresa'},'es');
+  expect(await corrected.json()).toMatchObject({accountId:'card-payable',question:null});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+it('asks relationship first if INDN is unknown, then asks about ownership without consulting a provider', async () => {
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'tx',description:'DEMO CARD DES:ACH PMT ID:REF INDN:Unknown Person CO ID:123',amount:-100}]);
+  mocks.contexts.mockResolvedValue([]);
+  const input={previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewRole:'Your company makes credit card balance payments associated with this entity.',previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0}};
+  const first = await request(input,'en');
+  const firstResult = await first.json();
+  expect(firstResult).toMatchObject({accountId:null,question:'How is Unknown Person related to your company?'});
+  const next = await request({...input,previewQuestion:firstResult.question,previewAnswer:'Partner'},'en');
+  expect(await next.json()).toMatchObject({accountId:null,question:'Is the card associated with Unknown Person personal or a company card?'});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+it('uses the acknowledged entity and verified incoming EDI payments to ask a concrete question before suggesting the actual account', async () => {
+  mocks.selectionCount.mockResolvedValue(2);
+  mocks.transactions.mockResolvedValue([
+    {id:'first',description:'FIXTURE 6795 DES:EDI PAYMNT ID:ABC INDN:Sample Person CO',amount:100},
+    {id:'second',description:'FIXTURE 6795 DES:EDI PAYMNT ID:XYZ INDN:Sample Person CO',amount:200},
+  ]);
+  mocks.accounts.mockResolvedValue([
+    {id:'service',code:'R999',name:'Ingresos por servicios',accountType:'revenue',normalBalance:'credit',parentId:null},
+    {id:'receivable',code:'A999',name:'Cuentas por cobrar',accountType:'asset',normalBalance:'debit',parentId:null},
+  ]);
+  const input = { previewAccountOnly:true, previewSelection:{bankAccountId:'bank',ids:['first','second']},
+    description:'[counterparty] DES:EDI PAYMNT',previewRole:'Example Platform',previewCounterparty:'FIXTURE 6795', directionProfile:{creditPct:1,debitPct:0} };
+  const first = await request(input,'es');
+  expect(first.status).toBe(200);
+  const firstResult = await first.json();
+  expect(firstResult).toMatchObject({accountId:null,question:'\u00bfEstos pagos corresponden a servicios prestados por tu empresa?'});
+  expect(firstResult.interpretation).toContain('FIXTURE 6795');
+  expect(firstResult.interpretation).toContain('Example Platform');
+  expect(firstResult.interpretation).not.toContain('[counterparty]');
+  const second = await request({...input,previewQuestion:firstResult.question,previewAnswer:'S\u00ed'},'es');
+  const secondResult = await second.json();
+  expect(secondResult).toMatchObject({accountId:null,question:'\u00bfEstos servicios ya estaban registrados como cuentas por cobrar?'});
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:firstResult.question,answer:'S\u00ed'}])});
+  const third = await request({...input,previewQuestion:secondResult.question,previewAnswer:'No'},'es');
+  expect(await third.json()).toMatchObject({accountId:'service',question:null});
+  const fourth = await request({...input,previewQuestion:secondResult.question,previewAnswer:'S\u00ed'},'es');
+  expect(await fourth.json()).toMatchObject({accountId:'receivable',question:null});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+  expect(mocks.getAiConfig).not.toHaveBeenCalled();
+});
+
+
+it('continues a remembered business-expense payment on a personal card without AI or guessing an account', async () => {
+  mocks.selectionCount.mockResolvedValue(1);
+  const ownership = {question:'¿La tarjeta asociada a Fixture Partner es personal o de la empresa?',answer:'persona'};
+  const expenses = {question:'¿Se pagaron consumos personales o se reintegraron gastos de la empresa hechos con esa tarjeta?',answer:'gastos de la empresa con esa tarjeta'};
+  const input = {previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['tx']},previewCounterparty:'DEMO CARD',directionProfile:{debitPct:1,creditPct:0}};
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([ownership,expenses])});
+  const first = await (await request(input,'es')).json();
+  expect(first).toMatchObject({accountId:null,interpretation:expect.stringContaining('gastos de la empresa'),question:expect.stringContaining('ya estaban registrados')});
+  const second = await (await request({...input,previewAnswer:'no',previewQuestion:first.question},'es')).json();
+  expect(second).toMatchObject({accountId:null,question:expect.stringContaining('tipo de gasto')});
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([ownership,expenses,{question:first.question,answer:'no'}])});
+  const mixed = await (await request({...input,previewAnswer:'varios',previewQuestion:second.question},'es')).json();
+  expect(mixed).toMatchObject({accountId:null,question:null,interpretation:expect.stringContaining('detalle de los consumos')});
+  mocks.accounts.mockResolvedValue([{id:'expense',code:'TEST-E',name:'Combustible',accountType:'expense',normalBalance:'debit',parentId:null},{id:'other',code:'TEST-L',name:'Combustible',accountType:'liability',normalBalance:'credit',parentId:null}]);
+  const chosen = await (await request({...input,previewAnswer:'Combustible',previewQuestion:second.question},'es')).json();
+  expect(chosen).toMatchObject({accountId:'expense',question:null});
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([ownership,expenses])});
+  const debt = await (await request({...input,previewAnswer:'sí',previewQuestion:first.question},'es')).json();
+  expect(debt).toMatchObject({accountId:null,question:expect.stringContaining('cuenta por pagar')});
+  mocks.memoryRead.mockResolvedValue({content:JSON.stringify([ownership,expenses,{question:first.question,answer:'sí'}])});
+  const paid = await (await request({...input,previewAnswer:'TEST-L',previewQuestion:debt.question},'es')).json();
+  expect(paid).toMatchObject({accountId:'other',question:null});
+  expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+
+it('uses the correct generic parent instead of a foreign named child for any compatible account category', async () => {
+  const {resolveAccountGuidance}=await import('@/lib/services/entity-account-guidance');
+  const parent={id:'parent',code:'P',name:'Equipment expenses',accountType:'expense',normalBalance:'debit',parentId:null};
+  const foreign={...parent,id:'foreign',code:'P-01',name:'Equipment expenses · First Vendor',parentId:'parent'};
+  const same={...parent,id:'same',code:'P-02',name:'Equipment expenses · Second Vendor',parentId:'parent'};
+  const input={accountCode:foreign.code,intent:'OPERATING_EXPENSE',evidence:'equipment maintenance',needsClarification:false};
+  const chart=[parent,foreign,same]; const direction={creditPct:0,debitPct:1};
+  expect(resolveAccountGuidance(input,chart,['equipment maintenance'],direction,'en',undefined,['Second Vendor']).account?.id).toBe('parent');
+  expect(resolveAccountGuidance({...input,accountCode:same.code},chart,['equipment maintenance'],direction,'en',undefined,['Second Vendor']).account?.id).toBe('same');
+});
+
+
+describe('verified receipt checks the internal receivable ledger before asking', () => {
+  const revenue = {id:'revenue',code:'R',name:'Ingresos por servicios',accountType:'revenue',normalBalance:'credit',parentId:null};
+  const receivable = {id:'receivable',code:'A',name:'Accounts Receivable',accountType:'asset',normalBalance:'debit',parentId:null,balance:0,_count:{journalLines:0}};
+  const selection = {previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['receipt']},description:'EXAMPLE ENTITY DES:TRANSFER',previewCounterparty:'EXAMPLE ENTITY',previewRole:'Alquiler de coches entre particulares',directionProfile:{creditPct:1,debitPct:0}};
+  it.each([false,true])('only excludes the prior-invoice question when the entire branch is empty (linked child: %s)', async linkedChild => {
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.accounts.mockResolvedValue([revenue,receivable,...(linkedChild ? [{...receivable,id:'child',code:'A-1',name:'Otro cliente',parentId:'receivable',_count:{journalLines:1}}] : [])]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:true,clarificationQuestion:'\u00bfEs el cobro de una factura ya registrada como cuenta por cobrar?',evidence:'DES:TRANSFER',interpretation:'La empresa recibi\u00f3 un pago.'})}}]}));
+    const response=await request(selection,'es');
+    expect(response.status).toBe(200);
+    const result=await response.json();
+    expect(result.accountId).toBeNull();
+    expect(result.question).toBe(linkedChild ? '\u00bfEs el cobro de una factura ya registrada como cuenta por cobrar?' : '\u00bfLos pagos recibidos de EXAMPLE ENTITY corresponden a esta actividad: Alquiler de coches entre particulares?');
+    if (!linkedChild) expect(result.interpretation).toContain('Alquiler de coches entre particulares');
+    expect(mocks.accounts).toHaveBeenCalledWith(expect.objectContaining({where:{companyId:'active-company',accountType:'asset'}}));
+    const payload=JSON.parse(String(mocks.safeFetch.mock.calls[0]?.[1]?.body));
+    expect(Boolean(JSON.parse(payload.messages[1].content).bankFacts.emptyReceivableLedger)).toBe(!linkedChild);
+  });
+  it.each([
+    {economicTreatment:'SERVICE_RECEIVABLE'},
+    {accountCode:'A'},
+    {parentAccountCode:'A',subaccountName:'Customer receivable'},
+    {accountCode:'A-1'},
+  ])('rejects a provider receivable proposal when the checked internal ledger is empty: %j',async(proposal)=>{
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.accounts.mockResolvedValue([revenue,receivable,{...receivable,id:'child',code:'A-1',name:'Third party',parentId:'receivable'}]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:false,intent:'CUSTOMER_PAYMENT',evidence:'DES:TRANSFER',interpretation:'Cobro ya contabilizado.',...proposal})}}]}));
+    const res=await request(selection,'es');
+    expect(res.status).toBe(200);
+    const result=await res.json();
+    expect(result).toMatchObject({accountId:null,interpretation:expect.stringContaining('No encontr\u00e9 cuentas por cobrar'),question:expect.stringContaining('ingresos propios')});
+    expect(result.subaccountProposal).toBeUndefined();
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('retains identity and known activity for a generic provider question', async () => {
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.accounts.mockResolvedValue([revenue,receivable]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:true,clarificationQuestion:'\u00bfPara qu\u00e9 fueron los movimientos marcados?'})}}]}));
+    const res=await request(selection,'es');
+    expect(await res.json()).toMatchObject({accountId:null,interpretation:expect.stringContaining('EXAMPLE ENTITY'),question:'\u00bfLos pagos recibidos de EXAMPLE ENTITY corresponden a esta actividad: Alquiler de coches entre particulares?'});
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('honors an affirmative answer tied to the contextual activity and preserves it as evidence',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);
+    const rent={...revenue,id:'rent',code:'RENT',name:'Ingresos por alquileres'};
+    mocks.accounts.mockResolvedValue([rent,receivable]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:false,intent:'RENT_PAYMENT',accountCode:'RENT',evidence:'Alquiler de coches entre particulares',interpretation:'Ingresos por alquileres de coches.'})}}]}));
+    const res=await request({...selection,previewQuestion:'\u00bfLos pagos recibidos de EXAMPLE ENTITY corresponden a esta actividad: Alquiler de coches entre particulares?',previewAnswer:'S\u00ed'},'es');
+    const sent=JSON.parse(String(mocks.safeFetch.mock.calls[0]?.[1]?.body));
+    expect(JSON.parse(sent.messages[1].content).clarification).toBe('Alquiler de coches entre particulares');
+    expect(await res.json()).toMatchObject({accountId:'rent',question:null});
+  });
+  it('skips asking again about prior recognition when a verified EDI service is confirmed and the ledger is empty',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.transactions.mockResolvedValue([{id:'receipt',description:'EXAMPLE ENTITY DES:EDI PAYMNT ID:ABC INDN:Sample Person CO',amount:100}]);
+    mocks.accounts.mockResolvedValue([revenue,receivable]);
+    const input={...selection,description:'EXAMPLE ENTITY DES:EDI PAYMNT',previewQuestion:'\u00bfEstos pagos corresponden a servicios prestados por tu empresa?',previewAnswer:'S\u00ed'};
+    const response=await request(input,'es');
+    expect(await response.json()).toMatchObject({accountId:'revenue',question:null});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('shared bank preview evidence boundary', () => {
+  const revenue = {id:'income',code:'R',name:'Service Revenue',accountType:'revenue',normalBalance:'credit',parentId:null};
+  const receivable = {id:'pending',code:'A',name:'Accounts Receivable',accountType:'asset',normalBalance:'debit',parentId:null,balance:0,_count:{journalLines:0}};
+  const selection = {previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['receipt']},description:'Zelle payment from SAMPLE PAYER',previewCounterparty:'SAMPLE PAYER',previewRole:'Proveedor',directionProfile:{creditPct:1,debitPct:0}};
+  it('uses the stored company relationship, does not treat a role as a purpose, and removes excluded ledger accounts before asking the model', async () => {
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.memoryList.mockResolvedValue([{title:'SAMPLE PAYER',content:'SAMPLE PAYER: Cliente',type:'confirmed_bank_relationship'}]);
+    mocks.accounts.mockResolvedValue([revenue,receivable]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:true,clarificationQuestion:'\u00bfPara qu\u00e9 fueron los movimientos marcados?'})}}]}));
+    const response=await request(selection,'es');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({accountId:null,question:expect.stringContaining('concepto'),interpretation:expect.stringContaining('Cliente')});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+    await request({...selection,previewQuestion:'Purpose?',previewAnswer:'un concepto particular'},'es');
+    const payload=JSON.parse(String(mocks.safeFetch.mock.calls[0]?.[1]?.body));
+    const input=JSON.parse(payload.messages[1].content);
+    expect(input).toMatchObject({relationship:'Cliente',relationshipEvidenceKind:'role_only',relationshipSource:'company_confirmed'});
+    expect(input.catalog.map((account:{code:string})=>account.code)).toEqual(['R']);
+    expect(mocks.memoryWrite).toHaveBeenCalled();
+  });
+  it('does not assign a business expense when the only payment evidence is the payment channel', async () => {
+    const expense={id:'expense',code:'E',name:'Materials',accountType:'expense',normalBalance:'debit',parentId:null};
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.accounts.mockResolvedValue([expense]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:false,accountCode:'E',intent:'OPERATING_EXPENSE',interpretation:'Compra de materiales.',evidence:'ONLINE PMT'})}}]}));
+    const response=await request({...selection,directionProfile:{creditPct:0,debitPct:1},description:'SAMPLE PAYER DES:ONLINE PMT',previewRole:'Vende materiales de construcci\u00f3n'},'es');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({accountId:null,question:expect.stringContaining('concepto'),interpretation:expect.stringContaining('no detalla')});
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('shared recurring payment rule', () => {
+  it('matches reviewed rent variants in preview and the real legacy matcher without admitting other operations', async () => {
+    const { evaluateTransactionAgainstRules } = await import('@/lib/services/rule-precedence-engine');
+    const { transactionMatchesRule } = await import('@/lib/services/rule-matching-engine');
+    const rule = {id:'rule',isActive:true,priority:10,transactionDirection:'credit',conditions:[{field:'description' as const,operator:'recurring_rent' as const,value:'zelle payment from sample payer | sample tenant'},{field:'bankAccountId' as const,operator:'equals' as const,value:'bank'}]};
+    const cases = [
+      ['SAMPLE TENANT',100,'bank','Sample Payer',true],
+      ['RENTA SAMPLE TENANT FEBRERO',100,'bank','Sample Payer',true],
+      ['SAMPLE TENANT JULIO RENTA',100,'bank','Sample Payer',true],
+      ['SAMPLE TENANT MES DE MAYO',100,'bank','Sample Payer',true],
+      ['RENTA OTHER TENANT FEBRERO',100,'bank','Sample Payer',false],
+      ['DEPOSITO SAMPLE TENANT',100,'bank','Sample Payer',false],
+      ['SAMPLE TENANT',100,'bank','Other Payer',false],
+      ['SAMPLE TENANT',-100,'bank','Sample Payer',false],
+      ['SAMPLE TENANT',0,'bank','Sample Payer',false],
+      ['SAMPLE TENANT',100,'other-bank','Sample Payer',false],
+    ] as const;
+    for (const [memo,amount,bankAccountId,payer,expected] of cases) {
+      const tx={date:new Date('2025-02-01'),description:'Zelle payment from '+payer+' for "'+memo+'"; Conf# ref123',amount,bankAccountId};
+      expect(transactionMatchesRule(tx,rule)).toBe(expected);
+      expect(evaluateTransactionAgainstRules(tx,[rule]).candidates.length>0).toBe(expected);
+    }
+  });
+});
+
+
+describe('verified recurring rent uses the same evidence as the rule', () => {
+  const parent={id:'service',code:'R',name:'Service Revenue',accountType:'revenue',normalBalance:'credit',parentId:null};
+  const leaf={...parent,id:'rent-leaf',code:'R-1',name:'SAMPLE PAYER',parentId:parent.id};
+  const unrelated={...leaf,id:'other-leaf',code:'R-2',name:'OTHER PAYER'};
+  const receivable={id:'ar',code:'A',name:'Accounts Receivable',accountType:'asset',normalBalance:'debit',parentId:null,balance:0,_count:{journalLines:0}};
+  const selection={previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['one','two']},description:'Zelle payment from [counterparty] for "RENTA SAMPLE TENANT FEBRERO"',previewCounterparty:'SAMPLE PAYER',previewRole:'paga la renta de Sample Tenant',directionProfile:{creditPct:1,debitPct:0}};
+  it.each([false,true])('uses the already existing revenue leaf only when all selected receipts match (mixed: %s)', async mixed=>{
+    mocks.selectionCount.mockResolvedValue(2);
+    mocks.memoryList.mockResolvedValue([{title:'SAMPLE PAYER',content:'SAMPLE PAYER: paga la renta de Sample Tenant',type:'confirmed_bank_relationship'}]);
+    mocks.accounts.mockResolvedValue([parent,leaf,unrelated,receivable]);
+    mocks.transactions.mockResolvedValue([{id:'one',description:'Zelle payment from SAMPLE PAYER for "RENTA SAMPLE TENANT FEBRERO"; Conf# ref123',amount:100},{id:'two',description:'Zelle payment from SAMPLE PAYER for "'+(mixed?'DEPOSITO SAMPLE TENANT':'SAMPLE TENANT')+'"; Conf# ref456',amount:100}]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:true,clarificationQuestion:'\u00bfQu\u00e9 representan estos movimientos?'})}}]}));
+    const response=await request(selection,'es');
+    expect(response.status).toBe(200);
+    const result=await response.json();
+    if(mixed){expect(result.accountId).toBeNull();expect(mocks.safeFetch).toHaveBeenCalled();}
+    else {expect(result).toMatchObject({accountId:'rent-leaf',question:null});expect(mocks.safeFetch).not.toHaveBeenCalled();}
+    expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('does not route a known customer receipt into an unrelated cash account or a new cash subaccount',async()=>{
+    mocks.selectionCount.mockResolvedValue(2);
+    mocks.memoryList.mockResolvedValue([{title:'SAMPLE PAYER',content:'SAMPLE PAYER: Cliente',type:'confirmed_bank_relationship'}]);
+    const cash={id:'cash',code:'C',name:'Cash & Cash Equivalents',accountType:'asset',normalBalance:'debit',parentId:null};
+    mocks.accounts.mockResolvedValue([cash,receivable,parent]);
+    mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({needsClarification:false,intent:'CUSTOMER_PAYMENT',evidence:'[counterparty]',interpretation:'Cobro de cliente',parentAccountCode:'C',subaccountName:'Sample payer'})}}]}));
+    const response=await request({...selection,description:'Zelle payment from [counterparty]'},'es');
+    const result=await response.json();
+    expect(result.accountId).toBeNull();expect(result.subaccountProposal).toBeUndefined();expect(result.interpretation).toContain('ya entr');
+  });
+});
+
+
+describe('common evidence comparison and reviewed alternatives',()=>{
+  it('does not ask the model or suggest an account before an incomplete memo group is confirmed',async()=>{
+    mocks.selectionCount.mockResolvedValue(2);
+    mocks.transactions.mockResolvedValue([{id:'a',description:'Zelle payment from SAMPLE COMPANY Conf# ref111',amount:100},{id:'b',description:'Zelle payment from SAMPLE COMPANY for "settlement"; Conf# ref222',amount:100}]);
+    const response=await request({previewAccountOnly:true,previewReviewVariants:true,previewSelection:{bankAccountId:'bank',ids:['a','b']},description:'Zelle payment from [counterparty] for settlement',previewCounterparty:'SAMPLE COMPANY',directionProfile:{creditPct:1,debitPct:0}},'es');
+    expect(response.status).toBe(200);const result=await response.json();expect(result.accountId).toBeNull();expect(result.question).toContain('settlement');expect(mocks.safeFetch).not.toHaveBeenCalled();expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  });
+  it('matches only exact reviewed variants, preserving direction, the source account, the holder and the concept',async()=>{
+    const {inspectBankMovementVariants,matchesReviewedVariants}=await import('@/lib/services/bank-movement-variants');
+    const {transactionMatchesRule}=await import('@/lib/services/rule-matching-engine');
+    const {evaluateTransactionAgainstRules}=await import('@/lib/services/rule-precedence-engine');
+    const named=(holder:string,id='contract48')=>({description:`Sample Company DES:ONLINE PMT ID:${id} INDN:${holder} CO`,amount:-120});
+    const short=named('MARIA SAMPLE'),full=named('MARIA ELENA SAMPLE');
+    const group=inspectBankMovementVariants([short,full])!;expect(group.associatedName).toBe('maria elena sample');
+    expect(inspectBankMovementVariants([short,named('MARIA ELENA SAMPLE','other-id')])).toBeNull();
+    expect(inspectBankMovementVariants([short,full,named('MARIA ANA SAMPLE')])).toBeNull();
+    const transfer=(memo:string,party='Sample Company',amount=100)=>({description:`Zelle payment from ${party}${memo?' for "'+memo+'";':''} Conf# ref111`,amount});
+    const alternatives=inspectBankMovementVariants([transfer(''),transfer('settlement')])!;expect(alternatives.needsConfirmation).toBe(true);
+    expect(inspectBankMovementVariants([transfer('deposit'),transfer('settlement')])?.needsConfirmation).toBe(true);
+    for(const [variant,rows] of [[group,[short,full,named('MARIA ANA SAMPLE'),named('MARIA SAMPLE','other-id')]], [alternatives,[transfer(''),transfer('settlement'),transfer('deposit'),transfer('settlement','Other Company')]]] as const){
+      const rule={id:'rule',priority:10,isActive:true,transactionDirection:rows[0].amount>0?'credit':'debit',conditions:[{field:'description' as const,operator:'reviewed_variants' as const,value:variant.value},{field:'bankAccountId' as const,operator:'equals' as const,value:'bank'}]};
+      rows.forEach((row,index)=>{const tx={...row,bankAccountId:'bank',date:new Date('2025-01-01')};expect(matchesReviewedVariants(tx.description,variant.value,tx.amount)).toBe(index<2);expect(transactionMatchesRule(tx,rule)).toBe(index<2);expect(evaluateTransactionAgainstRules(tx,[rule]).candidates.length>0).toBe(index<2);});
+      expect(transactionMatchesRule({...rows[0],bankAccountId:'other'},rule)).toBe(false);
+    }
+  });
+});
+
+
+it('uses one shared-purpose question for distinct or truncated memos, not a false conflict or a guessed account',async()=>{
+  const {inspectBankMovementVariants}=await import('@/lib/services/bank-movement-variants');
+  const rows=[{id:'a',description:'Zelle payment from SAMPLE COMPANY for "Invoice 334"; Conf# ref111',amount:100},{id:'b',description:'Zelle payment from SAMPLE COMPANY for "Invoice 333, thanks"; Conf#',amount:100},{id:'c',description:'Zelle payment from SAMPLE COMPANY for "Invoice 335 partial',amount:100}];
+  expect(inspectBankMovementVariants(rows)?.needsConfirmation).toBe(true);
+  mocks.selectionCount.mockResolvedValue(3);mocks.transactions.mockResolvedValue(rows);
+  const response=await request({previewAccountOnly:true,previewReviewVariants:true,previewSelection:{bankAccountId:'bank',ids:rows.map(x=>x.id)},description:'Zelle payment from [counterparty] for Invoice 334',previewCounterparty:'SAMPLE COMPANY',directionProfile:{creditPct:1,debitPct:0}},'es');
+  expect(response.status).toBe(200);const result=await response.json();expect(result.accountId).toBeNull();expect(result.question).toContain('mismo concepto');expect(result.interpretation).toContain('invoice 333');expect(mocks.safeFetch).not.toHaveBeenCalled();
+});
+
+
+it.each(['liability','expense','asset','equity','revenue'])('walks all account ancestors and rejects a foreign entity even when the associated person matches (%s)', async accountType => {
+  const { resolveScopedAccount } = await import('@/lib/services/entity-account-guidance');
+  const parent = { id: 'root', code: 'P', name: 'General category', accountType, normalBalance: 'credit', parentId: null };
+  const foreign = { ...parent, id: 'foreign', code: 'P-01', name: 'General category \u00b7 First Vendor', parentId: parent.id };
+  const foreignHolder = { ...parent, id: 'foreign-holder', code: 'P-01-01', name: foreign.name + ' \u00b7 Dana Flores', parentId: foreign.id };
+  const current = { ...parent, id: 'current', code: 'P-02', name: 'General category \u00b7 Second Vendor', parentId: parent.id };
+  const currentHolder = { ...parent, id: 'current-holder', code: 'P-02-01', name: current.name + ' \u00b7 Dana Flores', parentId: current.id };
+  const otherHolder = { ...parent, id: 'other-holder', code: 'P-02-02', name: current.name + ' \u00b7 Morgan Reed', parentId: current.id };
+  const chart = [parent, foreign, foreignHolder, current, currentHolder, otherHolder];
+  const facts = ['Second Vendor', 'INDN Dana Flores vehicle loan installment'];
+  expect(resolveScopedAccount(foreignHolder, chart, facts)).toMatchObject({ account: parent, scopeMismatch: true });
+  expect(resolveScopedAccount(currentHolder, chart, facts)).toMatchObject({ account: currentHolder, scopeMismatch: false });
+  expect(resolveScopedAccount(otherHolder, chart, facts)).toMatchObject({ account: current, scopeMismatch: true });
+});
+
+it.each(['accountCode','parentAccountCode'])('rejects a foreign loan branch in a verified bank selection even if the holder is shared: %s', async field => {
+  const mother={id:'loan',code:'L',name:'Loans Payable',accountType:'liability',normalBalance:'credit',parentId:null};
+  const wrong={...mother,id:'wrong',code:'L-1',name:mother.name+' \u00b7 First Vendor',parentId:mother.id};
+  const holder={...mother,id:'holder',code:'L-1-1',name:wrong.name+' \u00b7 Dana Flores',parentId:wrong.id};
+  const contamination={...mother,id:'contamination',code:'L-2',name:wrong.name+' \u00b7 Second Vendor \u00b7 Dana Flores',parentId:mother.id};
+  mocks.accounts.mockResolvedValue([mother,wrong,holder,contamination]);
+  mocks.selectionCount.mockResolvedValue(1);
+  mocks.transactions.mockResolvedValue([{id:'one',description:'Second Vendor DES:LOAN PAYMENT ID:REF123 INDN:Dana Flores CO',amount:-100}]);
+  mocks.memoryList.mockResolvedValue([{title:'Second Vendor',content:'Second Vendor: Empresa identificada: Second Vendor',type:'confirmed_bank_relationship'}]);
+  mocks.safeFetch.mockResolvedValue(Response.json({choices:[{message:{content:JSON.stringify({
+    intent:'LOAN_PAYMENT',evidence:'loan payment',interpretation:'Vehicle loan payment',accountReason:'First Vendor loan',needsClarification:false,
+    [field]:holder.code,subaccountName:holder.name
+  })}}]}));
+  const response=await request({previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['one']},
+    previewCounterparty:'Second Vendor',previewRole:'Empresa identificada: Second Vendor',description:'loan payment INDN:Dana Flores',
+    movementClarification:'vehicle loan payment',directionProfile:{debitPct:1,creditPct:0}},'en');
+  expect(response.status).toBe(200);
+  const data=await response.json();
+  expect(data).toMatchObject({accountId:null,question:null,subaccountProposal:{parent:{id:'loan'},name:'Second Vendor'}});
+  expect(JSON.stringify(data.subaccountProposal)).not.toContain('First Vendor');
+  const sent=JSON.parse(String(mocks.safeFetch.mock.calls[0][1]?.body));
+  const modelInput=JSON.parse(sent.messages.at(-1).content);
+  expect(modelInput.catalog.map((row:{code:string})=>row.code)).toEqual(['L']);
+});
+
+
+
+describe('shared-purpose confirmation is retained independently of the payment concept', () => {
+  const rows = [
+    { id:'a', description:'Zelle payment to SAMPLE PROVIDER for "Invoice 334"; Conf# ref111', amount:-100 },
+    { id:'b', description:'Zelle payment to SAMPLE PROVIDER Conf# ref222', amount:-100 },
+    { id:'c', description:'Zelle payment to SAMPLE PROVIDER for "Invoice 333, thanks"; Conf#', amount:-100 },
+  ];
+  const input = {previewAccountOnly:true,previewReviewVariants:true,previewSelection:{bankAccountId:'bank',ids:['a','b','c']},description:'Zelle payment to [counterparty] for Invoice 334',previewCounterparty:'SAMPLE PROVIDER',directionProfile:{creditPct:0,debitPct:1}};
+  const professional={id:'fees',code:'F',name:'Professional Fees',accountType:'expense',normalBalance:'debit',parentId:null};
+  const rental={...professional,id:'rent',code:'R',name:'Rent Expense'};
+  const legacy='\u00bfTodos corresponden al mismo concepto? Si es as\u00ed, indic\u00e1 cu\u00e1l; si son distintos, respond\u00e9 "distintos".';
+  it('accepts the old persisted yes and uses the acknowledged professional relationship and invoice evidence',async()=>{
+    mocks.selectionCount.mockResolvedValue(3); mocks.transactions.mockResolvedValue(rows); mocks.accounts.mockResolvedValue([professional,rental]);
+    mocks.memoryList.mockResolvedValue([{title:'SAMPLE PROVIDER',content:'SAMPLE PROVIDER: Contadora de la empresa',type:'confirmed_bank_relationship'}]);
+    mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:legacy,answer:'S\u00ed'}])});
+    const res=await request({...input,previewRole:'Contadora de la empresa'},'es');
+    expect(res.status).toBe(200);expect(await res.json()).toMatchObject({accountId:'fees',question:null});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('asks only which concept after affirmative grouping when no relationship establishes the purpose',async()=>{
+    mocks.selectionCount.mockResolvedValue(3); mocks.transactions.mockResolvedValue(rows); mocks.accounts.mockResolvedValue([professional,rental]);
+    const first=await (await request(input,'es')).json();
+    expect(first.question).toContain('mismo concepto');
+    const second=await (await request({...input,previewQuestion:first.question,previewAnswer:'S\u00ed'},'es')).json();
+    expect(second.question).toContain('concepto com');expect(second.interpretation).toContain('Confirmaste');
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('does not combine the group when the operator says the concepts are different',async()=>{
+    mocks.selectionCount.mockResolvedValue(3);mocks.transactions.mockResolvedValue(rows);mocks.accounts.mockResolvedValue([professional,rental]);
+    const result=await (await request({...input,previewQuestion:legacy,previewAnswer:'distintos'},'es')).json();
+    expect(result.accountId).toBeNull();expect(result.interpretation).toContain('por separado');expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+});
+describe('actual expense purpose constrains the specific account',()=>{
+  const rent={id:'rent',code:'R',name:'Rent Expense',accountType:'expense',normalBalance:'debit',parentId:null};
+  const materials={...rent,id:'materials',code:'M',name:'Purchases'};
+  it('does not accept a rent-specific account for a generic expense with no rent evidence',async()=>{
+    const {resolveAccountGuidance}=await import('@/lib/services/entity-account-guidance');
+    const result=resolveAccountGuidance({accountCode:rent.code,intent:'OPERATING_EXPENSE',evidence:'online payment',needsClarification:false},[rent,materials],['online payment'],{debitPct:1,creditPct:0},'en');
+    expect(result.account).toBeNull();
+  });
+  it('matches the stated purchase of client materials to the actual purchases account without a provider',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);mocks.accounts.mockResolvedValue([rent,materials]);
+    mocks.transactions.mockResolvedValue([{id:'one',description:'SAMPLE STORE DES:ONLINE PMT ID:REF123 INDN:Sample Person CO',amount:-100}]);
+    const res=await request({previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['one']},previewCounterparty:'SAMPLE STORE',previewRole:'Ferreteria',description:'ONLINE PMT',movementClarification:'Compre materiales para atender a mis clientes',directionProfile:{debitPct:1,creditPct:0}},'es');
+    expect(res.status).toBe(200);expect(await res.json()).toMatchObject({accountId:'materials',question:null});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('does not infer purchases from the public description of the store alone',async()=>{
+    const {resolveConfirmedExpensePurpose}=await import('@/lib/services/entity-account-guidance');
+    expect(resolveConfirmedExpensePurpose([rent,materials],'Ferreteria y materiales de construccion','SAMPLE STORE','es')).toBeNull();
+  });
+});
+
+
+
+describe('confirmed purpose survives provider limits and contradictory questions',()=>{
+  const vehicle={id:'asset',code:'A',name:'Vehicles',accountType:'asset',normalBalance:'debit',parentId:null};
+  const loan={id:'loan',code:'L',name:'Loans Payable',accountType:'liability',normalBalance:'credit',parentId:null};
+  const input={previewAccountOnly:true,previewSelection:{bankAccountId:'bank',ids:['one']},previewCounterparty:'SAMPLE VENDOR',previewRole:'venta de vehiculos',description:'Zelle payment to SAMPLE VENDOR',directionProfile:{debitPct:1,creditPct:0}};
+  const turns=[{question:'Purpose?',answer:'este pago es por la cuota de un vehiculo'},{question:'Purchase or other?',answer:'adquisicion de un vehiculo para la empresa'},{question:'What did it represent?',answer:'pago de cuota'}];
+  it('retains acquisition and installment facts and proposes a liability without a provider',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);mocks.accounts.mockResolvedValue([vehicle,loan]);
+    mocks.memoryRead.mockResolvedValue({content:JSON.stringify(turns)});
+    const result=await (await request(input,'es')).json();
+    expect(result).toMatchObject({accountId:'loan',question:null});
+    expect(result.interpretation).toContain('pasivo');
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('does not confuse an empty ledger with a cash purchase, but can resolve an explicitly direct purchase',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.accounts.mockResolvedValue([vehicle,loan].map(a=>({...a,balance:0,_count:{journalLines:0}})));
+    mocks.memoryRead.mockResolvedValue({content:JSON.stringify(turns)});
+    const result=await (await request(input,'es')).json();
+    expect(result).toMatchObject({accountId:'loan',question:null});
+    expect(result.interpretation).toContain('no aparece registrada');
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+    mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:'Concept?',answer:'compra al contado de un vehiculo para la empresa'}])});
+    expect(await (await request(input,'es')).json()).toMatchObject({accountId:'asset',question:null});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+  it('keeps a verified explanation accessible when the provider hits its limit, without inventing an account',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);mocks.accounts.mockResolvedValue([vehicle,loan]);
+    mocks.safeFetch.mockResolvedValue(new Response('{}',{status:429}));
+    const result=await request({...input,previewRole:'Proveedor',previewQuestion:'Purpose?',previewAnswer:'concepto especial'},'es');
+    expect(result.status).toBe(200);
+    expect(await result.json()).toMatchObject({accountId:null,question:null,accountIssue:'unresolved',localOnly:true});
+  });
+  it('asks the missing purpose locally when inference is unavailable and resumes locally on reply',async()=>{
+    mocks.selectionCount.mockResolvedValue(1);mocks.accounts.mockResolvedValue([vehicle,loan]);
+    mocks.safeFetch.mockResolvedValue(new Response('{}',{status:429}));
+    const data=await (await request(input,'es')).json();
+    expect(data).toMatchObject({accountId:null,localOnly:true});expect(data.question).toContain('actividad');
+    mocks.safeFetch.mockClear();
+    const next=await (await request({...input,previewQuestion:data.question,previewAnswer:'otro concepto particular',previewLocalOnly:true},'es')).json();
+    expect(next).toMatchObject({accountId:null,question:null,localOnly:true,accountIssue:'unresolved'});
+    expect(mocks.safeFetch).not.toHaveBeenCalled();
   });
 });

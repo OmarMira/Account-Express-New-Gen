@@ -214,6 +214,8 @@ const conditionTypes = [
   'contains',
   'starts_with',
   'ends_with',
+  'recurring_rent',
+  'reviewed_variants',
   'equals',
   'amount_greater',
   'amount_less',
@@ -311,6 +313,8 @@ const conditionTypeKeys: Record<string, string> = {
   contains: 'bankRules.contains',
   starts_with: 'bankRules.startsWith',
   ends_with: 'bankRules.endsWith',
+  recurring_rent: 'bankRules.recurringRent',
+  reviewed_variants: 'bankRules.reviewedVariants',
   equals: 'bankRules.equals',
   amount_greater: 'bankRules.amountGreater',
   amount_less: 'bankRules.amountLess',
@@ -390,6 +394,20 @@ export function BankRulesPage() {
   const [accountCatalog, setAccountCatalog] = useState<{ companyId: string; accounts: GlAccountOption[] }>();
   const accounts = accountCatalog?.companyId === activeCompany?.id ? accountCatalog?.accounts ?? [] : [];
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [directionProfiles, setDirectionProfiles] = useState<Record<string, { allowOpposite?: boolean }> | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch('/api/config/direction-profiles', { signal: controller.signal });
+        const result = await response.json();
+        if (!controller.signal.aborted && response.ok && result?.success === true && result.data && typeof result.data === 'object' && !Array.isArray(result.data)) {
+          setDirectionProfiles(result.data);
+        }
+      } catch { /* The existing strict guard remains in place when the profile is unavailable. */ }
+    })();
+    return () => controller.abort();
+  }, []);
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -618,11 +636,15 @@ export function BankRulesPage() {
   };
 
   // Mirror of the server's direction-profile guard for the accounts the form
-  // actually shows: a one-way rule needs its own account and that account must
-  // match its normal balance; an "any" rule needs both accounts.
+  // actually shows: a one-way rule needs its own account and the configured
+  // profile may permit opposite postings (e.g. reducing liabilities).
+  // An "any" rule needs both accounts.
   const effectiveAccounts = effectiveAccountIds(form);
 
   let accountDirectionIssue: string | null = null;
+  const allowsOpposite = (account: GlAccountOption) => Boolean(directionProfiles
+    && Object.prototype.hasOwnProperty.call(directionProfiles, account.accountType)
+    && directionProfiles[account.accountType]?.allowOpposite === true);
   if (form.transactionDirection === 'any') {
     if (
       (effectiveAccounts.debit || effectiveAccounts.credit) &&
@@ -634,14 +656,14 @@ export function BankRulesPage() {
     const account = effectiveAccounts.debit
       ? accounts.find((a) => a.id === effectiveAccounts.debit)
       : null;
-    if (account?.normalBalance === 'credit') {
+    if (account?.normalBalance === 'credit' && !allowsOpposite(account)) {
       accountDirectionIssue = t('bankRules.errors.accountNormalBalanceMismatchDebit');
     }
   } else {
     const account = effectiveAccounts.credit
       ? accounts.find((a) => a.id === effectiveAccounts.credit)
       : null;
-    if (account?.normalBalance === 'debit') {
+    if (account?.normalBalance === 'debit' && !allowsOpposite(account)) {
       accountDirectionIssue = t('bankRules.errors.accountNormalBalanceMismatchCredit');
     }
   }
@@ -736,7 +758,7 @@ export function BankRulesPage() {
   ));
 
   const handleSave = async () => {
-    if (!activeCompany?.id || !hasDestinationAccount || !form.name.trim() || (ruleSuggestion && !form.conditionValue.trim())) return;
+    if (!activeCompany?.id || accountDirectionIssue || !hasDestinationAccount || !form.name.trim() || (ruleSuggestion && !form.conditionValue.trim())) return;
     if (ruleSuggestion && ruleSuggestion.companyId !== activeCompany.id) return;
     if (scopedEdit && editingRule) {
       if (scopedFieldsChanged) {
@@ -1154,7 +1176,7 @@ export function BankRulesPage() {
       </div>
 
       {analysisOpen && activeCompany ? (
-        <BankStatementAnalysisPanel key={activeCompany.id} companyId={activeCompany.id} accounts={accounts} onClose={() => setAnalysisOpen(false)} onSuggestRule={handleSuggestedRule} />
+        <BankStatementAnalysisPanel key={activeCompany.id} companyId={activeCompany.id} accounts={accounts} onClose={() => setAnalysisOpen(false)} onSuggestRule={handleSuggestedRule} onAccountChanged={(id, account) => setAccountCatalog(previous => previous?.companyId === activeCompany.id ? { ...previous, accounts: [...previous.accounts.filter(item => item.id !== id), ...(account ? [account] : [])] } : previous)} />
       ) : (<>
       {/* Conflicts from the last apply-all run: the operator decides which rule
           stays active. It sits beside the rules table, never over it. */}

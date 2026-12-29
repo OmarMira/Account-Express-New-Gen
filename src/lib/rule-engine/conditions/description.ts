@@ -1,5 +1,7 @@
 import type { RuleCondition, Transaction, EvaluatedCondition } from '../types';
 import { InvalidRegex } from '../errors';
+import { matchesReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { matchesRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { normalizeText } from './normalize';
 
 export function evaluateDescriptionEq(condition: RuleCondition, transaction: Transaction): EvaluatedCondition {
@@ -64,4 +66,12 @@ export const descriptionEvaluators = {
   description_starts_with: evaluateDescriptionStartsWith,
   description_ends_with: evaluateDescriptionEndsWith,
   description_matches: evaluateDescriptionMatches,
+  description_reviewed_variants: (condition: RuleCondition, transaction: Transaction): EvaluatedCondition => {
+    const match = matchesReviewedVariants(transaction.description, condition.value, transaction.amount);
+    return { type: condition.type, match, score: match ? 1 : 0, detail: 'Exact reviewed movement variant: ' + match };
+  },
+  description_recurring_rent: (condition: RuleCondition, transaction: Transaction): EvaluatedCondition => {
+    const match = matchesRecurringRentCondition(transaction.description, condition.value, transaction.amount);
+    return { type: condition.type, match, score: match ? 1 : 0, detail: 'Recurring rent payer and beneficiary: ' + match };
+  },
 } as const;

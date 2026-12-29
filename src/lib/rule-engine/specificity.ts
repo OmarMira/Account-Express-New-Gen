@@ -6,6 +6,8 @@ const CONDITION_WEIGHTS: Record<string, { tier: number; weight: number }> = {
   description_eq: { tier: 4, weight: 400 },
   amount_eq: { tier: 4, weight: 380 },
   description_matches: { tier: 3, weight: 300 },
+  description_recurring_rent: { tier: 3, weight: 300 },
+  description_reviewed_variants: { tier: 3, weight: 300 },
   description_starts_with: { tier: 2, weight: 220 },
   description_ends_with: { tier: 2, weight: 220 },
   amount_range: { tier: 2, weight: 200 },

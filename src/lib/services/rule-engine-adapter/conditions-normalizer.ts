@@ -1,3 +1,5 @@
+import { parseReviewedVariants } from '@/lib/services/bank-movement-variants'
+import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo'
 import { bankAccountScopeAllows, isBankAccountCondition } from '@/lib/rule-engine/bank-account-scope'
 import type { RuleCondition } from '@/lib/rule-engine/types'
 
@@ -21,6 +23,8 @@ const FIELD_OPERATOR_MAP: Record<string, Record<string, string>> = {
     contains: 'description_contains',
     starts_with: 'description_starts_with',
     ends_with: 'description_ends_with',
+    recurring_rent: 'description_recurring_rent',
+    reviewed_variants: 'description_reviewed_variants',
     equals: 'description_eq',
   },
   amount: {
@@ -79,6 +83,8 @@ function normalizeV1Condition(cond: V1Condition): RuleCondition {
     throw new NormalizationError(`Unrecognized operator "${cond.operator}" for field "${cond.field}"`)
   }
 
+  if (mappedType === 'description_reviewed_variants' && !parseReviewedVariants(cond.value)) throw new NormalizationError('Invalid reviewed variants condition')
+  if (mappedType === 'description_recurring_rent' && !parseRecurringRentCondition(cond.value)) throw new NormalizationError('Invalid recurring rent condition')
   return { type: mappedType as RuleCondition['type'], value: cond.value }
 }
 

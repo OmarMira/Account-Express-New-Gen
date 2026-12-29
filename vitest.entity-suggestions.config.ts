@@ -22,6 +22,13 @@ export default defineConfig({
     fileParallelism: false,
     include: [
       'tests/api/subaccount-creation.test.ts',
+      'tests/api/public-business.test.ts',
+      'tests/ci/safe-fetch-redirect-privacy.test.ts',
+      'tests/api/reduced-account-actions.test.ts',
+      'tests/api/bank-account-rule-create.test.ts',
+      'tests/api/bank-rules-reviewed-activate.test.ts',
+      'tests/components/BankRulesPage.test.tsx',
+      'src/lib/rule-engine/__tests__/conditions/dispatch.test.ts',
       'tests/api/suggest-role-refresh.test.ts',
       'tests/api/smart-classify-pending.test.ts',
       'tests/components/EntityOnboardingModal.test.tsx',

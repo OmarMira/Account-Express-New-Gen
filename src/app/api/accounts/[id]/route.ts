@@ -49,6 +49,30 @@ export const GET = apiHandler(
 );
 
 // ─── PUT /api/accounts/[id] ────────────────────────────────────────────
+// The reduced chart may rename/delete only unused leaf subaccounts. Recheck
+// the actual relationships under a row lock inside the existing write transaction;
+// a stale preview cannot authorize a change, and FK writers must wait.
+async function unusedSubaccountBlock(tx: Pick<typeof db, '$queryRaw' | 'glAccount'>, id: string, companyId: string, locale: string) {
+  const es = locale === 'es';
+  const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "GlAccount" WHERE id = ${id} AND "companyId" = ${companyId} FOR UPDATE`;
+  if (!locked.length) return NextResponse.json({ error: es ? 'Cuenta no encontrada.' : 'Account not found.' }, { status: 404 });
+  const account = await tx.glAccount.findFirst({ where: { id, companyId }, select: {
+    parentId: true, isSystem: true, balance: true,
+    _count: { select: { children: true, journalLines: true, transactions: true, bankAccounts: true, bankRules: true, creditBankRules: true, debitBankRules: true, entityContexts: true } },
+  } });
+  if (!account) return NextResponse.json({ error: es ? 'Cuenta no encontrada.' : 'Account not found.' }, { status: 404 });
+  if (account.isSystem) return NextResponse.json({ error: es ? 'Las cuentas fijas del plan de cuentas no se pueden modificar ni eliminar desde este listado.' : 'System accounts cannot be changed or deleted from this list.' }, { status: 403 });
+  const c = account._count;
+  const reasons = [
+    [c.children, es ? 'subcuentas' : 'subaccounts'], [c.journalLines, es ? 'líneas de asiento' : 'journal lines'],
+    [c.transactions, es ? 'movimientos bancarios' : 'bank movements'], [c.bankAccounts, es ? 'cuentas bancarias' : 'bank accounts'],
+    [c.bankRules + c.creditBankRules + c.debitBankRules, es ? 'referencias de reglas bancarias' : 'bank rule references'], [c.entityContexts, es ? 'relaciones de entidades' : 'entity relationships'],
+  ] as const;
+  const linked = reasons.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  if (Number(account.balance) !== 0) linked.push(es ? 'saldo distinto de cero' : 'nonzero balance');
+  return linked.length ? NextResponse.json({ error: (es ? 'No se puede modificar ni eliminar esta subcuenta: tiene ' : 'This subaccount cannot be changed or deleted: it has ') + linked.join(', ') + '.' }, { status: 409 }) : null;
+}
+
 export const PUT = apiHandler(
   async (request: NextRequest, context: RouteContext) => {
     const { userId, companyId } = requireCompanyContext();
@@ -58,6 +82,11 @@ export const PUT = apiHandler(
 
     const { id } = await context.params as { id: string };
     const body = await request.json();
+    const unusedOnly = request.nextUrl.searchParams.get('unusedOnly') === '1';
+    const locale = request.headers.get('x-locale') ?? 'en';
+    if (unusedOnly && (!body || typeof body.name !== 'string' || Object.keys(body).some(key => key !== 'name'))) {
+      return NextResponse.json({ error: locale === 'es' ? 'Solo se puede modificar el nombre desde este listado.' : 'Only the name can be changed from this list.' }, { status: 400 });
+    }
     const { name, isActive, code, accountType, normalBalance, parentId } = body;
 
     // Check account exists and belongs to user's company
@@ -162,6 +191,10 @@ export const PUT = apiHandler(
     }
 
     const account = await db.$transaction(async (tx) => {
+      if (unusedOnly) {
+        const blocked = await unusedSubaccountBlock(tx, id, companyId, locale);
+        if (blocked) return blocked;
+      }
       const updated = await tx.glAccount.update({
         where: { id },
         data: updateData,
@@ -187,6 +220,7 @@ export const PUT = apiHandler(
       return updated;
     });
 
+    if (account instanceof NextResponse) return account;
     journalAccountsCache.invalidate(existing.companyId);
 
     return NextResponse.json({ account });
@@ -308,6 +342,10 @@ export const DELETE = apiHandler(
 
     // Delete — DB handles ON DELETE SET NULL for parentId and BankTransaction.glAccountId
     const deleted = await db.$transaction(async (tx) => {
+      if (request.nextUrl.searchParams.get('unusedOnly') === '1') {
+        const blocked = await unusedSubaccountBlock(tx, id, companyId, request.headers.get('x-locale') ?? 'en');
+        if (blocked) return blocked;
+      }
       const result = await tx.glAccount.delete({
         where: { id },
       });
@@ -329,6 +367,7 @@ export const DELETE = apiHandler(
       return result;
     });
 
+    if (deleted instanceof NextResponse) return deleted;
     journalAccountsCache.invalidate(account.companyId);
 
     return NextResponse.json({ account: deleted });

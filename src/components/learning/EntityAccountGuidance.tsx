@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { firstFreeChildCode } from '@/lib/accounting/first-free-child-code';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { AccountGuidance, GuidanceAccount } from '@/lib/services/entity-account-guidance';
+import { resolveScopedAccount, type AccountGuidance, type GuidanceAccount } from '@/lib/services/entity-account-guidance';
 
 const nameKey = (name: string) => name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
 const tokens = (name: string) => name.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
@@ -19,6 +20,7 @@ interface Props {
   accounts: GuidanceAccount[];
   comparisonAccounts?: GuidanceAccount[];
   suggestedEntityName?: string;
+  scopeEvidence?: readonly string[];
   selectedCode: string;
   locale: string;
   rentReceipt: boolean;
@@ -34,6 +36,8 @@ interface Props {
   confirmCreateInChart?: boolean;
   restrictToSuggestion?: boolean;
   allowSuggestedBreakdown?: boolean;
+  onAccountChanged?: (id: string, account: GuidanceAccount | null) => void;
+  isAccountAssigned?: (id: string) => boolean;
 }
 
 export function EntityAccountGuidance({
@@ -42,6 +46,7 @@ export function EntityAccountGuidance({
   accounts,
   comparisonAccounts = accounts,
   suggestedEntityName,
+  scopeEvidence,
   selectedCode,
   locale,
   rentReceipt,
@@ -57,6 +62,8 @@ export function EntityAccountGuidance({
   confirmCreateInChart = false,
   restrictToSuggestion = false,
   allowSuggestedBreakdown = false,
+  onAccountChanged,
+  isAccountAssigned,
 }: Props) {
   const mounted = useRef(true);
   useEffect(() => {
@@ -69,6 +76,9 @@ export function EntityAccountGuidance({
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [accountAction, setAccountAction] = useState<{ account: GuidanceAccount; mode: 'edit' | 'delete' } | null>(null);
+  const [accountName, setAccountName] = useState('');
+  const [accountActionError, setAccountActionError] = useState('');
   const [category, setCategory] = useState('');
   const [declined, setDeclined] = useState('');
   const [reused, setReused] = useState(false);
@@ -102,7 +112,12 @@ export function EntityAccountGuidance({
     parentPath.unshift(node);
   }
   const rootOptions = parentOptions.filter(option => !parentOptions.some(other => other.id === option.parentId)).sort((a, b) => a.code.localeCompare(b.code));
+  const validScope = (account: GuidanceAccount | undefined) => !scopeEvidence?.length || !resolveScopedAccount(account, accounts, scopeEvidence).scopeMismatch;
   const chooseParent = (id: string) => {
+    if (!validScope(accounts.find(account => account.id === id))) {
+      setError(t('learning.accountGuidance.foreignParent'));
+      return;
+    }
     setChosenParentId(id);
     setChoosingOtherRoot(false);
     setDeclined('');
@@ -120,14 +135,14 @@ export function EntityAccountGuidance({
     .map(a => ({
       account: a,
       accountParent: chart.find(p => p.id === a.parentId),
-      compatible: a.accountType === parent.accountType && a.normalBalance === parent.normalBalance && accounts.some(option => option.id === a.id),
+      compatible: a.accountType === parent.accountType && a.normalBalance === parent.normalBalance && accounts.some(option => option.id === a.id) && validScope(a),
     }))
     .sort((a, b) => Number(nameKey(b.account.name) === nameKey(name)) - Number(nameKey(a.account.name) === nameKey(name))
       || Number(b.compatible) - Number(a.compatible) || a.account.code.localeCompare(b.account.code));
   const reviewKey = JSON.stringify([parent?.id, nameKey(name), candidates.map(c => [c.account.id, c.compatible])]);
   const reviewRequired = candidates.length > 0 && declined !== reviewKey;
   const childCode = parent ? firstFreeChildCode(parent.code, accounts) : '';
-  const canCreate = parent && ['debit', 'credit'].includes(parent.normalBalance) && !!parent.accountType;
+  const canCreate = parent && ['debit', 'credit'].includes(parent.normalBalance) && !!parent.accountType && validScope(parent);
 
   function renderExistingSubaccounts(accountParent: GuidanceAccount) {
     const children = accounts.filter(a => a.id !== accountParent.id && a.parentId === accountParent.id && a.accountType === accountParent.accountType);
@@ -148,6 +163,52 @@ export function EntityAccountGuidance({
         </Button>)}
       </div>
     </div>;
+  }
+
+  function openAccountAction(account: GuidanceAccount, mode: 'edit' | 'delete') {
+    setAccountAction({ account, mode });
+    setAccountName(account.name);
+    setAccountActionError(isAccountAssigned?.(account.id) ? (locale === 'es' ? 'Quitá la asignación de la vista previa antes de modificar o eliminar esta subcuenta.' : 'Clear the preview assignment before changing or deleting this subaccount.') : '');
+  }
+
+  async function saveAccountAction() {
+    if (!accountAction || !onAccountChanged || saving || isAccountAssigned?.(accountAction.account.id) || (accountAction.mode === 'edit' && !accountName.trim())) return;
+    const { account, mode } = accountAction;
+    setSaving(true); onBusyChange(true); setAccountActionError('');
+    try {
+      const response = await fetch(`/api/accounts/${encodeURIComponent(account.id)}?companyId=${encodeURIComponent(companyId)}&unusedOnly=1`, {
+        method: mode === 'edit' ? 'PUT' : 'DELETE',
+        headers: { 'Content-Type': 'application/json', 'x-locale': locale },
+        ...(mode === 'edit' ? { body: JSON.stringify({ name: accountName.trim() }) } : {}),
+      });
+      const data = await response.json();
+      if (!mounted.current) return;
+      if (!response.ok) { setAccountActionError(typeof data.error === 'string' ? data.error : t('common.error')); return; }
+      if (mode === 'edit' && data.account?.id !== account.id) { setAccountActionError(t('common.error')); return; }
+      if (mode === 'delete' && parent?.id === account.id) setChosenParentId(account.parentId ?? '');
+      onAccountChanged(account.id, mode === 'edit' ? data.account : null);
+      setAccountAction(null); setDeclined('');
+    } catch { if (mounted.current) setAccountActionError(t('common.error')); }
+    finally { onBusyChange(false); if (mounted.current) setSaving(false); }
+  }
+
+  function renderAccountActions(option: GuidanceAccount) {
+    return onAccountChanged && <div className="ml-auto flex shrink-0 items-center gap-1">
+                      <Button type="button" variant="ghost" size="icon" className="size-7" disabled={saving || Boolean(accountAction)} aria-label={(locale === 'es' ? 'Editar ' : 'Edit ') + option.code} title={t('common.edit')} onClick={() => openAccountAction(option, 'edit')}><Pencil className="size-3.5" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="size-7 text-destructive" disabled={saving || Boolean(accountAction)} aria-label={(locale === 'es' ? 'Eliminar ' : 'Delete ') + option.code} title={t('common.delete')} onClick={() => openAccountAction(option, 'delete')}><Trash2 className="size-3.5" /></Button>
+                    </div>;
+  }
+
+  function renderAccountActionForm(option: GuidanceAccount) {
+    return accountAction?.account.id === option.id && <div className="space-y-2 rounded border p-2 text-sm" data-testid="subaccount-existing-action">
+                    <p className="font-medium">{accountAction.mode === 'edit' ? (locale === 'es' ? 'Editar nombre de ' : 'Rename ') + option.code : (locale === 'es' ? '¿Eliminar ' : 'Delete ') + option.code + ' · ' + option.name + '?'}</p>
+                    {accountAction.mode === 'edit' && <Input aria-label={locale === 'es' ? 'Nombre de la cuenta existente' : 'Existing account name'} value={accountName} onChange={event => setAccountName(event.target.value)} disabled={saving} />}
+                    {accountActionError && <p role="alert" className="text-destructive">{accountActionError}</p>}
+                    <div className="flex gap-2">
+                      <Button type="button" size="sm" variant={accountAction.mode === 'delete' ? 'destructive' : 'default'} disabled={saving || isAccountAssigned?.(option.id) || (accountAction.mode === 'edit' && !accountName.trim())} onClick={() => void saveAccountAction()}>{accountAction.mode === 'edit' ? t('common.save') : t('common.delete')}</Button>
+                      <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => { setAccountAction(null); setAccountActionError(''); }}>{t('common.cancel')}</Button>
+                    </div>
+                  </div>;
   }
 
   async function createChild() {
@@ -271,18 +332,26 @@ export function EntityAccountGuidance({
               {parentPath.map((node, depth) => (
                 <div key={node.id} className="relative min-w-max" style={{ marginLeft: depth * 22 }}>
                   {depth > 0 && <span aria-hidden="true" className="absolute -left-3 top-0 h-4 w-3 border-b border-l border-muted-foreground/60" />}
-                  {node.id === parent.id ? <div className="rounded bg-primary/10 px-2 py-1 font-medium text-primary" data-testid="subaccount-current-parent">{node.code} · {node.name}</div>
-                    : <button type="button" className="rounded px-2 py-1 text-left text-sm hover:bg-muted" disabled={saving} onClick={() => chooseParent(node.id)}
-                      data-testid={node.id === previousParent?.id ? 'subaccount-parent-back' : 'subaccount-parent-ancestor'}>{node.code} · {node.name}</button>}
+                  <div className="flex items-center gap-1">
+                    {node.id === parent.id ? <div className="flex-1 rounded bg-primary/10 px-2 py-1 font-medium text-primary" data-testid="subaccount-current-parent">{node.code} · {node.name}</div>
+                      : <button type="button" className="flex-1 rounded px-2 py-1 text-left text-sm hover:bg-muted" disabled={saving || Boolean(accountAction)} onClick={() => chooseParent(node.id)}
+                        data-testid={node.id === previousParent?.id ? 'subaccount-parent-back' : 'subaccount-parent-ancestor'}>{node.code} · {node.name}</button>}
+                    {renderAccountActions(node)}
+                  </div>
+                  {renderAccountActionForm(node)}
                 </div>
               ))}
               {parentChildren.length > 0 && <div className="min-w-max" style={{ marginLeft: parentPath.length * 22 }} data-testid="subaccount-direct-children">
                 {parentChildren.map((option, index) => <div key={option.id} className="relative">
                   <span aria-hidden="true" className="absolute -left-3 top-0 h-4 w-3 border-b border-l border-muted-foreground/60" />
                   {index < parentChildren.length - 1 && <span aria-hidden="true" className="absolute -left-3 bottom-0 top-4 border-l border-muted-foreground/60" />}
-                  <button type="button" disabled={saving} onClick={() => chooseParent(option.id)} className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted" data-testid="subaccount-child-option">
-                    <span>{option.code} · {option.name}</span>{parentOptions.some(child => child.parentId === option.id) && <span aria-hidden="true" className="text-muted-foreground">›</span>}
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button type="button" disabled={saving || Boolean(accountAction)} onClick={() => chooseParent(option.id)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted" data-testid="subaccount-child-option">
+                      <span>{option.code} · {option.name}</span>{parentOptions.some(child => child.parentId === option.id) && <span aria-hidden="true" className="text-muted-foreground">›</span>}
+                    </button>
+                    {renderAccountActions(option)}
+                  </div>
+                  {renderAccountActionForm(option)}
                 </div>)}
               </div>}
             </div>
@@ -322,7 +391,7 @@ export function EntityAccountGuidance({
           {duplicate && <p role="status" className="text-xs text-warning">{t('learning.accountGuidance.duplicateName')}</p>}
           {confirmCreateInChart && <p className="text-xs text-muted-foreground"><strong className="font-semibold text-foreground">{t('bankRules.statementAnalysis.createSubaccountNote', { code: childCode, name: name.trim() })}</strong>{' '}{t('bankRules.statementAnalysis.createSubaccountMovementNote')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" data-testid="confirm-subaccount-btn" onClick={createChild} disabled={saving || !name.trim() || duplicate || reviewRequired || reused}>{t(confirmCreateInChart ? 'bankRules.statementAnalysis.createSubaccountInChart' : 'learning.accountGuidance.confirmCreate')}</Button>
+            <Button type="button" size="sm" data-testid="confirm-subaccount-btn" onClick={createChild} disabled={saving || Boolean(accountAction) || !name.trim() || duplicate || reviewRequired || reused}>{t(confirmCreateInChart ? 'bankRules.statementAnalysis.createSubaccountInChart' : 'learning.accountGuidance.confirmCreate')}</Button>
             <Button type="button" size="sm" variant="ghost" data-testid="cancel-subaccount-btn" disabled={saving} onClick={() => { setCreating(false); setError(''); }}>{t('learning.accountGuidance.cancel')}</Button>
           </div>
         </div>

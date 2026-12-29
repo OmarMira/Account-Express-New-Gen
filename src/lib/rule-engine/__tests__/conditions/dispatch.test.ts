@@ -34,7 +34,7 @@ describe('dispatch map', () => {
     expect(() => evaluateCondition(badCondition, tx)).toThrow(UnknownConditionTypeError);
   });
 
-  it('getSupportedTypes returns exactly the 15 supported condition types', () => {
+  it('getSupportedTypes returns exactly the 17 supported condition types', () => {
     // Listed explicitly (not derived from getSupportedTypes) so an added or removed
     // condition type fails with a readable set diff instead of an opaque count mismatch.
     const expectedTypes: RuleConditionType[] = [
@@ -50,6 +50,8 @@ describe('dispatch map', () => {
       'description_starts_with',
       'description_ends_with',
       'description_matches',
+      'description_recurring_rent',
+      'description_reviewed_variants',
       'entity_eq',
       'date_before',
       'date_after',

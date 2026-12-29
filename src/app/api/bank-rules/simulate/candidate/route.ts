@@ -1,3 +1,5 @@
+import { parseReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -49,6 +51,8 @@ const CANDIDATE_CONDITION_OPERATORS = [
   'contains',
   'starts_with',
   'ends_with',
+  'recurring_rent',
+  'reviewed_variants',
   'equals',
   'amount_greater',
   'amount_less',
@@ -131,6 +135,8 @@ function parseCandidate(input: unknown): ParseOutcome {
     conditions.push({ field: normalizedField, operator, value: String(value) });
   }
 
+  if (conditions.some(c => c.operator === 'reviewed_variants' && (c.field !== 'description' || !parseReviewedVariants(c.value)))) return { ok: false, error: 'Invalid reviewed variants condition' };
+  if (conditions.some(c => c.operator === 'recurring_rent' && (c.field !== 'description' || !parseRecurringRentCondition(c.value)))) return { ok: false, error: 'Invalid recurring rent condition' };
   const wildcardError = wildcardExclusionError(conditions);
   if (wildcardError) return { ok: false, error: wildcardError };
 

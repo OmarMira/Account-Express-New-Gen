@@ -2138,12 +2138,20 @@ describe('BankRulesPage', () => {
       { id: 'acc-credit', code: '5030', name: 'Credit Revenue', accountType: 'revenue', normalBalance: 'credit' },
     ];
 
-    function setupAccountsFetch() {
+    function setupAccountsFetch(catalog = accountsWithBalance, allowOpposite = true) {
       mockFetch.mockImplementation((url: string, opts?: RequestInit) => {
+        if (url.includes('/api/config/direction-profiles')) {
+          return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {
+            liability: { normalBalance: 'credit', deviationThreshold: 0.9, allowOpposite },
+            asset: { normalBalance: 'debit', deviationThreshold: 0.9, allowOpposite },
+            expense: { normalBalance: 'debit', deviationThreshold: 0.9 },
+            revenue: { normalBalance: 'credit', deviationThreshold: 0.9 },
+          } }) });
+        }
         if (url.includes('/api/journal/accounts')) {
           return Promise.resolve({
             ok: true,
-            json: () => Promise.resolve({ data: accountsWithBalance }),
+            json: () => Promise.resolve({ data: catalog }),
           });
         }
         if (url.includes('/api/bank-rules/preview')) {
@@ -2278,6 +2286,29 @@ describe('BankRulesPage', () => {
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
       const saveBtn = within(dialog).getByText('common.save');
       expect(saveBtn).toBeEnabled();
+    });
+
+
+    it.each([['Loan payable', true], ['Credit card payable', true], ['Loan payable', false]] as const)('honors server liability profile for %s (allowOpposite=%s)', async (accountName, allowOpposite) => {
+      setupAccountsFetch(accountsWithBalance.map(account => account.id === 'acc-credit' ? { ...account, accountType: 'liability', name: accountName } : account), allowOpposite);
+      render(<BankRulesPage />);
+      const { user, dialog } = await openNewRuleForm();
+      await user.type(within(dialog).getByLabelText('bankRules.ruleName'), 'Loan payment');
+      await selectDirection(user, dialog, 'bankRules.debit');
+      await user.selectOptions(within(dialog).getByTestId('account-selector:bankRules.debitAccount'), 'acc-credit');
+      const save = within(dialog).getByText('common.save');
+      if (allowOpposite) {
+        await waitFor(() => expect(save).toBeEnabled());
+        expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+        await user.click(within(dialog).getByRole('switch'));
+        await user.click(save);
+        await waitFor(() => expect(postCalls()).toHaveLength(1));
+        expect(JSON.parse(String(postCalls()[0][1]?.body))).toMatchObject({ transactionDirection: 'debit', glAccountId: 'acc-credit', isActive: false });
+      } else {
+        expect(within(dialog).getByRole('alert')).toHaveTextContent('bankRules.errors.accountNormalBalanceMismatchDebit');
+        expect(save).toBeDisabled();
+        expect(postCalls()).toHaveLength(0);
+      }
     });
 
     it('renders the Spanish explanation for "Ambas" when only one account is given (ES, real locale)', async () => {

@@ -1,3 +1,5 @@
+import { parseReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { logger } from '@/lib/logger';
@@ -140,12 +142,16 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
         'contains',
         'starts_with',
         'ends_with',
+        'recurring_rent',
+        'reviewed_variants',
         'equals',
         'amount_greater',
         'amount_less',
         'greater_than',
         'less_than',
       ];
+      if (cond.operator === 'reviewed_variants' && (cond.field !== 'description' || !parseReviewedVariants(cond.value))) return NextResponse.json({ error: 'Invalid reviewed variants condition' }, { status: 400 });
+      if (cond.operator === 'recurring_rent' && (cond.field !== 'description' || !parseRecurringRentCondition(cond.value))) return NextResponse.json({ error: 'Invalid recurring rent condition' }, { status: 400 });
       if (!cond.operator || !validConditionTypes.includes(cond.operator)) {
         return NextResponse.json(
           { error: `condition operator must be one of: ${validConditionTypes.join(', ')}` },
@@ -178,12 +184,16 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
       'contains',
       'starts_with',
       'ends_with',
+      'recurring_rent',
+      'reviewed_variants',
       'equals',
       'amount_greater',
       'amount_less',
       'greater_than',
       'less_than',
     ];
+    if (type === 'reviewed_variants' && !parseReviewedVariants(val)) return NextResponse.json({ error: 'Invalid reviewed variants condition' }, { status: 400 });
+    if (type === 'recurring_rent' && !parseRecurringRentCondition(val)) return NextResponse.json({ error: 'Invalid recurring rent condition' }, { status: 400 });
     if (!validConditionTypes.includes(type)) {
       return NextResponse.json(
         { error: `conditionType must be one of: ${validConditionTypes.join(', ')}` },

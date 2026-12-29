@@ -9,6 +9,8 @@ export type RuleConditionType =
   | 'description_starts_with'
   | 'description_ends_with'
   | 'description_matches'
+  | 'description_recurring_rent'
+  | 'description_reviewed_variants'
   | 'entity_eq'
   | 'amount_eq'
   | 'amount_range'

@@ -21,6 +21,7 @@ export interface AccountGuidance {
    * asks the user to pick the account themselves, so the UI must unlock the
    * manual account step instead of looping the concept conversation. */
   requiresManualAccountPick?: boolean;
+  scopeMismatch?: boolean;
 }
 
 export interface AccountGuidanceInput {
@@ -156,6 +157,30 @@ export function readOutgoingCapitalFacts(clarification: string, companyName: str
 }
 
 // Never invent a chart code or treat an entity relationship as transaction evidence.
+// Account selection is not a posting. A known rent receipt can propose an
+// existing scoped revenue leaf or a new subaccount under a genuine revenue parent.
+export function resolveRecurringRentRevenue(accounts: GuidanceAccount[], counterparty: string, locale: 'es' | 'en') {
+  const normal = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const matchingAlias = (account: GuidanceAccount, pattern: RegExp) => account.name.split(' / ').some(name => pattern.test(normal(name)));
+  const revenue = accounts.filter(account => account.accountType === 'revenue' && account.normalBalance === 'credit');
+  const leaf = (account: GuidanceAccount) => !accounts.some(child => child.parentId === account.id);
+  const rental = /^(?:rent(?:al)? (?:income|revenue)|income from rent(?:als)?|revenue from rent(?:als)?|ingresos? (?:por|de) (?:alquiler(?:es)?|renta(?:s)?|arrendamiento(?:s)?))$/;
+  const generic = /^(?:revenue|revenues|income|ingresos?|operating revenue|ingresos operativos|service revenue|service income|ingresos? por servicios?)$/;
+  const party = normal(counterparty);
+  const scoped = revenue.filter(account => leaf(account) && party && normal(account.name) === party &&
+    revenue.some(parent => parent.id === account.parentId && (matchingAlias(parent, rental) || matchingAlias(parent, generic))));
+  const specific = revenue.filter(account => leaf(account) && matchingAlias(account, rental));
+  const candidates = scoped.length ? scoped : specific;
+  const reason = locale === 'es' ? 'El extracto y la relaci\u00f3n confirmada indican cobros de alquiler. Sugerencia de ingreso para tu revisi\u00f3n.' : 'The statement and confirmed relationship indicate rent receipts. Suggested revenue account for your review.';
+  if (candidates.length === 1) return { account: candidates[0], reason };
+  if (candidates.length > 1) return { candidates, reason };
+  const rentParents = revenue.filter(account => matchingAlias(account, rental));
+  const roots = revenue.filter(account => !account.parentId && matchingAlias(account, generic));
+  const parent = rentParents.length === 1 ? rentParents[0] : rentParents.length === 0 && roots.length === 1 ? roots[0] : undefined;
+  const name = parent && matchingAlias(parent, rental) ? counterparty.trim() : (locale === 'es' ? 'Ingresos por alquiler' : 'Rental Income') + ' \u00b7 ' + counterparty.trim();
+  return { reason, ...(parent && name.length <= 100 && !revenue.some(account => normal(account.name) === normal(name)) ? { proposal: { parent, name } } : {}) };
+}
+
 export function resolveEconomicAccountGuidance(
   input: AccountGuidanceInput & { treatment: string; ownership: string; ownershipEvidence: string; parentAccountCode: string; subaccountName: string },
   accounts: GuidanceAccount[],
@@ -193,8 +218,26 @@ export function resolveEconomicAccountGuidance(
     groupLabel.test(normal(account.name)) && (!service || !/\b(?:interest|interes(?:es)?|dividend(?:s|os)?|rent(?:al)?|alquiler(?:es)?)\b/.test(normal(account.name)));
   const genericInvestment = (account: GuidanceAccount) => /^(?:inversion(?:es)?|investments?|participacion(?:es)?)(?: (?:en )?(?:empresas vinculadas|empresas relacionadas|afiliadas|subsidiarias|sociedades)| in (?:affiliates|related entities|subsidiaries))?$/.test(normal(account.name));
   const party = normal(counterparty);
-  const accountMatches = compatible.filter(account => leaf(account) && fits(account) &&
-    (!investment || (party.length >= 4 && (' ' + normal(account.name) + ' ').includes(' ' + party + ' '))));
+  // A generic accounting concept does not establish which counterparty a
+  // specific subaccount belongs to. Match the actual catalog and the known
+  // entity separately; never reuse an unrelated sole leaf or a model's code.
+  const genericLabel = service
+    ? /^(?:ingresos? por servicios?|ingresos? de servicios?|servicios?|service revenue|services revenue|revenue from services|service income|consulting revenue|transportation revenue|freight revenue)$/
+    : receivable ? /^(?:accounts? receivable|cuentas? por cobrar|trade debtors|deudores comerciales)$/ : null;
+  const generic = (account: GuidanceAccount) => investment ? genericInvestment(account) :
+    account.name.split(' / ').some(label => genericLabel?.test(normal(label)));
+  const namedForParty = (account: GuidanceAccount) => {
+    if (!party) return false;
+    const name = normal(account.name);
+    if (name === party) return true;
+    const parts = account.name.split(' · ').map(normal).filter(Boolean);
+    if (parts.length === 2 && parts[1] === party && (service || receivable ? groupLabel.test(parts[0]) : investmentLabel.test(parts[0]))) return true;
+    return investment && party.length >= 4 && (['inversion en ', 'investment in ', 'participacion en ', 'equity interest in '].some(prefix => name === prefix + party));
+  };
+  const scoped = compatible.filter(account => leaf(account) && namedForParty(account) && (fits(account) ||
+    Boolean(account.parentId && compatible.some(parent => parent.id === account.parentId && generic(parent)))));
+  const general = compatible.filter(account => leaf(account) && generic(account));
+  const accountMatches = scoped.length ? scoped : investment ? [] : general;
   const suggested = accountMatches.find(account => account.code === input.accountCode)
     ?? (accountMatches.length === 1 ? accountMatches[0] : undefined);
   const reason = investment
@@ -204,7 +247,7 @@ export function resolveEconomicAccountGuidance(
       : (spanish ? 'Es el cobro de un servicio que ya estaba registrado como cuenta por cobrar; no vuelve a generar ingreso.' : 'This collects a previously recorded receivable; it does not recognize revenue a second time.');
   if (suggested) return { account: suggested, reason };
 
-  const parentMatches = compatible.filter(account => investment ? genericInvestment(account) : fits(account) && !leaf(account));
+  const parentMatches = compatible.filter(account => investment ? genericInvestment(account) : generic(account) && !leaf(account));
   const typedRoot = compatible.filter(account => !account.parentId && (investment
     ? /^(?:activos?|assets?|activo no corriente|non current assets)$/.test(normal(account.name))
     : service && /^(?:ingresos?|revenues?|income|operating revenue|ingresos operativos)$/.test(normal(account.name))));
@@ -217,7 +260,7 @@ export function resolveEconomicAccountGuidance(
       ?? (parentMatches.length ? unique(parentMatches) : unique(typedRoot));
   const name = investment && counterparty
     ? (spanish ? 'Inversión en ' : 'Investment in ') + counterparty
-    : input.subaccountName || (service ? (spanish ? 'Ingresos por servicios' : 'Service revenue') : '');
+    : service && counterparty ? counterparty.trim() : input.subaccountName || (service ? (spanish ? 'Ingresos por servicios' : 'Service revenue') : '');
   const duplicate = compatible.some(account => normal(account.name) === normal(name));
   return { reason, ...(parent && !receivable && name && name.length <= 100 && !duplicate ? { proposal: { parent, name } } : {}) };
 }
@@ -228,6 +271,41 @@ export function intentConflictsWithDirection(intent: unknown, direction?: { cred
   return (direction.debitPct >= 0.85 && INCOMING_ONLY_INTENTS.has(known)) ||
     (direction.creditPct >= 0.85 && OUTGOING_ONLY_INTENTS.has(known));
 }
+
+/**
+ * Walk the complete account ancestry, from generic classification to scoped
+ * entity and holder. A matching holder cannot make a foreign entity valid.
+ * Structural captions are not scopes; only a suffix extending a parent
+ * caption (or a scoped name below a generic service-revenue account) is.
+ */
+export function resolveScopedAccount(chosen: GuidanceAccount | undefined, accounts: GuidanceAccount[], evidence: readonly string[]) {
+  const normal = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  if (!chosen) return { account: undefined, scopeMismatch: false };
+  const chain: GuidanceAccount[] = [];
+  const seen = new Set<string>();
+  let node: GuidanceAccount | undefined = chosen;
+  while (node && !seen.has(node.id)) {
+    chain.unshift(node);
+    seen.add(node.id);
+    const parentId: string | null = node.parentId;
+    node = parentId ? accounts.find(item => item.id === parentId && item.accountType === chosen.accountType && item.normalBalance === chosen.normalBalance) : undefined;
+  }
+  const context = evidence.map(normal).filter(Boolean);
+  for (let index = 1; index < chain.length; index++) {
+    const parent = chain[index - 1];
+    const child = chain[index];
+    const parts = child.name.split('\u00b7').map(normal).filter(Boolean);
+    const parentParts = parent.name.split('\u00b7').map(normal).filter(Boolean);
+    const appended = parts.length > parentParts.length && parentParts.every((part, i) => part === parts[i])
+      ? parts.slice(parentParts.length)
+      : child.accountType === 'revenue' && /^(?:service revenue|services revenue|service income|revenue from services|ingresos por servicios|ingresos de servicios)$/.test(normal(parent.name)) && parts.length === 1 ? parts : [];
+    if (appended.some(scope => !context.some(value => (' ' + value + ' ').includes(' ' + scope + ' ')))) {
+      return { account: parent, scopeMismatch: true };
+    }
+  }
+  return { account: chosen, scopeMismatch: false };
+}
+
 
 export function resolveAccountGuidance(
   input: AccountGuidanceInput,
@@ -241,7 +319,8 @@ export function resolveAccountGuidance(
   // concept detection (see stripIdentity below).
   identityNames?: readonly string[],
 ): AccountGuidance {
-  const account = accounts.find((item) => item.code === input.accountCode);
+  const chosen = accounts.find((item) => item.code === input.accountCode);
+  const { account, scopeMismatch } = resolveScopedAccount(chosen, accounts, [...(identityNames ?? []), ...samples, userClarification ?? '']);
   const intent = TRANSACTION_INTENT_VALUES.find((value) => value === input.intent);
   const evidence = typeof input.evidence === 'string' ? input.evidence.trim() : '';
   const clarification = typeof userClarification === 'string' ? userClarification.trim() : '';
@@ -358,7 +437,13 @@ export function resolveAccountGuidance(
     && !userDoubtsRent
     && !userDeniesRent
     && (movementConfirmsRent || humanClarificationConfirmsRent);
+  // A specialized rent account requires a confirmed rent purpose, even when
+  // the provider labels the movement as a generic operating expense.
+  const rentCaption = /^(?:rent(?:al)? (?:expense|income|revenue)|expenses? (?:for|of) rent|gastos? (?:de|por) (?:alquiler(?:es)?|renta(?:s)?|arrendamiento(?:s)?)|ingresos? (?:de|por) (?:alquiler(?:es)?|renta(?:s)?|arrendamiento(?:s)?))$/i;
+  const selectedIsRentAccount = Boolean(account && account.name.split('\u00b7')[0].split(' / ').some(label => rentCaption.test(label.trim().normalize('NFD').replace(/\p{M}/gu, ''))));
+  const incompatibleSpecializedAccount = selectedIsRentAccount && !rentConfirmed;
   const valid = input.needsClarification === false && account && intent && evidenced
+    && !incompatibleSpecializedAccount
     && !directionContradiction
     && !vehiclePurchaseIncompatible
     && !vehicleLeaseIncompatible
@@ -422,6 +507,44 @@ export function resolveAccountGuidance(
   }
   return {
     account, intent, needsClarification: false, question: null,
-    reason: typeof input.accountReason === 'string' ? input.accountReason : '',
+    ...(scopeMismatch && { scopeMismatch: true }), reason: scopeMismatch ? (locale === 'es' ? 'La cuenta indicada pertenece a otro participante. Se conserva la cuenta madre compatible para proponer una subcuenta independiente.' : 'The suggested account belongs to a different participant. The compatible parent is retained for a separate subaccount.') : typeof input.accountReason === 'string' ? input.accountReason : '',
   };
+}
+
+
+/** A confirmed purchase/payment's purpose, not the name of the vendor.
+ * Match economic categories from the tenant's actual chart. Return only a
+ * unique compatible account; unknown purposes remain open for review.
+ */
+export function resolveConfirmedExpensePurpose(accounts: GuidanceAccount[], purpose: string, identity: string, locale: 'es' | 'en', contextual = false) {
+  const normal = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const fact = normal(purpose);
+  if (!fact || /\b(?:no es|no son|no corresponde|no se|no estoy seguro|not sure|not a|not for|maybe|quizas|reintegro|reembolso|reembolsar|reembolsable|reimbursement|repay|por cuenta de|on behalf of|prestamo|loan|tarjeta de credito|credit card)\b/.test(fact)) return null;
+  // Constrain the match to stated economic purpose. Generic roles or payees
+  // alone do not identify a charge.
+  const families = [
+    { fact: /\b(?:materiales|insumos|materials|supplies)\b/, qualifier: /\b(?:clientes?|customers?|clients?|trabajos?|jobs?|servicios?|services?|proyectos?|projects?)\b/,
+      category: /^(?:purchases|direct materials|materials purchases|materials and supplies|compras|materiales directos|compras de materiales|insumos directos|costo de materiales)$/ },
+    { fact: /\b(?:contabil(?:idad|es)|contador(?:a|es)?|accounting|accountant|honorarios profesionales|professional fees|servicios profesionales|professional services|asesor(?:ia|amiento) legal|legal fees)\b/,
+      category: /^(?:professional fees|professional services|accounting fees|accounting services|honorarios profesionales|servicios profesionales|honorarios contables|servicios contables)$/ },
+    { fact: /\b(?:materiales de oficina|insumos de oficina|utiles de oficina|office supplies|papeleria)\b/,
+      category: /^(?:office supplies|materiales de oficina|insumos de oficina|utiles de oficina|papeleria)$/ },
+    { fact: /\b(?:publicidad|marketing|advertising|promocion comercial)\b/,
+      category: /^(?:marketing expense|advertising expense|marketing|publicidad|gastos de publicidad|gastos de marketing)$/ },
+    { fact: /\b(?:seguro|insurance|prima de seguro|insurance premium)\b/,
+      category: /^(?:insurance expense|insurance|gastos de seguros|seguros)$/ },
+    { fact: /\b(?:flete|envio|freight|shipping)\b/,
+      category: /^(?:freight shipping|freight and shipping|fletes|fletes y envios|gastos de envio)$/ },
+  ];
+  const matched = families.filter(family => family.fact.test(fact) && (!family.qualifier || family.qualifier.test(fact)));
+  if (matched.length !== 1) return null;
+  const matches = accounts.filter(account => account.accountType === 'expense' && account.normalBalance === 'debit' && account.isActive !== false &&
+    account.name.split(' / ').some(label => matched[0].category.test(normal(label))) &&
+    !resolveScopedAccount(account, accounts, [identity, purpose]).scopeMismatch);
+  if (matches.length !== 1) return null;
+  const account = matches[0];
+  const reason = locale === 'es'
+    ? contextual ? 'La relaci\u00f3n registrada y el concepto com\u00fan confirmado respaldan esta sugerencia de gasto; revisala antes de asignar.' : 'El concepto que indicaste coincide con esta cuenta de gastos del plan; revisala antes de asignar.'
+    : contextual ? 'The identified relationship and confirmed common purpose support this expense suggestion; review it before assigning.' : 'Your stated purpose matches this expense account in the chart; review it before assigning.';
+  return { account, intent: 'OPERATING_EXPENSE' as const, reason, needsClarification: false, question: null };
 }

@@ -4,13 +4,14 @@ import { apiHandler } from '@/lib/api-handler';
 import { requireCompanyContext } from '@/lib/context-storage';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { db } from '@/lib/db';
-import { loadConfig } from '@/lib/services/entity-detector';
+import { loadConfig, extractStatementParticipants, statementParticipantKey } from '@/lib/services/entity-detector';
 import { clusterWithConfirmedIdentities } from '@/lib/services/confirmed-identity-grouping';
 import { projectConfirmedRelationship } from '@/lib/services/confirmed-relationship';
 import { toCents } from '@/lib/money';
 import { evaluateTransactionAgainstRules } from '@/lib/services/rule-precedence-engine';
 import { normalizeRuleForPrecedence } from '@/lib/services/rule-precedence-compat';
 import { requiresMovementBreakdown } from '@/lib/services/movement-breakdown-policy';
+import { publicBusinessLabel } from '@/lib/services/public-business-domain';
 
 const dateOnly = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -92,7 +93,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
   const byAccount = new Map(accounts.map(account => [account.id, account]));
   const byRule = new Map(readable.map(rule => [rule.id, rule]));
   const identitiesById = new Map(identities.map(identity => [identity.id, identity]));
-  const entityByTransaction = new Map<string, { id: string; name: string; confirmedRole: string | null; rememberedRelationship: string | null; confirmedIdentity?: string } | null>();
+  const entityByTransaction = new Map<string, { id: string; name: string; confirmedRole: string | null; rememberedRelationship: string | null; confirmedIdentity?: string; evidence?: ReturnType<typeof participantFacts> } | null>();
   const candidates = clusterWithConfirmedIdentities(transactions.map(tx => ({
     id: tx.id,
     bankAccountId: tx.statement.bankAccountId,
@@ -101,7 +102,33 @@ export const GET = apiHandler(async (request: NextRequest) => {
     amountCents: toCents(tx.amount),
     date: tx.date.toISOString(),
   })), loadConfig(), identities, { includeMatchedTransactionIds: true });
-  const remembered = summaryOnly ? new Map<string, string>() : await readBankRelationships(companyId, [...new Set(candidates.map(candidate => candidate.canonicalName))]);
+  const participantRows = new Map(summaryOnly ? [] : transactions.map(tx => [tx.id, extractStatementParticipants(tx.description)] as const));
+  const participantNames = [...participantRows.values()].flatMap(items => items.map(item => item.name));
+  const remembered = summaryOnly ? new Map<string, string>() : await readBankRelationships(companyId, [...new Set([...candidates.flatMap(candidate => [candidate.canonicalName, publicBusinessLabel(candidate.canonicalName)]), ...participantNames])]);
+  const contexts = summaryOnly ? [] : await db.entityContext.findMany({ where: { companyId, source: { in: ['user', 'manual', 'user_confirmed', 'correction'] } }, select: { pattern: true, role: true, glAccountId: true } });
+  const participantFacts = (name: string, referenceOnly = false) => {
+    const key = statementParticipantKey(name);
+    const searchName = referenceOnly ? publicBusinessLabel(name) : name;
+    const searchKey = statementParticipantKey(searchName);
+    const matches = (value: string) => {
+      const candidate = statementParticipantKey(value);
+      return candidate === key || (searchKey.length >= 3 && candidate === searchKey);
+    };
+    const localContexts = contexts.filter(ctx => matches(ctx.pattern));
+    const matchingIdentities = identities.filter(identity => !identity.mergedIntoId && ['user', 'company_knowledge'].includes(identity.source) &&
+      [identity.canonicalName, ...identity.aliases].some(matches));
+    const roles = [...new Set([...localContexts.map(ctx => ctx.role), ...matchingIdentities.flatMap(identity => {
+      const fact = projectConfirmedRelationship(identity);
+      return fact?.validity === 'current' && fact.role ? [fact.role] : [];
+    })])];
+    const related = (referenceOnly ? validRules : readable).filter(rule => matches(rule.conditionValue) || extractStatementParticipants(rule.conditionValue).some(p => matches(p.name)));
+    const chartReferences = referenceOnly ? accounts.filter(account => account.isActive &&
+      (matches(account.name) || matches(account.name.split(/\s*(?:·|—|:)\s*|\s+-\s+/).at(-1) ?? ''))) : [];
+    const accountIds = [...new Set([...chartReferences.map(account => account.id), ...localContexts.map(ctx => ctx.glAccountId), ...related.flatMap(rule => [rule.glAccountId, rule.debitGlAccountId, rule.creditGlAccountId])])];
+    return { relationship: remembered.get(name.toLowerCase()) ?? (referenceOnly ? remembered.get(searchName.toLowerCase()) : null) ?? null, roles, ruleCount: related.length,
+      accounts: accountIds.flatMap(id => { const account = id ? byAccount.get(id) : undefined; return account?.isActive ? [{ code: account.code, name: account.name }] : []; }) };
+  };
+  const factsByName = new Map([...new Set(participantNames)].map(name => [name, participantFacts(name)]));
   for (const candidate of candidates) {
     const ids = candidate.identityStatus === 'KNOWN'
       ? candidate.movementGroups?.flatMap(group => group.members.map(member => member.transactionId))
@@ -109,14 +136,15 @@ export const GET = apiHandler(async (request: NextRequest) => {
     const identity = candidate.resolvedEntityId ? identitiesById.get(candidate.resolvedEntityId) : undefined;
     const fact = identity ? projectConfirmedRelationship(identity) : null;
     const confirmedRole = fact?.validity === 'current' ? fact.role : null;
+    const evidence = summaryOnly ? undefined : participantFacts(candidate.canonicalName, true);
     for (const id of new Set(ids ?? [])) {
       if (!id) continue;
-      entityByTransaction.set(id, entityByTransaction.has(id) ? null : { id: candidate.id, name: candidate.canonicalName, confirmedRole, ...(candidate.identityStatus === 'KNOWN' && identity ? { confirmedIdentity: identity.canonicalName } : {}), rememberedRelationship: remembered.get(candidate.canonicalName.toLowerCase()) ?? null });
+      entityByTransaction.set(id, entityByTransaction.has(id) ? null : { id: candidate.id, name: candidate.canonicalName, confirmedRole, ...(candidate.identityStatus === 'KNOWN' && identity ? { confirmedIdentity: identity.canonicalName } : {}), rememberedRelationship: remembered.get(candidate.canonicalName.toLowerCase()) ?? null, ...(evidence && { evidence }) });
     }
   }
   const results = transactions.map(tx => {
     const amount = Number(tx.amount);
-    const row = { id: tx.id, date: dateOnly(tx.date), description: tx.description, amount, currency: tx.statement.bankAccount.currency, bankAccount: tx.statement.bankAccount.accountName, bankAccountId: tx.statement.bankAccountId, entity: entityByTransaction.get(tx.id) ?? null };
+    const row = { id: tx.id, date: dateOnly(tx.date), description: tx.description, amount, currency: tx.statement.bankAccount.currency, bankAccount: tx.statement.bankAccount.accountName, bankAccountId: tx.statement.bankAccountId, entity: entityByTransaction.get(tx.id) ?? null, ...(!summaryOnly && { participants: (participantRows.get(tx.id) ?? []).map(participant => ({ ...participant, ...factsByName.get(participant.name)! })) }) };
     if (tx.isIgnored) return { ...row, state: 'ignored' as const };
     const knownAccount = tx.glAccountId ? byAccount.get(tx.glAccountId) : undefined;
     if (knownAccount) return { ...row, state: 'categorized' as const, account: knownAccount.name, accountCode: knownAccount.code };

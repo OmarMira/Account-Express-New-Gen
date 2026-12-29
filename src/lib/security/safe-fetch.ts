@@ -333,6 +333,7 @@ export async function safeFetch(
     }
 
     if (res.status >= 300 && res.status < 400) {
+      if (options.redirect === 'manual') return res;
       const location = res.headers.get('location');
       if (!location) {
         return res;

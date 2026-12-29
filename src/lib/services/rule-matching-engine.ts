@@ -1,3 +1,5 @@
+import { matchesReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { matchesRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
 import { loadConfig, extractComponents } from '@/lib/services/entity-detector';
@@ -93,6 +95,10 @@ function evaluateCondition(tx: Transaction, cond: RuleCondition): boolean {
       return strTxVal.startsWith(strCondVal);
     case 'ends_with':
       return strTxVal.endsWith(strCondVal);
+    case 'reviewed_variants':
+      return field === 'description' && matchesReviewedVariants(String(txValue), value, tx.amount);
+    case 'recurring_rent':
+      return field === 'description' && matchesRecurringRentCondition(String(txValue), value, tx.amount);
     case 'greater_than':
     case 'greaterThan':
     case 'amount_greater':

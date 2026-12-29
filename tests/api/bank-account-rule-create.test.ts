@@ -442,3 +442,33 @@ describe('apply-all and its preview expose rule conflicts additively', () => {
     expect(body).not.toHaveProperty('conflicts');
   });
 });
+
+
+describe('recurring rental rule from the statement analysis', () => {
+  const recurring = [{field:'description',operator:'recurring_rent',value:'zelle payment from sample payer | sample tenant'}, conditions[1]];
+  it('accepts the structured condition in a scoped inactive draft and changes no financial records', async () => {
+    const response=await create({...body,transactionDirection:'credit',conditions:recurring,isActive:false});
+    expect(response.status).toBe(201);
+    expect(m.create.mock.calls[0][0].data).toMatchObject({isActive:false,conditionType:'recurring_rent',conditionValue:recurring[0].value,conditions:recurring});
+    expect(m.movementWrite).not.toHaveBeenCalled();
+    expect(m.identityWrite).not.toHaveBeenCalled();
+    expect(m.roleWrite).not.toHaveBeenCalled();
+  });
+  it.each(['*','zelle payment from sample payer | .*','zelle payment from | sample tenant'])('rejects invalid recurring conditions without writing: %s',async value=>{
+    const response=await create({...body,transactionDirection:'credit',conditions:[{...recurring[0],value},conditions[1]],isActive:false});
+    expect(response.status).toBe(400);expect(m.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('reviewed movement variants from the selection',()=>{
+  const value=JSON.stringify({kind:'transfer',key:'zelle payment from sample vendor',values:['','settlement'],direction:1});
+  const variants=[{field:'description',operator:'reviewed_variants',value},conditions[1]];
+  it('creates only an inactive scoped draft with the reviewed alternatives',async()=>{
+    const response=await create({...body,transactionDirection:'credit',conditions:variants,isActive:false});
+    expect(response.status).toBe(201);expect(m.create.mock.calls[0][0].data).toMatchObject({conditions:variants,isActive:false,conditionType:'reviewed_variants'});expect(m.movementWrite).not.toHaveBeenCalled();
+  });
+  it.each(['*','{}','{"kind":"transfer","key":"zelle payment from sample vendor","values":["*","settlement"],"direction":1}'])('rejects invalid variant descriptions without writes: %s',async invalid=>{
+    const response=await create({...body,transactionDirection:'credit',conditions:[{...variants[0],value:invalid},conditions[1]],isActive:false});expect(response.status).toBe(400);expect(m.create).not.toHaveBeenCalled();
+  });
+});

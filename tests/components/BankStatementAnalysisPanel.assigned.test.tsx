@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BankStatementAnalysisPanel } from '@/components/spa/BankStatementAnalysisPanel';
@@ -16,6 +16,7 @@ vi.mock('@/store/language-store', () => ({
     return selector ? selector(value) : value;
   },
 }));
+beforeEach(() => { window.localStorage.clear(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it('collapses an assigned group without editing controls and keeps pending review available', async () => {
@@ -51,58 +52,130 @@ it('collapses an assigned group without editing controls and keeps pending revie
   expect(fetchMock.mock.calls).toHaveLength(2);
 });
 
-it.each([[true, 'Example Finance', false], [false, 'bankRules.statementAnalysis.publicLookupNotFound', false], [true, 'Example Finance', true]] as const)(
-  'looks up the selected entity before the existing relationship question without saving (%s, %s, selection %s)', async (found, expected, choose) => {
-    const posts: Array<[string, unknown]> = [];
-    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST') posts.push([url, JSON.parse(String(init.body))]);
-      return { ok: true, json: async () => url.includes('/public-business') ? {
-        candidates: found ? [...(choose ? [{ name: 'Other Services', summary: 'Construction firm', url: 'https://other.example/' }] : []), { name: 'Example Finance', summary: 'Vehicle lender', url: 'https://en.wikipedia.org/?curid=42' }] : [],
-      } : url.includes('/api/learning/suggest-role') ? { question: '¿Elegiste el movimiento correcto?' }
-        : url.includes('statementId=') ? { balances: [], statementCount: 1, results: [{
-        id: 'fixture', date: '2025-01-01', description: 'Private details VEHICLE ID: abc123', amount: -20, currency: 'USD',
-        bankAccount: 'Test bank', bankAccountId: 'bank', state: 'pending', entity: { id: 'entity', name: 'Example Finance/ABC' },
-      }] } : { statements: [{ id: 'one', accountName: 'Test bank', startDate: '2025-01-01', endDate: '2025-01-31' }] } };
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const user = userEvent.setup();
-    render(<BankStatementAnalysisPanel companyId="fake" accounts={[]} onClose={() => {}} onSuggestRule={() => {}} />);
+const ID = 'bankRules.statementAnalysis.';
+function identityFixture(options: { name?: string; candidate?: any[]; failSearch?: boolean; failSave?: boolean; domain?: boolean; remembered?: string } = {}) {
+  const name = options.name ?? 'Example Finance';
+  const posts: Array<[string, any]> = [];
+  let saves = 0;
+  const rows = [
+    { id: 'a', date: '2025-01-01', description: options.domain ? name + ' DES:EXAMPLEFINANCE.COM ID:SECRET123 INDN:Private Name CO' : name + ' DES:PMT ID:SECRET123 INDN:Private Name CO',
+      amount: -100, currency: 'USD', bankAccount: 'Fixture bank', bankAccountId: 'bank', state: 'pending', entity: { id: 'entity', name, rememberedRelationship: options.remembered },
+      participants: [{ kind: 'indn', name: 'Private Name', relationship: null, roles: [], ruleCount: 1, accounts: [{ code: '3040', name: 'Private account' }] }] },
+  ];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') posts.push([url, JSON.parse(String(init.body))]);
+    if (url.includes('public-business')) return { ok: !options.failSearch, json: async () => ({ candidates: options.candidate ?? [] }) };
+    if (url.includes('/memory')) { saves++; return { ok: !options.failSave || saves > 1, json: async () => ({ status: 'SAVED' }) }; }
+    return { ok: true, json: async () => url.includes('suggest-role') ? { question: 'What was paid?' }
+      : url.includes('statementId=') ? { results: rows, balances: [], statementCount: 1 }
+      : { statements: [{ id: 'one', accountName: 'Fixture bank', startDate: '2025-01-01', endDate: '2025-01-31' }] } };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  const mount = () => render(<BankStatementAnalysisPanel companyId="fake" accounts={[]} onClose={() => {}} onSuggestRule={() => {}} />);
+  const open = async () => {
     const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
     await waitFor(() => expect(start).toBeEnabled());
     await user.click(start);
-    expect(posts).toEqual([]);
-    await user.click(await screen.findByText('bankRules.statementAnalysis.relationshipTitle'));
-    const commercial = await screen.findByRole('textbox', { name: 'bankRules.statementAnalysis.publicLookupCommercialName' });
-    expect(commercial).toHaveValue('');
-    expect(posts).toEqual([]);
-    await user.type(commercial, 'Example Finance');
-    await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.publicLookupCommercialSearch' }));
-    if (choose) {
-      const choice = await screen.findByRole('button', { name: 'Example Finance' });
-      const other = screen.getByRole('button', { name: 'Other Services' });
-      expect(other).toBeVisible();
-      expect(choice.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.queryByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' })).not.toBeInTheDocument();
-      await user.click(choice);
-      expect(posts).toHaveLength(1);
-      expect(screen.queryByRole('button', { name: 'Other Services' })).not.toBeInTheDocument();
-    }
-    expect(await screen.findByText(expected, { exact: true })).toBeVisible();
-    const input = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' });
-    const info = screen.getByText(expected, { exact: true }).closest('[role="status"]')!;
-    expect(info.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(posts).toEqual([['/api/company-knowledge/public-business?companyId=fake', { publicName: 'Example Finance', manual: true }]]);
-    if (found) {
-      await user.type(input, 'Reparación de una casa{enter}');
-      expect(await screen.findByText('¿Elegiste el movimiento correcto?')).toBeVisible();
-      expect(posts[1]).toEqual(['/api/learning/suggest-role?companyId=fake', {
-        relationshipOnly: true, description: 'Reparación de una casa', movementClarification: '',
-        publicIdentity: { name: 'Example Finance', summary: 'Vehicle lender' },
-      }]);
-      expect(posts).toHaveLength(2);
-    }
-  },
-);
+    await user.click(await screen.findByText(options.remembered ?? ID + 'relationshipTitle', { selector: 'summary span' }));
+  };
+  return { name, posts, user, mount, open };
+}
+
+it('asks first whether the entity is a person without showing bank facts or making a public request', async () => {
+  const f = identityFixture({ name: 'Sample Person' });
+  f.mount(); await f.open();
+  const view = screen.getByTestId('entity-identification');
+  expect(within(view).getByText(ID + 'identityKindQuestion')).toBeVisible();
+  expect(view).not.toHaveTextContent('Private Name');
+  expect(view).not.toHaveTextContent('Private account');
+  expect(screen.queryByTestId('relationship-bank-evidence')).not.toBeInTheDocument();
+  expect(f.posts).toEqual([]);
+  await f.user.click(within(view).getByRole('button', { name: ID + 'identityPerson' }));
+  const text = screen.getByRole('textbox', { name: ID + 'identityPersonQuestion' });
+  await f.user.type(text, 'Contador de la empresa');
+  expect(f.posts).toEqual([]);
+  await f.user.click(screen.getByRole('button', { name: ID + 'relationshipConfirm' }));
+  await screen.findByText('Contador de la empresa', { selector: 'summary span' });
+  expect(f.posts).toEqual([['/api/ai-assistant/memory?companyId=fake', expect.objectContaining({ scope: 'bank_relationship', proposal: expect.objectContaining({ content: 'Sample Person: Contador de la empresa' }) })]]);
+});
+
+it.each([true, false])('confirms a public business identity directly with or without activity (%s)', async identityOnly => {
+  const f = identityFixture({ domain: true, candidate: [{ name: 'North Cedar Finance', summary: identityOnly ? 'Identity only' : 'North Cedar Finance provides vehicle financing.', identityOnly, url: 'https://examplefinance.com/' }] });
+  f.mount(); await f.open();
+  expect(f.posts).toEqual([]);
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityCompany' }));
+  expect(await screen.findByText(ID + 'identityCandidateQuestion')).toBeVisible();
+  expect(screen.getByRole('link', { name: ID + 'publicLookupSource' })).toHaveAttribute('href', 'https://examplefinance.com/');
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(f.posts).toEqual([['/api/company-knowledge/public-business?source=entity&companyId=fake', { publicName: 'examplefinance.com', manual: true }]]);
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityYes' }));
+  await screen.findByText('North Cedar Finance', { selector: 'summary span' });
+  const saved = f.posts[1][1].proposal.content;
+  expect(saved).toContain('Example Finance: Empresa identificada: North Cedar Finance');
+  expect(saved.includes('Actividad:')).toBe(!identityOnly);
+  expect(f.posts).toHaveLength(2);
+  expect(JSON.stringify(f.posts[0])).not.toMatch(/SECRET123|Private Name/);
+  await f.user.click(screen.getByRole('checkbox', { name: ID + 'selectMovement' }));
+  await f.user.click(screen.getByRole('button', { name: ID + 'accountLookUp' }));
+  expect(await screen.findByRole('textbox', { name: 'What was paid?' })).toBeVisible();
+  expect(f.posts.at(-1)?.[1]).toMatchObject({ previewAccountOnly: true, previewRole: saved.split(': ').slice(1).join(': ') });
+});
+
+it.each(['missing','unavailable'])('asks for a concise company explanation after an empty/unavailable public lookup (%s)', async outcome => {
+  const f = identityFixture({ failSearch: outcome === 'unavailable' });
+  f.mount(); await f.open();
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityCompany' }));
+  expect(await screen.findByText(ID + (outcome === 'missing' ? 'publicLookupNotFound' : 'publicLookupUnavailable'))).toBeVisible();
+  const text = screen.getByRole('textbox', { name: ID + 'identityCompanyQuestion' });
+  await f.user.type(text, 'Taller de reparacion de vehiculos');
+  expect(f.posts).toHaveLength(1);
+  await f.user.click(screen.getByRole('button', { name: ID + 'relationshipConfirm' }));
+  await screen.findByText('Taller de reparacion de vehiculos', { selector: 'summary span' });
+  expect(f.posts[1][1].proposal.content).toBe('Example Finance: Taller de reparacion de vehiculos');
+});
+
+it('never selects an ambiguous identity or remembers a rejected candidate', async () => {
+  const f = identityFixture({ candidate: [
+    { name: 'Cedar Finance', summary: 'Offers loans', url: 'https://cedarfinance.com/' },
+    { name: 'Cedar Transport', summary: 'Provides transportation', url: 'https://cedartransport.com/' },
+  ] });
+  f.mount(); await f.open();
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityCompany' }));
+  await f.user.click(await screen.findByRole('button', { name: 'Cedar Finance' }));
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityNo' }));
+  expect(f.posts).toHaveLength(1);
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityUnknownName' }));
+  await f.user.type(screen.getByRole('textbox', { name: ID + 'identityCompanyQuestion' }), 'Proveedor de materiales');
+  await f.user.click(screen.getByRole('button', { name: ID + 'relationshipConfirm' }));
+  expect(f.posts[1][1].proposal.content).toBe('Example Finance: Proveedor de materiales');
+  expect(JSON.stringify(f.posts[1])).not.toContain('Cedar Finance');
+});
+
+it('preserves the typed answer after a failed save and retries only on another confirmation', async () => {
+  const f = identityFixture({ failSave: true });
+  f.mount(); await f.open();
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityPerson' }));
+  const field = screen.getByRole('textbox', { name: ID + 'identityPersonQuestion' });
+  await f.user.type(field, 'Cliente de la empresa');
+  await f.user.click(screen.getByRole('button', { name: ID + 'relationshipConfirm' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(ID + 'identitySaveFailed');
+  expect(field).toHaveValue('Cliente de la empresa');
+  expect(f.posts).toHaveLength(1);
+  await f.user.click(screen.getByRole('button', { name: ID + 'relationshipConfirm' }));
+  await screen.findByText('Cliente de la empresa', { selector: 'summary span' });
+  expect(f.posts).toHaveLength(2);
+});
+
+it('does not query or save when identity type selection is cancelled', async () => {
+  const f = identityFixture();
+  f.mount(); await f.open();
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityPerson' }));
+  await f.user.click(screen.getByRole('button', { name: ID + 'identityBack' }));
+  expect(screen.getByRole('button', { name: ID + 'identityCompany' })).toBeVisible();
+  expect(f.posts).toEqual([]);
+});
+
 
 it('sends analysis answers with Enter without confirming or assigning anything', async () => {
   const body = vi.fn();
@@ -140,32 +213,21 @@ it('sends analysis answers with Enter without confirming or assigning anything',
   await waitFor(() => expect(start).toBeEnabled());
   await user.click(start);
   await user.click(await screen.findByText('bankRules.statementAnalysis.relationshipTitle'));
-  expect(screen.queryByText('bankRules.statementAnalysis.identityLookup')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Es una entidad nueva' })).not.toBeInTheDocument();
-  const relationship = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' });
+  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.identityPerson' }));
+  const relationship = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.identityPersonQuestion' });
   await user.click(relationship);
   await user.keyboard('{Enter}');
   expect(body).not.toHaveBeenCalled();
-  await user.keyboard('Soy socio{Shift>}{Enter}{/Shift}de esta empresa');
-  expect(relationship).toHaveValue('Soy socio\nde esta empresa');
+  await user.keyboard('Socio dueno{Shift>}{Enter}{/Shift}de esta empresa');
   expect(body).not.toHaveBeenCalled();
   await user.keyboard('{Enter}{Enter}');
-  const clarification = await screen.findByRole('textbox', { name: '¿Es dueño?' });
-  expect(body).toHaveBeenCalledTimes(1);
-  await user.type(clarification, 'Sí, dueño{Enter}');
-  const confirm = await screen.findByRole('button', { name: 'bankRules.statementAnalysis.relationshipConfirm' });
-  expect(confirm).toBeVisible();
-  await user.click(relationship);
-  await user.keyboard('{Enter}');
-  expect(confirm).toBeVisible();
-  expect(body).toHaveBeenCalledTimes(2);
-  await user.click(confirm);
+  await screen.findByText('Socio dueno de esta empresa', { selector: 'summary span' });
   const movement = screen.getByRole('checkbox', { name: 'bankRules.statementAnalysis.selectMovement' });
   await user.click(movement);
   await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' }));
   const reply = await screen.findByRole('textbox', { name: '¿Para qué fue?' });
   await user.type(reply, 'Retiro de socio{Enter}{Enter}');
-  await waitFor(() => expect(body).toHaveBeenCalledTimes(4));
+  await waitFor(() => expect(body).toHaveBeenCalledTimes(2));
   expect(body).toHaveBeenLastCalledWith(expect.objectContaining({ previewAccountOnly: true, previewAnswer: 'Retiro de socio' }));
   await screen.findByText('bankRules.statementAnalysis.accountNoMatch');
   await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' }));
@@ -175,10 +237,10 @@ it('sends analysis answers with Enter without confirming or assigning anything',
   const retry = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.accountPurposeQuestion' });
   expect(retry).toHaveValue('');
   expect(movement).toBeChecked();
-  expect(body).toHaveBeenCalledTimes(5);
+  expect(body).toHaveBeenCalledTimes(3);
   await user.type(retry, 'Reintegro de taller{Enter}');
-  await waitFor(() => expect(body).toHaveBeenCalledTimes(6));
-  expect(body).toHaveBeenLastCalledWith(expect.objectContaining({ previewRole: 'Socio dueño', movementClarification: 'Reintegro de taller' }));
+  await waitFor(() => expect(body).toHaveBeenCalledTimes(4));
+  expect(body).toHaveBeenLastCalledWith(expect.objectContaining({ previewRole: 'Socio dueno de esta empresa', movementClarification: 'Reintegro de taller' }));
   expect(await screen.findByText('bankRules.statementAnalysis.accountInterpretation')).toBeVisible();
   expect(screen.getByText('bankRules.statementAnalysis.accountPreviewMissing')).toBeVisible();
   expect(screen.getByText('bankRules.statementAnalysis.accountSubaccountProposal')).toBeVisible();
@@ -194,18 +256,17 @@ it('sends analysis answers with Enter without confirming or assigning anything',
   expect(movement).toBeChecked();
   expect(fetchMock.mock.calls.filter(([, init]) => ['POST', 'PATCH', 'PUT', 'DELETE'].includes(init?.method ?? '')).map(([url]) => url))
     .toEqual([
-      ...Array(2).fill('/api/learning/suggest-role?companyId=fake'),
+
       '/api/ai-assistant/memory?companyId=fake', // only the explicit Confirm click writes a fact
       ...Array(4).fill('/api/learning/suggest-role?companyId=fake'),
     ]);
 
-  await user.click(screen.getByText('Socio dueño', { exact: true, selector: 'summary span' }));
-  const editRole = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' });
+  await user.click(screen.getByText('Socio dueno de esta empresa', { exact: true, selector: 'summary span' }));
+  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.identityEdit' }));
+  const editRole = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.identityEdit' });
   await user.clear(editRole);
-  expect(screen.getByText('Socio dueño', { exact: true, selector: 'summary span' })).toBeVisible();
   await user.type(editRole, 'Proveedor de taller{Enter}');
-  expect(screen.getByText('Socio dueño', { exact: true, selector: 'summary span' })).toBeVisible();
-  await user.click(await screen.findByRole('button', { name: 'bankRules.statementAnalysis.relationshipConfirm' }));
+  await screen.findByText('Proveedor de taller', { selector: 'summary span' });
   expect(movement).toBeChecked();
   await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' }));
   await waitFor(() => expect(body).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -219,9 +280,9 @@ it('warns immediately on selecting a mixed entity group and clears the warning w
   const fetchMock = vi.fn(async (url: string) => ({ ok: true, json: async () => {
     if (url.includes('/api/learning/suggest-role')) return { question: '¿Para qué fue?' };
     if (url.includes('statementId=')) return { balances: [], statementCount: 1, results: [
-      { ...base, id: 'first', description: 'Transfer to Supplier company Conf# xy9321' },
-      { ...base, id: 'second', amount: -50, description: 'Transfer to Supplier company Conf# ab9322' },
-      { ...base, id: 'different', description: 'Transfer to Supplier company for equipment Conf# az9313' },
+      { ...base, id: 'first', description: 'Transfer to Supplier company for rent Conf# xy9321' },
+      { ...base, id: 'second', amount: -50, description: 'Transfer to Supplier company for rent Conf# ab9322' },
+      { ...base, id: 'different', description: 'Transfer to Other beneficiary for equipment Conf# az9313' },
     ] };
     return { statements: [{ id: 'one', accountName: 'Example bank', startDate: '2025-02-01', endDate: '2025-02-28' }] };
   } }));
@@ -278,7 +339,8 @@ it('shows the remembered relationship at reopening and lets the user edit it', a
   const saved = (await screen.findAllByText(relation)).find(node => node.closest('summary'))!;
   expect(saved).toBeVisible();
   await user.click(saved);
-  const input = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' });
+  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.identityEdit' }));
+  const input = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.identityEdit' });
   expect(input).toHaveValue(relation);
   await user.type(input, ' vinculada');
   expect(input).toHaveValue(relation + ' vinculada');
@@ -352,11 +414,11 @@ it('shows both accounts in the collapsed header and keeps the transaction detail
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-it.each(['ACH', 'EDI'] as const)('suggests a scoped draft for %s payments with different IDs without mixing named parties', async (format) => {
+it.each(['ACH', 'EDI', 'FINANCING'] as const)('suggests a scoped draft for %s payments with different IDs without mixing named parties', async (format) => {
   const base = { date: '2025-02-01', amount: -10, currency: 'USD', bankAccount: 'Example bank', bankAccountId: 'bank', state: 'pending', entity: { id: 'entity', name: 'EXAMPLE CARDS' } };
-  const prefix = format === 'ACH' ? 'EXAMPLE CARDS DES:ACH PMT ID:' : 'EXAMPLE CARDS 6795 DES:EDI PAYMNT ID:';
+  const prefix = format === 'ACH' ? 'EXAMPLE CARDS DES:ACH PMT ID:' : format === 'EDI' ? 'EXAMPLE CARDS 6795 DES:EDI PAYMNT ID:' : 'EXAMPLE CARDS DES:AUTO FINAN ID:';
   if (format === 'EDI') base.amount = 10;
-  const description = (reference: string, party: string) => prefix + reference + ' INDN:' + party + (format === 'ACH' ? ' CO ID:812 CCD' : '');
+  const description = (reference: string, party: string) => prefix + reference + ' INDN:' + party + (format === 'ACH' ? ' CO ID:812 CCD' : format === 'FINANCING' ? ' CO' : '');
   const results = [
     { ...base, id: 'a', description: description('65432', 'JANE SAMPLE') },
     { ...base, id: 'b', description: description(format === 'EDI' ? 'ABCDEF' : '12345', 'JANE SAMPLE') },
@@ -372,7 +434,7 @@ it.each(['ACH', 'EDI'] as const)('suggests a scoped draft for %s payments with d
   vi.stubGlobal('fetch', fetchMock);
   const onSuggestRule = vi.fn();
   const user = userEvent.setup();
-  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{ id: 'card-account', code: '3010-01', name: 'Card payments', normalBalance: format === 'ACH' ? 'debit' : 'credit', accountType: 'equity', parentId: null }]} onClose={() => {}} onSuggestRule={onSuggestRule} />);
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{ id: 'card-account', code: '3010-01', name: 'Card payments', normalBalance: format === 'EDI' ? 'credit' : 'debit', accountType: 'equity', parentId: null }]} onClose={() => {}} onSuggestRule={onSuggestRule} />);
   const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
   await waitFor(() => expect(start).toBeEnabled());
   await user.click(start);
@@ -390,9 +452,9 @@ it.each(['ACH', 'EDI'] as const)('suggests a scoped draft for %s payments with d
   expect(onSuggestRule).toHaveBeenCalledOnce();
   expect(onSuggestRule).toHaveBeenCalledWith(expect.objectContaining({
     conditionType: 'starts_with', conditionValue: prefix,
-    requiredDescription: format === 'ACH' ? 'INDN:JANE SAMPLE CO ID:' : 'INDN:JANE SAMPLE',
-    ...(format === 'EDI' ? { requiredDescriptionOperator: 'ends_with' } : {}),
-    exampleCount: 2, direction: format === 'ACH' ? 'debit' : 'credit', bankAccountId: 'bank',
+    requiredDescription: format === 'ACH' ? 'INDN:JANE SAMPLE CO ID:' : format === 'FINANCING' ? 'INDN:JANE SAMPLE CO' : 'INDN:JANE SAMPLE',
+    ...(format !== 'ACH' ? { requiredDescriptionOperator: 'ends_with' } : {}),
+    exampleCount: 2, direction: format === 'EDI' ? 'credit' : 'debit', bankAccountId: 'bank',
     account: expect.objectContaining({ id: 'card-account' }),
   }), expect.any(Function));
   const draft = onSuggestRule.mock.calls[0]![0];
@@ -446,11 +508,9 @@ it.each(['AI_NOT_CONFIGURED', 'AI_PROVIDER_RATE_LIMITED'] as const)('offers AI c
   const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
   await waitFor(() => expect(start).toBeEnabled());
   await user.click(start);
-  await user.click(await screen.findByText('bankRules.statementAnalysis.relationshipTitle'));
-  const input = screen.getByRole('textbox', { name: 'bankRules.statementAnalysis.relationshipQuestion' });
-  await user.type(input, 'A supplier of the business');
-  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.relationshipAnalyze' }));
-  const warning = await screen.findByRole('alert');
+  await user.click(screen.getByRole('checkbox', { name: 'bankRules.statementAnalysis.selectMovement' }));
+  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' }));
+  const warning = await screen.findByText(code === 'AI_NOT_CONFIGURED' ? 'bankRules.statementAnalysis.relationshipUnavailable' : 'bankRules.statementAnalysis.relationshipRateLimited');
   const label = 'bankRules.statementAnalysis.relationshipConfigureAi';
   if (code === 'AI_NOT_CONFIGURED') {
     expect(warning).toHaveTextContent('bankRules.statementAnalysis.relationshipUnavailable');
@@ -464,7 +524,7 @@ it.each(['AI_NOT_CONFIGURED', 'AI_PROVIDER_RATE_LIMITED'] as const)('offers AI c
     expect(warning).toHaveTextContent('bankRules.statementAnalysis.relationshipRateLimited');
     expect(within(warning).queryByRole('button', { name: label })).not.toBeInTheDocument();
   }
-  expect(input).toHaveValue('A supplier of the business');
+
   expect(calls.filter(url => url.includes('/api/learning/suggest-role'))).toHaveLength(1);
 });
 
@@ -637,4 +697,208 @@ it('includes the actual memo in an editable proposed subaccount name without cre
   expect(screen.queryByTestId('subaccount-match-review')).not.toBeInTheDocument();
   expect(screen.getByTestId('confirm-subaccount-btn')).toBeEnabled();
   expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/accounts'))).toBe(false);
+});
+
+
+it.each(['Dana Flores', 'Morgan Reed'])('keeps the merchant and selected INDN in the editable subaccount for %s without mixing holders', async (holder) => {
+  const participants = (name: string) => [
+    { kind: 'merchant', name: 'Example Finance', relationship: null, roles: [], ruleCount: 0, accounts: [] },
+    { kind: 'indn', name, relationship: null, roles: [], ruleCount: 0, accounts: [] },
+  ];
+  const base = { date: '2025-02-01', amount: -100, currency: 'USD', bankAccount: 'Example bank', bankAccountId: 'bank', state: 'pending',
+    entity: { id: 'entity', name: 'Example Finance', rememberedRelationship: 'Vehicle financing' } };
+  const names = ['Dana Flores', 'Dana Flores', 'Morgan Reed'];
+  const results = names.map((name, index) => ({ ...base, id: `movement-${index}`, participants: participants(name),
+    description: `Example Finance DES:AUTO FINAN ID:abc${index} INDN:${name} CO` }));
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ({ ok: true, json: async () => url.includes('statementId=')
+    ? { results, balances: [], statementCount: 1 } : url.includes('/api/learning/suggest-role') ? { accountId: 'parent' }
+      : url.startsWith('/api/accounts') ? { account: { id: 'new-child', ...JSON.parse(String(init?.body)) } }
+      : { statements: [{ id: 'one', accountName: 'Example bank', startDate: '2025-02-01', endDate: '2025-02-28' }] } }));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  const onSuggestRule = vi.fn();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{ id: 'parent', code: 'L', name: 'Prestamos por pagar', normalBalance: 'credit', accountType: 'liability', parentId: null }]} onClose={() => {}} onSuggestRule={onSuggestRule} />);
+  const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
+  await waitFor(() => expect(start).toBeEnabled());
+  await user.click(start);
+  const rows = await screen.findAllByRole('checkbox', { name: 'bankRules.statementAnalysis.selectMovement' });
+  await user.click(screen.getByRole('checkbox', { name: 'bankRules.statementAnalysis.selectGroup' }));
+  expect(screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' })).toBeDisabled();
+  for (let index = 0; index < rows.length; index++) if (names[index] !== holder) await user.click(rows[index]);
+  const lookup = screen.getByRole('button', { name: 'bankRules.statementAnalysis.accountLookUp' });
+  expect(lookup).toBeEnabled();
+  await user.click(lookup);
+  const context = await screen.findByTestId('account-participant-context');
+  expect(context).toHaveTextContent('Example Finance');
+  expect(context).toHaveTextContent(holder);
+  expect(context).not.toHaveTextContent(names.find(name => name !== holder)!);
+  await user.click(await screen.findByTestId('create-subaccount-btn'));
+  const proposed = `Prestamos por pagar \u00b7 Example Finance \u00b7 ${holder}`;
+  expect(screen.getByTestId('subaccount-name')).toHaveValue(proposed);
+  expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/accounts'))).toBe(false);
+  await user.click(screen.getByTestId('confirm-subaccount-btn'));
+  await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/accounts'))).toBe(true));
+  const call = fetchMock.mock.calls.find(([url]) => url.startsWith('/api/accounts'))!;
+  expect(JSON.parse(String(call[1]?.body))).toMatchObject({ parentId: 'parent', name: proposed, accountType: 'liability', normalBalance: 'credit' });
+  const batch = await screen.findByRole('button', { name: /bankRules.statementAnalysis.assignBatch(One|Many)/ });
+  await user.click(batch);
+  const button = screen.getByRole('button', { name: 'bankRules.statementAnalysis.suggestRule' });
+  expect(button).toBeEnabled();
+  await user.click(button);
+  expect(onSuggestRule).toHaveBeenCalledWith(expect.objectContaining({
+    name: `Example Finance \u00b7 ${holder} \u00b7 Prestamos por pagar`,
+    conditionType: 'starts_with', conditionValue: 'Example Finance DES:AUTO FINAN ID:',
+    requiredDescription: `INDN:${holder} CO`, requiredDescriptionOperator: 'ends_with',
+    exampleCount: names.filter(name => name === holder).length,
+    account: expect.objectContaining({ id: 'new-child', name: proposed, parentId: 'parent' }),
+  }), expect.any(Function));
+});
+
+
+it('treats optional terminal bank markers and settlement dates as formatting, retaining purpose and full named participant', async () => {
+  const base = { date: '2025-02-01', amount: 10, currency: 'USD', bankAccount: 'Example bank', bankAccountId: 'bank', state: 'pending', entity: { id: 'entity', name: 'sample.com', confirmedRole: 'Customer' } };
+  const results = [
+    { ...base, id: 'a', description: 'sample.com DES:Sample 02-01 ID:ST-123 INDN:JANE SAMPLE CO' },
+    { ...base, id: 'b', description: 'SAMPLE.COM DES:SAMPLE 02-08 ID:ST-456 INDN:JANE SAMPLE CO ID' },
+    { ...base, id: 'c', description: 'sample.com DES:Sample 02-15 ID:ST-789 INDN:JANE SAMPLE CO' },
+    { ...base, id: 'other-person', description: 'sample.com DES:Sample 02-22 ID:ST-901 INDN:JANE SAMPLE JR CO' },
+    { ...base, id: 'other-purpose', description: 'sample.com DES:Refund 02-22 ID:ST-902 INDN:JANE SAMPLE CO' },
+  ];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok:true, json:async()=>url.includes('statementId=') ? { results, balances:[], statementCount:1 } : url.includes('/api/learning/suggest-role') ? {accountId:'revenue'} : {statements:[{id:'one',accountName:'Example bank',startDate:'2025-02-01',endDate:'2025-02-28'}]} })));
+  const onSuggestRule = vi.fn();
+  const user = userEvent.setup();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{id:'revenue',code:'4000',name:'Services',accountType:'revenue',normalBalance:'credit',parentId:null}]} onClose={()=>{}} onSuggestRule={onSuggestRule}/>);
+  const start=await screen.findByRole('button',{name:'bankRules.analyzeStatement'});
+  await waitFor(()=>expect(start).toBeEnabled()); await user.click(start);
+  await user.click(await screen.findByRole('checkbox',{name:'bankRules.statementAnalysis.selectGroup'}));
+  const rows=screen.getAllByRole('checkbox',{name:'bankRules.statementAnalysis.selectMovement'});
+  expect(rows.map(row=>row.closest('li')?.hasAttribute('data-selection-conflict'))).toEqual([false,false,false,true,true]);
+  await user.click(rows[3]!); await user.click(rows[4]!);
+  const suggest=screen.getByRole('button',{name:'bankRules.statementAnalysis.accountLookUp'});
+  expect(suggest).toBeEnabled(); await user.click(suggest);
+  const assign=screen.getAllByRole('button',{name:'bankRules.statementAnalysis.assign'});
+  await waitFor(()=>expect(assign[0]).toBeEnabled());
+  for(const button of assign.slice(0,3)) await user.click(button);
+  const rule=screen.getByRole('button',{name:'bankRules.statementAnalysis.suggestRule'});
+  expect(rule).toBeEnabled(); await user.click(rule);
+  expect(onSuggestRule).toHaveBeenCalledWith(expect.objectContaining({conditionType:'starts_with',conditionValue:'sample.com DES:Sample ',requiredDescription:'INDN:JANE SAMPLE CO',exampleCount:3,direction:'credit'}),expect.any(Function));
+  const draft=onSuggestRule.mock.calls[0]![0];
+  expect(results.filter(row=>row.description.toLowerCase().startsWith(draft.conditionValue.toLowerCase())&&row.description.toLowerCase().includes(draft.requiredDescription.toLowerCase())).map(row=>row.id)).toEqual(['a','b','c']);
+});
+
+
+it('names a revenue subaccount after the current entity only while retaining the associated person as evidence', async () => {
+  const parent={id:'parent',code:'REV',name:'Service Revenue',normalBalance:'credit',accountType:'revenue',parentId:null};
+  const foreign={...parent,id:'foreign',code:'REV-01',name:'Service Revenue · Other Vendor',parentId:'parent'};
+  const row={id:'one',date:'2025-02-01',amount:100,currency:'USD',bankAccount:'Example bank',bankAccountId:'bank',state:'pending',entity:{id:'entity',name:'Current Vendor',rememberedRelationship:'Transport services'},participants:[{kind:'indn',name:'Dana Flores',relationship:null,roles:[],ruleCount:0,accounts:[]}],description:'Current Vendor DES:PAY ID:abc INDN:Dana Flores CO'};
+  const fetchMock=vi.fn(async (url:string)=>({ok:true,json:async()=>url.includes('statementId=') ? {results:[row],balances:[],statementCount:1} : url.includes('/api/learning/suggest-role') ? {accountId:null,subaccountProposal:{parent,name:'Current Vendor'}} : {statements:[{id:'one',accountName:'Example bank',startDate:'2025-02-01',endDate:'2025-02-28'}]}}));
+  vi.stubGlobal('fetch',fetchMock);
+  const user=userEvent.setup();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[parent,foreign]} onClose={()=>{}} onSuggestRule={()=>{}}/>);
+  const start=await screen.findByRole('button',{name:'bankRules.analyzeStatement'}); await waitFor(()=>expect(start).toBeEnabled()); await user.click(start);
+  await user.click(await screen.findByRole('checkbox',{name:'bankRules.statementAnalysis.selectGroup'}));
+  await user.click(screen.getByRole('button',{name:'bankRules.statementAnalysis.accountLookUp'}));
+  expect(await screen.findByTestId('account-participant-context')).toHaveTextContent('Dana Flores');
+  await user.click(await screen.findByTestId('create-subaccount-btn'));
+  expect(screen.getByTestId('subaccount-name')).toHaveValue('Current Vendor');
+  expect(fetchMock.mock.calls.some(([url])=>url.startsWith('/api/accounts'))).toBe(false);
+});
+
+
+it('sends the active company for edit and delete, confirms before writing, and shows a linked-account refusal in the reduced tree',async()=>{
+  const parent={id:'parent',code:'D',name:'Mother',accountType:'expense',normalBalance:'debit',parentId:null};
+  const child={...parent,id:'child',code:'D-01',name:'Wrong name',parentId:'parent'};
+  const calls=vi.fn(async(url:string,init:RequestInit)=>({ok:init.method==='PUT',json:async()=>init.method==='PUT'?{account:{...child,name:'Correct name'}}:{error:'No se puede eliminar: tiene reglas bancarias.'}}));
+  vi.stubGlobal('fetch',calls);const changed=vi.fn();const user=userEvent.setup();
+  render(<EntityAccountGuidance companyId="active-company" accounts={[parent,child]} selectedCode="D" locale="es" rentReceipt={false} clarification="" suggestedSubaccountName="New" onClarify={()=>{}} onSelect={()=>{}} onCreated={()=>{}} onBusyChange={()=>{}} onAccountChanged={changed} t={key=>key} confirmCreateInChart restrictToSuggestion allowSuggestedBreakdown/>);
+  await user.click(screen.getByTestId('create-subaccount-btn'));
+  expect(screen.getByRole('button',{name:'Eliminar D'})).toBeVisible();
+  await user.click(screen.getByRole('button',{name:'Editar D-01'}));expect(calls).not.toHaveBeenCalled();
+  await user.clear(screen.getByRole('textbox',{name:'Nombre de la cuenta existente'}));await user.type(screen.getByRole('textbox',{name:'Nombre de la cuenta existente'}),'Correct name');
+  await user.click(within(screen.getByTestId('subaccount-existing-action')).getByRole('button',{name:'common.save'}));
+  await waitFor(()=>expect(changed).toHaveBeenCalledWith('child',expect.objectContaining({name:'Correct name'})));
+  expect(calls).toHaveBeenCalledWith('/api/accounts/child?companyId=active-company&unusedOnly=1',expect.objectContaining({method:'PUT',body:JSON.stringify({name:'Correct name'})}));
+  await user.click(screen.getByRole('button',{name:'Eliminar D-01'}));expect(calls).toHaveBeenCalledTimes(1);
+  await user.click(within(screen.getByTestId('subaccount-existing-action')).getByRole('button',{name:'common.delete'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('reglas bancarias');expect(changed).toHaveBeenCalledTimes(1);
+  expect(calls).toHaveBeenCalledWith('/api/accounts/child?companyId=active-company&unusedOnly=1',expect.objectContaining({method:'DELETE'}));
+});
+
+
+it('keeps confirmed recurring rent together despite monthly memo variants and refuses a different beneficiary or purpose', async () => {
+  const base={date:'2025-02-01',amount:1100,currency:'USD',bankAccount:'Example bank',bankAccountId:'bank',state:'pending',entity:{id:'rent',name:'Example Payer',rememberedRelationship:'paga la renta de Sample Tenant'}};
+  const memo=(text:string, n:number)=>'Zelle payment from Example Payer for "'+text+'"; Conf# id'+n+'xxx';
+  const results=[
+    {...base,id:'bare',amount:500,description:memo('SAMPLE TENANT',1)},
+    {...base,id:'feb',description:memo('RENTA SAMPLE TENANT FEBRERO',2)},
+    {...base,id:'mar',description:memo('SAMPLE TENANT RENTA MARZO',3)},
+    {...base,id:'may',description:memo('SAMPLE TENANT MES DE MAYO',4)},
+    {...base,id:'jul',description:memo('SAMPLE TENANT JULIO RENTA',7)},
+    {...base,id:'other',description:memo('RENTA OTHER TENANT FEBRERO',5)},
+    {...base,id:'deposit',description:memo('DEPOSITO SAMPLE TENANT',6)},
+  ];
+  const fetchMock=vi.fn(async (url:string, _init?:RequestInit)=>({ok:true,json:async()=>url.includes('statementId=')?{results,balances:[],statementCount:1}:url.includes('/api/learning/suggest-role')?{accountId:'rent-account'}:{statements:[{id:'one',accountName:'Example bank',startDate:'2025-02-01',endDate:'2025-02-28'}]}}));
+  vi.stubGlobal('fetch',fetchMock);
+  const user=userEvent.setup();
+  const suggestRule=vi.fn();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{id:'rent-account',code:'R1',name:'Rental Revenue',normalBalance:'credit',accountType:'revenue',parentId:null}]} onClose={()=>{}} onSuggestRule={suggestRule} />);
+  const start=await screen.findByRole('button',{name:'bankRules.analyzeStatement'});
+  await waitFor(()=>expect(start).toBeEnabled());await user.click(start);
+  await user.click(await screen.findByRole('checkbox',{name:'bankRules.statementAnalysis.selectGroup'}));
+  const rows=screen.getAllByRole('checkbox',{name:'bankRules.statementAnalysis.selectMovement'});
+  expect(rows.map(row=>row.closest('li')?.hasAttribute('data-selection-conflict'))).toEqual([false,false,false,false,false,true,true]);
+  await user.click(rows[5]!);await user.click(rows[6]!);
+  expect(screen.queryByText('bankRules.statementAnalysis.accountMixedSelection')).not.toBeInTheDocument();
+  const button=screen.getByRole('button',{name:'bankRules.statementAnalysis.accountLookUp'});
+  expect(button).toBeEnabled();await user.click(button);
+  await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>url.includes('/api/learning/suggest-role'))).toBe(true));
+  const body=JSON.parse(String(fetchMock.mock.calls.find(([url])=>url.includes('/api/learning/suggest-role'))?.[1]?.body));
+  expect(body.previewSelection.ids).toEqual(['bare','feb','mar','may','jul']);
+  expect(body.description).toContain('RENTA SAMPLE TENANT FEBRERO');
+  const assignments=screen.getAllByRole('button',{name:'bankRules.statementAnalysis.assign'});
+  await waitFor(()=>expect(assignments[0]).toBeEnabled());
+  for (const assign of assignments.slice(0,5)) await user.click(assign);
+  const rule=screen.getByRole('button',{name:'bankRules.statementAnalysis.suggestRule'});
+  expect(rule).toBeEnabled();await user.click(rule);
+  expect(suggestRule).toHaveBeenCalledWith(expect.objectContaining({conditionType:'recurring_rent',conditionValue:'zelle payment from example payer | sample tenant',exampleCount:5,direction:'credit',bankAccountId:'bank'}),expect.any(Function));
+});
+
+
+it.each(['named','transfer'] as const)('accepts reviewed structural variants for any entity: %s',async kind=>{
+  const base={date:'2025-02-01',amount:kind==='named'?-120:100,currency:'USD',bankAccount:'Example bank',bankAccountId:'bank',state:'pending',entity:{id:'example',name:'Sample Company'}};
+  const descriptions=kind==='named'?['Sample Company DES:ONLINE PMT ID:contract48 INDN:MARIA ELENA SAMPLE CO','Sample Company DES:ONLINE PMT ID:contract48 INDN:MARIA SAMPLE CO']:
+    ['Zelle payment from Sample Company Conf# ref111','Zelle payment from Sample Company for "settlement"; Conf# ref222'];
+  const results=descriptions.map((description,index)=>({...base,id:'movement'+index,description}));
+  const fetchMock=vi.fn(async(url:string,_init?:RequestInit)=>({ok:true,json:async()=>url.includes('statementId=')?{results,balances:[],statementCount:1}:url.includes('/api/learning/suggest-role')?{accountId:'matched'}:{statements:[{id:'one',accountName:'Example bank',startDate:'2025-02-01',endDate:'2025-02-28'}]}}));
+  vi.stubGlobal('fetch',fetchMock);const suggestRule=vi.fn();const user=userEvent.setup();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[{id:'matched',code:'A',name:'Destination',normalBalance:kind==='named'?'debit':'credit',accountType:kind==='named'?'expense':'revenue',parentId:null}]} onClose={()=>{}} onSuggestRule={suggestRule}/>);
+  const start=await screen.findByRole('button',{name:'bankRules.analyzeStatement'});await waitFor(()=>expect(start).toBeEnabled());await user.click(start);
+  await user.click(await screen.findByRole('checkbox',{name:'bankRules.statementAnalysis.selectGroup'}));
+  const rows=screen.getAllByRole('checkbox',{name:'bankRules.statementAnalysis.selectMovement'});expect(rows.every(row=>!row.closest('li')?.hasAttribute('data-selection-conflict'))).toBe(true);
+  const button=screen.getByRole('button',{name:'bankRules.statementAnalysis.accountLookUp'});expect(button).toBeEnabled();await user.click(button);
+  const assign=screen.getAllByRole('button',{name:'bankRules.statementAnalysis.assign'});await waitFor(()=>expect(assign[0]).toBeEnabled());for(const item of assign)await user.click(item);
+  const rule=screen.getByRole('button',{name:'bankRules.statementAnalysis.suggestRule'});expect(rule).toBeEnabled();await user.click(rule);
+  expect(suggestRule).toHaveBeenCalledWith(expect.objectContaining({conditionType:'reviewed_variants',exampleCount:2}),expect.any(Function));
+  const request=JSON.parse(String(fetchMock.mock.calls.find(([url])=>url.includes('/api/learning/suggest-role'))?.[1]?.body));expect(request.previewReviewVariants).toBe(true);
+  if(kind==='transfer')expect(request.description).toContain('settlement');
+});
+
+it('automatically looks up the common public ACH domain rather than the abbreviated bank label', async () => {
+  const posts: unknown[] = [];
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') posts.push(JSON.parse(String(init.body)));
+    return { ok: true, json: async () => url.includes('/public-business') ? { candidates: [{ name: 'North Cedar Finance America', summary: 'Public site identity only', identityOnly: true, url: 'https://northcedarfinance.com/' }] }
+      : url.includes('statementId=') ? { results: [{ id: 'a', date: '2025-01-01', description: 'NCF DES:NCFUSA.COM ID:93849 INDN:SAMPLE NAME CO', amount: -20, currency: 'USD', bankAccount: 'Fixture', bankAccountId: 'bank', state: 'pending', entity: { id: 'ent', name: 'NCF' } }], balances: [], statementCount: 1 }
+      : { statements: [{ id: 'one', accountName: 'Fixture', startDate: '2025-01-01', endDate: '2025-01-31' }] } };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  render(<BankStatementAnalysisPanel companyId="fake" accounts={[]} onClose={() => {}} onSuggestRule={() => {}} />);
+  const start = await screen.findByRole('button', { name: 'bankRules.analyzeStatement' });
+  await waitFor(() => expect(start).toBeEnabled());
+  await user.click(start);
+  await user.click(await screen.findByText('bankRules.statementAnalysis.relationshipTitle'));
+  await user.click(screen.getByRole('button', { name: 'bankRules.statementAnalysis.identityCompany' }));
+  expect(await screen.findByText('bankRules.statementAnalysis.identityCandidateQuestion')).toBeVisible();
+  expect(posts).toEqual([{ publicName: 'ncfusa.com', manual: true }]);
 });

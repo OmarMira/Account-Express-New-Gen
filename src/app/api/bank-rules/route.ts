@@ -1,3 +1,5 @@
+import { parseReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { ObservedNameRole } from '@prisma/client';
@@ -171,12 +173,16 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
             'contains',
             'starts_with',
             'ends_with',
+            'recurring_rent',
+            'reviewed_variants',
             'equals',
             'amount_greater',
             'amount_less',
             'greater_than',
             'less_than',
           ];
+          if (cond.operator === 'reviewed_variants' && (cond.field !== 'description' || !parseReviewedVariants(cond.value))) return NextResponse.json({ error: 'Invalid reviewed variants condition' }, { status: 400 });
+          if (cond.operator === 'recurring_rent' && (cond.field !== 'description' || !parseRecurringRentCondition(cond.value))) return NextResponse.json({ error: 'Invalid recurring rent condition' }, { status: 400 });
           if (!cond.operator || !validConditionTypes.includes(cond.operator)) {
             return NextResponse.json(
               { error: `condition operator must be one of: ${validConditionTypes.join(', ')}` },
@@ -216,12 +222,16 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         'contains',
         'starts_with',
         'ends_with',
+        'recurring_rent',
+        'reviewed_variants',
         'equals',
         'amount_greater',
         'amount_less',
         'greater_than',
         'less_than',
       ];
+      if (conditionType === 'reviewed_variants' && !parseReviewedVariants(conditionValue)) return NextResponse.json({ error: 'Invalid reviewed variants condition' }, { status: 400 });
+      if (conditionType === 'recurring_rent' && !parseRecurringRentCondition(conditionValue)) return NextResponse.json({ error: 'Invalid recurring rent condition' }, { status: 400 });
       if (!validConditionTypes.includes(conditionType)) {
         return NextResponse.json(
           { error: `conditionType must be one of: ${validConditionTypes.join(', ')}` },

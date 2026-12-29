@@ -833,3 +833,92 @@ export function buildDeterministicProvisionalIdentity(
     clues: cluesSlim,
   };
 }
+
+/** Bank evidence for relationship review. Only fixed labels and aggregate counts
+ * leave the local/company boundary; never pass excerpts, names, IDs or amounts
+ * to the configured model. A generic payment channel is not an economic purpose.
+ */
+export function summarizeStatementRelationshipEvidence(
+  name: string,
+  operations: PendingIdentityOperationInput[],
+  locale: 'es' | 'en',
+) {
+  const summary = summarizeCandidateOperationsForIdentity(name, operations, locale);
+  const channels = [
+    { kind: 'ach', pattern: /\bACH\b/i },
+    { kind: 'edi', pattern: /\bEDI\b/i },
+    { kind: 'wire', pattern: /\b(?:wire transfer|wire payment|transferencia bancaria)\b/i },
+    { kind: 'card', pattern: /\b(?:credit card|debit card|tarjeta de cr[eé]dito|tarjeta de d[eé]bito)\b/i },
+  ] as const;
+  const paymentPattern = /\b(?:PMT|PAYMNT|PAYMENT|PAGO)\b/i;
+  return {
+    total: summary.totalOperations,
+    directionCounts: summary.directionCounts,
+    nameRoleCounts: summary.nameRoleCounts,
+    channels: channels.map(({ kind, pattern }) => ({
+      kind, count: operations.filter(op => pattern.test(op.description)).length,
+    })).filter(channel => channel.count > 0),
+    paymentCount: operations.filter(op => paymentPattern.test(op.description)).length,
+    clues: summary.clues.map(({ clue, matchingOperations, directions }) => ({ clue, matchingOperations, directions })),
+  };
+}
+
+/** A tentative relationship, never an assigned account or a confirmed fact.
+ * Use only evidence that applies to the entire displayed group. Public activity
+ * provides a possible purpose, not proof of a customer's particular obligation.
+ */
+export function buildLocalStatementRelationshipHypothesis(
+  evidence: ReturnType<typeof summarizeStatementRelationshipEvidence>,
+  publicSummary: string,
+  locale: 'es' | 'en',
+): { interpretation: string; question: string; relationship: string } | null {
+  const es = locale === 'es';
+  const { total, directionCounts, nameRoleCounts, paymentCount, clues } = evidence;
+  if (!total || nameRoleCounts.mentionedOnly || directionCounts.zero) return null;
+  const outgoing = directionCounts.debit === total;
+  const incoming = directionCounts.credit === total;
+  if (!outgoing && !incoming) return null;
+
+  // Explicit generic banking vocabulary, not a list of companies or brands.
+  // If the extract contains a different activity clue, do not infer card payments.
+  if (outgoing && paymentCount === total && !nameRoleCounts.payer && !clues.length &&
+      /\b(?:credit cards?|tarjetas? de cr[eé]dito)\b/i.test(publicSummary)) {
+    return {
+      interpretation: es
+        ? 'La entidad ofrece tarjetas de crédito y el extracto registra pagos salientes. Podrían ser pagos de saldos de tarjeta; esto no indica de quién es la tarjeta ni confirma un gasto.'
+        : 'The entity offers credit cards and the statement records outgoing payments. These could be card balance payments; this does not identify the cardholder or establish an expense.',
+      question: es ? '¿Estos movimientos corresponden al pago de saldos de tarjeta de crédito?' : 'Are these transactions credit card balance payments?',
+      relationship: es ? 'Tu empresa realiza pagos de saldos de tarjeta de crédito vinculados a esta entidad.' : 'Your company makes credit card balance payments associated with this entity.',
+    };
+  }
+  // A retail business's public activity is evidence for a tentative purchase,
+  // not evidence of a deductible expense, a specific product or its owner.
+  // No merchant names or account codes are embedded here.
+  if (outgoing && !nameRoleCounts.payer && !clues.length &&
+      /\b(?:retailer|retail(?:er|ing)? (?:chain|store|company)|supermarkets?|grocery stores?|hardware stores?|home improvement stores?|supermercados?|ferreter[ií]as?|minoristas?|comercio minorista|tiendas? de mejoras? para el hogar)\b/i.test(publicSummary) &&
+      !/\b(?:credit cards?|tarjetas? de cr[eé]dito|financial services|servicios financieros)\b/i.test(publicSummary)) {
+    return {
+      interpretation: es
+        ? 'La fuente pública describe un comercio minorista y el extracto registra salidas. Podrían ser compras; el extracto no dice qué se compró ni si corresponde a un gasto de la empresa.'
+        : 'The public source describes a retail business and the statement records outflows. These may be purchases; the statement does not establish what was bought or whether it was a business expense.',
+      question: es ? '¿Estos movimientos corresponden a compras realizadas en ese comercio?' : 'Are these transactions purchases from that retailer?',
+      relationship: es ? 'Tu empresa realiza compras a esta entidad comercial.' : 'Your company makes purchases from this retailer.',
+    };
+  }
+  // Reuse the existing description-derived vocabulary rather than inventing
+  // a purpose from the public identity alone.
+  if (clues.length === 1 && clues[0].matchingOperations === total &&
+      clues[0].directions.length === 1 && !nameRoleCounts[outgoing ? 'payer' : 'payee']) {
+    const clue = clues[0].clue;
+    return {
+      interpretation: es
+        ? 'El extracto contiene la pista «' + clue + '» en todos los movimientos ' + (outgoing ? 'salientes' : 'entrantes') + ' del grupo. Es una posible explicación, no una clasificación.'
+        : 'The statement contains the clue "' + clue + '" in every ' + (outgoing ? 'outgoing' : 'incoming') + ' transaction of this group. This is a possible explanation, not a classification.',
+      question: es ? '¿Corresponden estos movimientos a ' + clue + '?' : 'Do these transactions relate to ' + clue + '?',
+      relationship: es
+        ? 'Tu empresa ' + (outgoing ? 'realiza pagos' : 'recibe fondos') + ' vinculados a ' + clue + ' en su relación con esta entidad.'
+        : 'Your company ' + (outgoing ? 'makes payments' : 'receives funds') + ' related to ' + clue + ' in its relationship with this entity.',
+    };
+  }
+  return null;
+}

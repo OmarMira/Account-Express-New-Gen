@@ -10,12 +10,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import AiConfigTab from './settings/AiConfigTab';
 import { useLanguageStore } from '@/store/language-store';
 import { rankPublicBusinesses } from '@/lib/services/public-business-ranking';
-import { publicBusinessDomain } from '@/lib/services/public-business-domain';
+import { observedPublicBusinessDomain, publicBusinessLabel, conciseBusinessActivity, formatConfirmedBusinessIdentity, parseConfirmedBusinessIdentity } from '@/lib/services/public-business-domain';
+
+import { inspectBankMovementVariants, matchesReviewedVariants } from '@/lib/services/bank-movement-variants';
+import { readRecurringRentMemo, matchesRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { ENTITY_ROLES, ROLE_LABELS } from '@/lib/constants/entity-roles';
 
 type Statement = { id: string; accountName: string; startDate: string; endDate: string };
 type State = 'categorized' | 'suggested' | 'pending' | 'conflict' | 'ignored';
-type Result = { id: string; date: string; description: string; amount: number; currency: string; bankAccount: string; bankAccountId: string; state: State; entity?: { id: string; name: string; confirmedRole?: string | null; rememberedRelationship?: string | null; confirmedIdentity?: string | null } | null; account?: string; accountCode?: string; rule?: string; draftRule?: { id: string; name: string; account: string; accountCode: string } };
+type StatementParticipant = { kind: 'merchant' | 'transfer' | 'indn'; name: string; relationship: string | null; roles: string[]; ruleCount: number; accounts: { code: string; name: string }[] };
+type Result = { participants?: StatementParticipant[]; id: string; date: string; description: string; amount: number; currency: string; bankAccount: string; bankAccountId: string; state: State; entity?: { id: string; name: string; confirmedRole?: string | null; rememberedRelationship?: string | null; confirmedIdentity?: string | null } | null; account?: string; accountCode?: string; rule?: string; draftRule?: { id: string; name: string; account: string; accountCode: string } };
 const accountLabel = (row: Result) => [row.accountCode, row.account].filter(Boolean).join(' · ');
 const ruleAccountLabel = (row: Result) => row.draftRule ? [row.draftRule.accountCode, row.draftRule.account].filter(Boolean).join(' · ') : accountLabel(row);
 
@@ -27,7 +31,35 @@ function submitTextOnEnter(event: KeyboardEvent<HTMLInputElement | HTMLTextAreaE
   if (enabled && !event.repeat) submit();
 }
 
-type PublicBusinessMatch = { name: string; summary: string; url: string; sourceSummary?: string };
+type PublicBusinessMatch = { name: string; summary: string; url: string; sourceSummary?: string; identityOnly?: boolean };
+
+
+// Public source evidence only, scoped to this company and entity. This cache
+// neither assigns a ledger account nor confirms or writes a relationship.
+function readPublicEvidence(key: string): PublicBusinessMatch | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as PublicBusinessMatch | null;
+    if (!value || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 160 ||
+        typeof value.summary !== 'string' || value.summary.length > 600 ||
+        typeof value.url !== 'string' || value.url.length > 2000 ||
+        (value.sourceSummary !== undefined && (typeof value.sourceSummary !== 'string' || value.sourceSummary.length > 600))) return null;
+    const url = new URL(value.url);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    return value;
+  } catch { return null; }
+}
+function rememberPublicEvidence(key: string, value: PublicBusinessMatch) {
+  try {
+    // Store only the bounded, already-public source fields; never bank rows,
+    // balances, transaction IDs, user answers or rule/relationship decisions.
+    window.localStorage.setItem(key, JSON.stringify({
+      name: value.name.slice(0, 160), summary: value.summary.slice(0, 600), url: value.url.slice(0, 2000), ...(value.identityOnly && { identityOnly: true }),
+      ...(value.sourceSummary && { sourceSummary: value.sourceSummary.slice(0, 600) }),
+    }));
+  } catch { /* Private browsing, quota or blocked storage: continue online. */ }
+}
 
 function ConfigureAiLink() {
   const t = useLanguageStore(s => s.t);
@@ -47,168 +79,207 @@ function ConfigureAiLink() {
   </Dialog>;
 }
 
+function isPublicBusinessMatch(value: unknown): value is PublicBusinessMatch {
+  const match = value as PublicBusinessMatch | null;
+  if (!match || typeof match.name !== 'string' || !match.name.trim() || match.name.length > 160 ||
+      typeof match.summary !== 'string' || match.summary.length > 600 || typeof match.url !== 'string' ||
+      match.url.length > 2000 || (match.sourceSummary !== undefined && (typeof match.sourceSummary !== 'string' || match.sourceSummary.length > 600))) return false;
+  try { const url = new URL(match.url); return url.protocol === 'https:' && !url.username && !url.password && !url.port; }
+  catch { return false; }
+}
+
 function EntityRelationship({ companyId, name, rows, confirmedIdentity, remembered, activeRelationship, onConfirm }: { companyId: string; name: string; rows: readonly Result[]; confirmedIdentity?: string | null; remembered: string; activeRelationship: string; onConfirm: (relationship: string) => void }) {
   const { t, language } = useLanguageStore();
   const label = (key: string) => t('bankRules.statementAnalysis.' + key);
-  // A relationship already confirmed by the operator is shown as its concise
-  // existing role, not as an unfinished question. Keep the actual stored text.
   const normalizeRole = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase().replace(/[.!]$/, '');
-  const explicitLabel = normalizeRole(activeRelationship).replace(/^(?:tu empresa tiene (?:un|una) |your (?:company|business) has (?:a|an) )/, '');
+  const existing = activeRelationship || remembered;
+  const explicitLabel = normalizeRole(existing).replace(/^(?:tu empresa tiene (?:un|una) |your (?:company|business) has (?:a|an) )/, '');
   const exactRole = ENTITY_ROLES.find(role => [role, ROLE_LABELS[role], t('bankRules.statementAnalysis.savedRole.' + role)]
     .some(value => normalizeRole(value) === explicitLabel));
   const translatedLabel = exactRole ? t('bankRules.statementAnalysis.savedRole.' + exactRole) : '';
-  const sharedOwners = /^(?:tu empresa comparte los mismos socios con la entidad|your company shares the same owners with the entity|your company shares the same partners with the entity)$/.test(normalizeRole(activeRelationship));
-  const relationshipSummary = sharedOwners ? label('relationshipSharedOwners') : exactRole ? (translatedLabel === 'bankRules.statementAnalysis.savedRole.' + exactRole ? ROLE_LABELS[exactRole] : translatedLabel) : activeRelationship;
-  const needsLookup = !confirmedIdentity && !remembered && !activeRelationship;
-  const automaticDomain = publicBusinessDomain(name);
+  const sharedOwners = /^(?:tu empresa comparte los mismos socios con la entidad|your company shares the same owners with the entity|your company shares the same partners with the entity)$/.test(normalizeRole(existing));
+  const confirmedBusiness = parseConfirmedBusinessIdentity(existing);
+  const relationshipSummary = confirmedBusiness?.name ?? (sharedOwners ? label('relationshipSharedOwners') : exactRole ? (translatedLabel === 'bankRules.statementAnalysis.savedRole.' + exactRole ? ROLE_LABELS[exactRole] : translatedLabel) : existing);
+  type Step = 'kind' | 'searching' | 'candidate' | 'choices' | 'company-details' | 'refine' | 'person' | 'edit' | 'saved';
+  const [step, setStep] = useState<Step>(existing ? 'saved' : 'kind');
+  const [draft, setDraft] = useState(existing);
   const [commercialName, setCommercialName] = useState('');
-  const [lookupBusy, setLookupBusy] = useState(false);
-  const [publicResult, setPublicResult] = useState<
-    PublicBusinessMatch | 'choose' | 'not-found' | 'unavailable' | null
-  >(null);
-  const [publicOptions, setPublicOptions] = useState<PublicBusinessMatch[]>([]);
-  const publicMatch = publicResult && typeof publicResult === 'object' ? publicResult : null;
-  const lookup = useRef<AbortController | null>(null);
-  useEffect(() => () => lookup.current?.abort(), []);
-  const lookupIdentity = async (query: string, manual = false) => {
-    if (!needsLookup || lookup.current || publicResult !== null || !query.trim()) return;
-    const request = new AbortController();
-    lookup.current = request;
-    setLookupBusy(true);
-    try {
-      const response = await fetch('/api/company-knowledge/public-business?companyId=' + encodeURIComponent(companyId), {
-        method: 'POST', signal: request.signal, headers: { 'Content-Type': 'application/json', 'x-locale': language },
-        body: JSON.stringify({ publicName: query.trim(), ...(manual && { manual: true }) }),
-      });
-      if (request.signal.aborted) return;
-      if (response.status === 400) { setPublicResult('not-found'); return; }
-      if (!response.ok) throw new Error('Public lookup unavailable');
-      const data = await response.json();
-      if (request.signal.aborted) return;
-      const candidates = Array.isArray(data.candidates) ? data.candidates.slice(0, 3) as PublicBusinessMatch[] : [];
-      if (candidates.length > 1) {
-        setPublicOptions(candidates);
-        setPublicResult('choose');
-      } else {
-        setPublicResult(candidates[0] ?? 'not-found');
-      }
-    } catch {
-      if (!request.signal.aborted) setPublicResult('unavailable');
-    } finally {
-      if (lookup.current === request) lookup.current = null;
-      if (!request.signal.aborted) setLookupBusy(false);
-    }
-  };
-  const [description, setDescription] = useState(remembered);
-  const [clarification, setClarification] = useState('');
-  const [answer, setAnswer] = useState<{ relationship: string | null; question: string | null } | null>(remembered ? { relationship: remembered, question: null } : null);
-  const [confirmed, setConfirmed] = useState(Boolean(remembered));
+  const [matches, setMatches] = useState<PublicBusinessMatch[]>([]);
+  const [candidate, setCandidate] = useState<PublicBusinessMatch | null>(null);
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const lookup = useRef<AbortController | null>(null);
+  const saving = useRef(false);
   const details = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
-  const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
-  const interpret = async () => {
-    if (pending.current || description.trim().length < 3 || (answer?.question && !clarification.trim())) return;
-    const request = new AbortController();
-    pending.current = request;
-    setBusy(true);
-    setError(null);
-    setConfirmed(false);
-    try {
-      const response = await fetch('/api/learning/suggest-role?companyId=' + encodeURIComponent(companyId), {
-        method: 'POST', signal: request.signal, headers: { 'Content-Type': 'application/json', 'x-locale': language },
-        body: JSON.stringify({
-          relationshipOnly: true, description: description.trim(), movementClarification: clarification.trim(),
-          ...(publicMatch && { publicIdentity: { name: publicMatch.name, summary: publicMatch.summary || publicMatch.sourceSummary || '' } }),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) { setError(data.code === 'AI_NOT_CONFIGURED' ? 'relationshipUnavailable' : data.code === 'AI_PROVIDER_RATE_LIMITED' ? 'relationshipRateLimited' : 'relationshipFailed'); return; }
-      if (data.question && clarification) setDescription((description.trim() + ' ' + clarification.trim()).slice(0, 300));
-      if (!request.signal.aborted) { setAnswer(data); setClarification(''); }
-    } catch { if (!request.signal.aborted) setError('relationshipFailed'); }
-    finally { pending.current = null; if (!request.signal.aborted) setBusy(false); }
+  const domain = observedPublicBusinessDomain(name, rows.filter(row => row.state !== 'ignored'));
+  const evidenceCacheKey = 'aeng-public-evidence-v2:' + JSON.stringify([companyId, rows[0]?.entity?.id ?? '', name.trim().toLowerCase(), domain]);
+  useEffect(() => () => lookup.current?.abort(), []);
+
+  const chooseType = (kind: 'person' | 'company') => {
+    setMessage('');
+    setDraft('');
+    if (kind === 'person') { setStep('person'); return; }
+    // The explicit company choice permits querying only a public name/domain.
+    // Never send the bank description, holder, transaction IDs or amounts.
+    void search(domain || publicBusinessLabel(confirmedIdentity || name), true);
   };
-  const canInterpret = !busy && description.trim().length >= 3 && (!answer?.question || Boolean(clarification.trim()));
-  const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) =>
-    submitTextOnEnter(event, canInterpret && !confirmed && !answer?.relationship, interpret);
-  return <details data-context-help="rules.relation" ref={details} className="group min-w-0" onToggle={event => {
-    if (event.currentTarget.open && automaticDomain) void lookupIdentity(automaticDomain);
-  }}>
-    <summary ref={trigger} className="flex w-fit min-w-0 max-w-full cursor-pointer list-none items-center gap-2 rounded-md border border-neutral-950/40 bg-white/90 px-3 py-1.5 text-sm font-semibold text-neutral-950 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950 [&::-webkit-details-marker]:hidden">
-      {activeRelationship && <span aria-hidden="true" className="shrink-0 text-emerald-800">✓</span>}
-      <span className="min-w-0 truncate" title={activeRelationship || undefined}>{relationshipSummary || label('relationshipTitle')}</span>
+  async function search(query: string, useCache = false) {
+    const safeQuery = publicBusinessLabel(query.trim());
+    if (lookup.current || saving.current) return;
+    setCandidate(null);
+    setMatches([]);
+    setMessage('');
+    if (!safeQuery || safeQuery.length > 80) {
+      setStep('company-details');
+      setMessage('publicLookupNotFound');
+      return;
+    }
+    const cached = useCache ? readPublicEvidence(evidenceCacheKey) : null;
+    if (cached) {
+      setCandidate(cached);
+      setStep('candidate');
+      return;
+    }
+    const request = new AbortController();
+    lookup.current = request;
+    setStep('searching');
+    try {
+      const res = await fetch('/api/company-knowledge/public-business?source=entity&companyId=' + encodeURIComponent(companyId), {
+        method: 'POST', signal: request.signal, headers: { 'Content-Type': 'application/json', 'x-locale': language },
+        body: JSON.stringify({ publicName: safeQuery, manual: true }),
+      });
+      if (request.signal.aborted) return;
+      const result = await res.json();
+      if (request.signal.aborted) return;
+      if (!res.ok) {
+        setMessage('publicLookupUnavailable');
+        setStep('company-details');
+        return;
+      }
+      const options = Array.isArray(result.candidates) ? result.candidates.filter(isPublicBusinessMatch) : [];
+      if (options.length === 1) { setCandidate(options[0]); setStep('candidate'); }
+      else if (options.length > 1) { setMatches(options); setStep('choices'); }
+      else {
+        setMessage(result.openSourcesAvailable === false ? 'publicLookupUnavailable' : 'publicLookupNotFound');
+        setStep('company-details');
+      }
+    } catch {
+      if (!request.signal.aborted) { setMessage('publicLookupUnavailable'); setStep('company-details'); }
+    } finally { if (lookup.current === request) lookup.current = null; }
+  }
+  function reset() {
+    lookup.current?.abort();
+    lookup.current = null;
+    setCandidate(null);
+    setMatches([]);
+    setDraft('');
+    setMessage('');
+    setStep(existing ? 'saved' : 'kind');
+  }
+  async function confirm(value: string, publicMatch?: PublicBusinessMatch) {
+    const relationship = value.trim().replace(/\s+/g, ' ').slice(0, 400);
+    if (relationship.length < 2 || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const keywords = [...new Set(name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]{2,}/g) ?? [])].slice(0, 30);
+      const title = name.slice(0, 200);
+      const res = await fetch('/api/ai-assistant/memory?companyId=' + encodeURIComponent(companyId), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId, decision: 'approve', scope: 'bank_relationship', proposal: {
+          type: 'fact', title, content: title + ': ' + relationship, keywords,
+        } }),
+      });
+      if (!res.ok) { setMessage('identitySaveFailed'); return; }
+      if (publicMatch) rememberPublicEvidence(evidenceCacheKey, publicMatch);
+      setDraft(relationship);
+      setStep('saved');
+      onConfirm(relationship);
+      if (details.current) details.current.open = false;
+      trigger.current?.focus();
+    } catch { setMessage('identitySaveFailed'); }
+    finally { saving.current = false; setBusy(false); }
+  }
+  function confirmCompany(match: PublicBusinessMatch) {
+    // Identity/activity is descriptive context, never a confirmed transaction purpose.
+    const activity = match.identityOnly ? '' : conciseBusinessActivity(match.summary || match.sourceSummary || '');
+    void confirm(formatConfirmedBusinessIdentity(match.name, activity, language === 'es' ? 'es' : 'en'), match);
+  }
+  const source = (match: PublicBusinessMatch) => <a href={match.url} target="_blank" rel="noopener noreferrer" className="underline">{label('publicLookupSource')}</a>;
+  const activityLabel = (match: PublicBusinessMatch) => !match.identityOnly && (conciseBusinessActivity(match.summary || match.sourceSummary || '') || match.summary);
+  const textStep = step === 'person' || step === 'company-details' || step === 'edit';
+  return <details data-context-help="rules.relation" ref={details} className="group min-w-0">
+    <summary ref={trigger} className="flex w-fit min-w-0 max-w-full cursor-pointer list-none items-center gap-2 rounded-md border border-neutral-950/40 bg-white/90 px-3 py-1.5 text-sm font-semibold text-neutral-950 shadow-sm hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+      {existing && <span aria-hidden="true" className="shrink-0 text-emerald-800">{'\u2713'}</span>}
+      <span className="min-w-0 truncate" title={existing || undefined}>{relationshipSummary || label('relationshipTitle')}</span>
       <span aria-hidden="true" className="ml-0.5 inline-flex shrink-0 group-open:rotate-180 motion-safe:transition-transform">⌄</span>
     </summary>
-    <div className="mt-2 w-full space-y-2 rounded-md border bg-card p-3 text-card-foreground sm:w-96">
-      {needsLookup && <div role="status" className="text-sm">
-        {publicResult === null ? automaticDomain || lookupBusy ? label('publicLookupWorking') : <>
-          <label className="block text-sm">{label('publicLookupCommercialName')}
-            <input className="mt-1 block w-full rounded border bg-background p-2" value={commercialName}
-              maxLength={80} onChange={event => setCommercialName(event.target.value)}
-              onKeyDown={event => submitTextOnEnter(event, Boolean(commercialName.trim()), () => lookupIdentity(commercialName, true))} />
-          </label>
-          <p className="text-xs text-muted-foreground">{label('publicLookupCommercialPrivacy')}</p>
-          <Button type="button" variant="outline" size="sm" disabled={!commercialName.trim()}
-            onClick={() => lookupIdentity(commercialName, true)}>{label('publicLookupCommercialSearch')}</Button>
-        </> : publicResult === 'not-found' ? label('publicLookupNotFound')
-          : publicResult === 'unavailable' ? label('publicLookupUnavailable')
-          : publicResult === 'choose' ? <>
-            <p>{label('publicLookupChoose')}</p>
-            {rankPublicBusinesses(publicOptions, rows, name).map(option => <div key={option.url} className="my-1">
-              <Button type="button" variant="outline" size="sm" onClick={() => setPublicResult(option)}>{option.name}</Button>
-              <p>{option.summary || label('publicLookupSummaryUnavailable')} <a href={option.url} target="_blank" rel="noopener noreferrer" className="underline">{label('publicLookupSource')}</a></p>
-            </div>)}
-            <Button type="button" variant="ghost" size="sm" onClick={() => setPublicResult('not-found')}>{label('publicLookupNone')}</Button>
-          </> : <>
-            <p><strong>{publicResult.name}</strong>{': ' + (publicResult.summary || label('publicLookupSummaryUnavailable'))}{' '}
-              <a href={publicResult.url} target="_blank" rel="noopener noreferrer" className="underline">{label('publicLookupSource')}</a>
-            </p>
-          </>}
-      </div>}
-      {(!needsLookup || (publicResult !== 'choose' && (publicResult !== null || !automaticDomain))) && <>
-      {confirmedIdentity && <p className="text-sm"><strong>{label('identityConfirmed')}</strong> {confirmedIdentity}</p>}
-      <label className="block text-sm font-medium">{t('bankRules.statementAnalysis.relationshipQuestion', { name })}
-        <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={2} maxLength={300} value={description}
-          disabled={busy} onKeyDown={sendOnEnter} onChange={event => { setDescription(event.target.value); setAnswer(null); setClarification(''); setConfirmed(false); setError(null); }} />
-      </label>
-      <p className="text-xs text-muted-foreground">{label('relationshipPrivacy')}</p>
-      {answer?.question && <label className="block text-sm">{answer.question}
-        <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={2} maxLength={300} value={clarification}
-          disabled={busy} onKeyDown={sendOnEnter} onChange={event => setClarification(event.target.value)} />
-      </label>}
-      {error && <p role="alert">{label(error)}{error === 'relationshipUnavailable' && <> <ConfigureAiLink /></>}</p>}
-      {answer?.relationship && <p role="status">{label(confirmed ? 'relationshipConfirmed' : 'relationshipUnderstood')} <strong>{answer.relationship}</strong></p>}
-      {answer?.relationship && !confirmed ? <Button type="button" size="sm" disabled={busy} onClick={async () => {
-        const relationship = answer.relationship;
-        if (!relationship) return;
-        setBusy(true);
-        setError(null);
-        try {
-          const keywords = [...new Set(name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]{2,}/g) ?? [])].slice(0, 30);
-          const res = await fetch('/api/ai-assistant/memory?companyId=' + encodeURIComponent(companyId), {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ companyId, decision: 'approve', scope: 'bank_relationship', proposal: {
-              type: 'fact', title: name.slice(0, 200), content: name + ': ' + relationship, keywords,
-            } }),
-          });
-          if (!res.ok) { setError('relationshipFailed'); return; }
-          setConfirmed(true);
-          onConfirm(relationship);
-          if (details.current) details.current.open = false;
-          trigger.current?.focus();
-        } catch { setError('relationshipFailed'); }
-        finally { setBusy(false); }
-      }}>{label('relationshipConfirm')}</Button> : !confirmed &&
-        <Button type="button" size="sm" disabled={!canInterpret} onClick={interpret}>
-          {label(busy ? 'relationshipWorking' : 'relationshipAnalyze')}
-        </Button>}
+    <div className="mt-2 w-full space-y-3 rounded-md border bg-card p-3 text-card-foreground sm:w-96" data-testid="entity-identification">
+      {step === 'kind' && <>
+        <p className="font-medium">{t('bankRules.statementAnalysis.identityKindQuestion', { name })}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" onClick={() => chooseType('person')}>{label('identityPerson')}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => chooseType('company')}>{label('identityCompany')}</Button>
+        </div>
       </>}
+      {step === 'searching' && <p role="status">{label('publicLookupWorking')}</p>}
+      {step === 'candidate' && candidate && <>
+        <p className="font-medium">{t('bankRules.statementAnalysis.identityCandidateQuestion', { name: candidate.name })}</p>
+        {activityLabel(candidate) && <p>{activityLabel(candidate)}</p>}
+        <p className="text-sm">{source(candidate)}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={busy} onClick={() => confirmCompany(candidate)}>{label('identityYes')}</Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => {
+            setCandidate(null); setCommercialName(''); setMessage(''); setStep('refine');
+          }}>{label('identityNo')}</Button>
+        </div>
+      </>}
+      {step === 'choices' && <>
+        <p className="font-medium">{label('publicLookupChoose')}</p>
+        {rankPublicBusinesses(matches, rows, name).map(option => <div key={option.url + option.name} className="space-y-1 rounded border p-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => { setCandidate(option); setStep('candidate'); }}>{option.name}</Button>
+          {activityLabel(option) && <p className="text-sm">{activityLabel(option)}</p>}
+          <p className="text-xs">{source(option)}</p>
+        </div>)}
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setStep('refine'); setCommercialName(''); }}>{label('publicLookupNone')}</Button>
+      </>}
+      {step === 'refine' && <>
+        <label className="block text-sm font-medium">{label('identityCorrectName')}
+          <input className="mt-1 block w-full rounded border bg-background p-2" value={commercialName} maxLength={80}
+            onChange={event => setCommercialName(event.target.value)}
+            onKeyDown={event => submitTextOnEnter(event, Boolean(commercialName.trim()), () => void search(commercialName))} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={!commercialName.trim()} onClick={() => void search(commercialName)}>{label('identityContinue')}</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => { setStep('company-details'); setMessage(''); }}>{label('identityUnknownName')}</Button>
+        </div>
+      </>}
+      {step === 'saved' && <>
+        <p className="font-medium">{label('identityConfirmed')} {confirmedBusiness?.name ?? existing ?? draft}</p>
+        {confirmedBusiness?.activity && <p className="text-sm">{confirmedBusiness.activity}</p>}
+        <Button type="button" size="sm" variant="outline" onClick={() => { setDraft(existing); setStep('edit'); }}>{label('identityEdit')}</Button>
+      </>}
+      {textStep && <>
+        {message && message !== 'identitySaveFailed' && <p role="status" className="text-sm text-muted-foreground">{label(message)}</p>}
+        <label className="block text-sm font-medium">
+          {step === 'person' ? t('bankRules.statementAnalysis.identityPersonQuestion', { name }) : step === 'company-details' ? t('bankRules.statementAnalysis.identityCompanyQuestion', { name }) : label('identityEdit')}
+          <textarea className="mt-1 block w-full rounded border bg-background p-2" rows={2} maxLength={300} value={draft} disabled={busy}
+            onChange={event => setDraft(event.target.value)}
+            onKeyDown={event => submitTextOnEnter(event, !busy && draft.trim().length >= 2, () => void confirm(draft))} />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={busy || draft.trim().length < 2} onClick={() => void confirm(draft)}>{label('relationshipConfirm')}</Button>
+          {step === 'company-details' && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { setCommercialName(''); setStep('refine'); setMessage(''); }}>{label('identityCorrectName')}</Button>}
+        </div>
+      </>}
+      {message === 'identitySaveFailed' && <p role="alert">{label(message)}</p>}
+      {step !== 'kind' && step !== 'saved' && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={reset}>{label('identityBack')}</Button>}
     </div>
   </details>;
 }
+
 
 const bankReferenceMarker = /\b(?:conf(?:irmation)?|ref(?:erence)?|txn|trace|auth(?:orization)?)\s*[#:]|\b(?:conf|ref|trace)\s+(?=[a-z0-9]{5,})/i;
 
@@ -237,33 +308,65 @@ function readEdiCredit(row: Result) {
 
 const normalizeRuleText = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
 
-function previewPattern(row: Result, allowBlank: boolean) {
+// An incomplete trailing CO ID marker is bank metadata, not a different
+// participant. A date at the end of a DES field is a settlement date, not a
+// different payment purpose. Keep the other fields and the full named party.
+function readNamedBankPayment(description: string) {
+  const fields = description.trim().match(/^(\S.+?\s+DES:\s*)([^:]+?)\s+ID:\s*[a-z0-9-]+\s+(INDN:\s*[\p{L}\p{M}][\p{L}\p{M}\s&'’.,-]*?\s+CO)(?:\s+ID)?$/iu);
+  if (!fields) return null;
+  const dated = fields[2].match(/^(.+?)(?:\s+)(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/);
+  return { prefix: fields[1] + (dated ? dated[1] + ' ' : fields[2] + ' ID:'), suffix: fields[3], dated: Boolean(dated) };
+}
+
+
+function previewPattern(row: Result, allowBlank: boolean, relationship = '') {
   if (row.state !== 'pending' || !Number.isFinite(row.amount) || row.amount === 0) return null;
   const edi = readEdiCredit(row);
+  const named = !edi ? readNamedBankPayment(row.description) : null;
   const description = edi ? JSON.stringify(['edi', normalizeRuleText(edi.prefix), normalizeRuleText(edi.suffix)])
-    : accountMovementText(row.description, row.entity?.name).toLowerCase();
+    : named ? JSON.stringify(['named', named.dated, normalizeRuleText(named.prefix), normalizeRuleText(named.suffix)])
+    : (() => {
+      const rent = readRecurringRentMemo(row.description, relationship || row.entity?.rememberedRelationship || '');
+      return rent ? JSON.stringify(['recurring-rent', rent.payer, rent.beneficiary]) : accountMovementText(row.description, row.entity?.name).toLowerCase();
+    })();
   return description || allowBlank ? JSON.stringify([row.bankAccountId, row.currency, Math.sign(row.amount), description]) : null;
 }
 
-function matchingPreviewRows(rows: Result[]) {
+function matchingPreviewRows(rows: Result[], relationship = '') {
   const first = rows[0];
   if (!first) return false;
   const allowBlank = rows.length === 1;
-  const pattern = previewPattern(first, allowBlank);
-  return pattern !== null && rows.every(row => previewPattern(row, allowBlank) === pattern);
+  const pattern = previewPattern(first, allowBlank, relationship);
+  if (pattern !== null && rows.every(row => previewPattern(row, allowBlank, relationship) === pattern)) return true;
+  if (!rows.every(row => row.state === 'pending' && row.bankAccountId === first.bankAccountId && row.currency === first.currency && Math.sign(row.amount) === Math.sign(first.amount))) return false;
+  // Known recurring-rent concepts retain their stricter beneficiary/purpose comparison.
+  if (rows.some(row => readRecurringRentMemo(row.description, relationship || row.entity?.rememberedRelationship || ''))) return false;
+  return Boolean(inspectBankMovementVariants(rows));
 }
 
-function selectionConflictIds(rows: Result[]) {
-  if (!rows.length || matchingPreviewRows(rows)) return new Set<string>();
+function selectionConflictIds(rows: Result[], relationship = '') {
+  if (!rows.length || matchingPreviewRows(rows, relationship)) return new Set<string>();
   const patterns = new Map<string, string[]>();
   for (const row of rows) {
-    const pattern = previewPattern(row, false);
+    const pattern = previewPattern(row, false, relationship);
     if (pattern === null) continue;
     const ids = patterns.get(pattern) ?? [];
     ids.push(row.id);
     patterns.set(pattern, ids);
   }
-  const [largest, next] = [...patterns.values()].sort((a, b) => b.length - a.length);
+  // Join only clusters whose entire selection passes the same comparison.
+  // This prevents a shorter alias from linking two contradictory full names.
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const clusters = [...patterns.values()];
+  for (let i = 0; i < clusters.length; i++) {
+    for (let j = i + 1; j < clusters.length;) {
+      const joined = [...clusters[i], ...clusters[j]];
+      if (matchingPreviewRows(joined.map(id => byId.get(id)!), relationship)) {
+        clusters[i] = joined; clusters.splice(j, 1);
+      } else j++;
+    }
+  }
+  const [largest, next] = clusters.sort((a, b) => b.length - a.length);
   const baseline = largest && largest.length > (next?.length ?? 0) ? new Set(largest) : null;
   return new Set(rows.filter(row => !baseline?.has(row.id)).map(row => row.id));
 }
@@ -277,15 +380,31 @@ export type StatementRuleSuggestion = {
   exampleCount: number;
   direction: 'debit' | 'credit';
   account: GlAccountOption;
-  conditionType: 'starts_with' | 'equals';
+  conditionType: 'starts_with' | 'equals' | 'recurring_rent' | 'reviewed_variants';
   conditionValue: string;
   requiredDescription?: string;
   requiredDescriptionOperator?: 'ends_with';
 };
 
-function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: string, role: string, account: GlAccountOption, meaning: string): StatementRuleSuggestion | null {
+function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: string, role: string, account: GlAccountOption, language: string): StatementRuleSuggestion | null {
   const first = rows[0];
-  if (!first?.bankAccountId || !matchingPreviewRows(rows)) return null;
+  if (!first?.bankAccountId || !matchingPreviewRows(rows, role)) return null;
+  const recurring = readRecurringRentMemo(first.description, role);
+  if (recurring) {
+    const value = recurring.payer + ' | ' + recurring.beneficiary;
+    if (rows.every(row => matchesRecurringRentCondition(row.description, value, row.amount))) return {
+      companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
+      bankAccountId: first.bankAccountId, bankAccount: first.bankAccount,
+      exampleCount: rows.length, direction: first.amount < 0 ? 'debit' : 'credit',
+      conditionType: 'recurring_rent', conditionValue: value,
+    };
+  }
+  const variants = inspectBankMovementVariants(rows);
+  if (variants && rows.every(row => matchesReviewedVariants(row.description, variants.value, row.amount))) return {
+    companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
+    bankAccountId: first.bankAccountId, bankAccount: first.bankAccount, exampleCount: rows.length,
+    direction: first.amount < 0 ? 'debit' : 'credit', conditionType: 'reviewed_variants', conditionValue: variants.value,
+  };
   const raw = first.description.trim();
   const edi = readEdiCredit(first);
   const normalize = normalizeRuleText;
@@ -297,37 +416,55 @@ function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: s
     const fields = row.description.trim().match(achFields);
     return fields && normalize(fields[1]) === normalize(ach[1]) && normalize(fields[2]) === normalize(ach[2]);
   })) return null;
+  const named = !edi && !ach ? readNamedBankPayment(raw) : null;
+  if (named && !rows.every(row => {
+    const fields = readNamedBankPayment(row.description);
+    return fields && fields.dated === named.dated && normalize(fields.prefix) === normalize(named.prefix) && normalize(fields.suffix) === normalize(named.suffix);
+  })) return null;
+  const mixedNamedSuffix = named && rows.some(row => !normalize(row.description).endsWith(normalize(named.suffix)));
   const marker = raw.match(bankReferenceMarker);
-  const prefix = edi?.prefix ?? ach?.[1] ?? (marker && marker.index !== undefined && /[#:]$/.test(marker[0])
+  const prefix = edi?.prefix ?? ach?.[1] ?? named?.prefix ?? (marker && marker.index !== undefined && /[#:]$/.test(marker[0])
     ? raw.slice(0, marker.index + marker[0].length) : '');
   const value = prefix || raw;
   // If the bank places an economic memo after the reference, a prefix alone
   // would also match other purposes for the same party. Preserve its suffix.
-  const referenceSuffix = !edi && !ach && marker?.index !== undefined
+  const referenceSuffix = !edi && !ach && !named && marker?.index !== undefined
     ? raw.slice(marker.index + marker[0].length).trim().replace(/^[^\s;,]+/, '').trim()
     : '';
   if (referenceSuffix && !rows.every(row => normalize(row.description).endsWith(normalize(referenceSuffix)))) return null;
   // A single movement may propose a narrowly scoped rule for the operator to review.
-  if (!value || (!edi && !ach && !rows.every(row => {
+  if (!value || (!edi && !ach && !named && !rows.every(row => {
     const description = row.description.trim().toLowerCase();
     return prefix ? description.startsWith(value.toLowerCase()) : description === value.toLowerCase();
   }))) return null;
   return {
-    companyId, name: [entityName, meaning].join(' · '), role, account,
+    companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
     bankAccountId: first.bankAccountId, bankAccount: first.bankAccount,
     exampleCount: rows.length, direction: first.amount < 0 ? 'debit' : 'credit',
     conditionType: prefix ? 'starts_with' : 'equals', conditionValue: value,
     ...(edi ? { requiredDescription: edi.suffix, requiredDescriptionOperator: 'ends_with' as const }
-      : ach ? { requiredDescription: ach[2] } : referenceSuffix ? { requiredDescription: referenceSuffix, requiredDescriptionOperator: 'ends_with' as const } : {}),
+      : ach ? { requiredDescription: ach[2] } : named ? { requiredDescription: named.suffix, ...(!mixedNamedSuffix ? { requiredDescriptionOperator: 'ends_with' as const } : {}) } : referenceSuffix ? { requiredDescription: referenceSuffix, requiredDescriptionOperator: 'ends_with' as const } : {}),
   };
 }
 
-function contextualSubaccountName(accounts: GlAccountOption[], code: string, entity: string | undefined, language: string) {
-  const selected = accounts.find(account => account.code === code);
-  const parent = selected?.code.includes('-') ? accounts.find(account => account.id === selected.parentId) ?? selected : selected;
-  const labels = parent?.name.split(' / ').map(label => label.trim()).filter(Boolean) ?? [];
-  const concept = language === 'es' ? labels[labels.length - 1] : labels[0];
-  return [concept, entity?.trim()].filter(Boolean).join(' · ');
+function contextualRuleName(entity: string, rows: Result[], account: GlAccountOption, language: string) {
+  const components = account.name.split(' \u00b7 ').map(part => part.trim()).filter(Boolean);
+  // Account captions may be bilingual. Keep the actual selected leaf and its
+  // purpose, not just the parent, while making each participant distinct.
+  const localized = components.map(part => {
+    const labels = part.split(' / ').map(label => label.trim()).filter(Boolean);
+    return language === 'es' ? labels.at(-1) : labels[0];
+  });
+  const parts: string[] = [];
+  const seen = new Set<string>();
+  for (const value of [entity, account.accountType === 'revenue' ? undefined : sharedAssociatedName(rows), ...localized]) {
+    if (!value?.trim()) continue;
+    const key = normalizeRuleText(value.normalize('NFKC'));
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parts.push(value.trim());
+  }
+  return parts.join(' \u00b7 ');
 }
 
 function contextualMemo(rows: Result[]) {
@@ -341,16 +478,30 @@ function contextualMemo(rows: Result[]) {
   return first && memos.every(memo => normalizeRuleText(memo) === normalizeRuleText(first)) ? first : '';
 }
 
-function contextualProposedSubaccountName(base: string | undefined, entity: string | undefined, rows: Result[]) {
+// A bank's INDN field is an observed associated name, not proof of ownership.
+// Use it only when every selected movement identifies the same participant.
+function sharedAssociatedName(rows: Result[]) {
+  const names = rows.map(row => {
+    const people = (row.participants ?? []).filter(participant => participant.kind === 'indn');
+    return people.length === 1 ? people[0].name.trim() : '';
+  });
+  const first = names[0];
+  return first && names.every(name => normalizeRuleText(name.normalize('NFKC')) === normalizeRuleText(first.normalize('NFKC'))) ? first : inspectBankMovementVariants(rows)?.associatedName ?? '';
+}
+
+function contextualProposedSubaccountName(base: string | undefined, entity: string | undefined, rows: Result[], accountType?: string) {
+  // Service income belongs to the entity; INDN is evidence of the associated
+  // person, not a reason to add that person to every revenue account name.
+  if (accountType === 'revenue' && entity?.trim()) return entity.trim();
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const parts = [base?.trim() ?? ''].filter(Boolean);
-  for (const value of [entity?.trim(), contextualMemo(rows)]) {
+  for (const value of [entity?.trim(), sharedAssociatedName(rows), contextualMemo(rows)]) {
     if (value && !(' ' + normalize(parts.join(' ')) + ' ').includes(' ' + normalize(value) + ' ')) parts.push(value);
   }
   return parts.join(' · ');
 }
 
-function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, onResult }: { companyId: string; rows: Result[]; role: string; accounts: GlAccountOption[]; onCreated: (account: GuidanceAccount) => void; bulk: { count: number; code: string; apply: () => void } | null; onResult: (id: string | null, alternatives?: string[], chosen?: boolean) => void }) {
+function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, onAccountChanged, isAccountAssigned, onResult }: { companyId: string; rows: Result[]; role: string; accounts: GlAccountOption[]; onCreated: (account: GuidanceAccount) => void; onAccountChanged: (id: string, account: GuidanceAccount | null) => void; isAccountAssigned: (id: string) => boolean; bulk: { count: number; code: string; apply: () => void } | null; onResult: (id: string | null, alternatives?: string[], chosen?: boolean) => void }) {
   const { t, language } = useLanguageStore();
   const label = (key: string) => t('bankRules.statementAnalysis.' + key);
   const [question, setQuestion] = useState('');
@@ -368,6 +519,7 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
   const pending = useRef<AbortController | null>(null);
   const previousRole = useRef(role);
   const resetClarification = useRef(false);
+  const localOnlyPreview = useRef(false);
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (previousRole.current === role) return;
@@ -384,10 +536,16 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
     setMessage('');
     setCollapsed(false);
   }, [role]);
-  const compatibleSelection = matchingPreviewRows(rows);
+  const compatibleSelection = matchingPreviewRows(rows, role);
   const mixedSelection = rows.length > 0 && !compatibleSelection;
+  const associatedName = sharedAssociatedName(rows);
+  const selectedEntityName = rows[0]?.entity?.name;
+  const identifiedEntityName = parseConfirmedBusinessIdentity(role)?.name ?? selectedEntityName;
   const getAccount = async (resume = false) => {
-    const row = rows[0];
+    // Prefer the explicit concept over a bare beneficiary when the selected
+    // rows have already passed the compatibility check.
+    const variant = inspectBankMovementVariants(rows);
+    const row = rows.find(movement => readRecurringRentMemo(movement.description, role)?.explicit) ?? rows[variant?.representativeIndex ?? 0];
     const answer = resume ? '' : reply.trim();
     setCollapsed(false);
     if (pending.current || (!resume && question && !answer)) return;
@@ -410,6 +568,7 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
         body: JSON.stringify({
           previewAccountOnly: true,
           previewSelection: { bankAccountId: row.bankAccountId, ids: rows.map(movement => movement.id) },
+          previewReviewVariants: Boolean(variant && !rows.some(movement => readRecurringRentMemo(movement.description, role))),
           resetClarification: resetClarification.current,
           previewRole: role,
           previewCounterparty: row.entity?.name,
@@ -422,7 +581,13 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
       });
       const data = await response.json();
       if (controller.signal.aborted) return;
-      if (!response.ok) { setMessage(data.code === 'AI_NOT_CONFIGURED' ? 'relationshipUnavailable' : data.code === 'AI_PROVIDER_RATE_LIMITED' ? 'relationshipRateLimited' : data.code === 'AI_PREVIEW_INVALID' ? 'accountPreviewInvalid' : 'relationshipFailed'); return; }
+      if (!response.ok) {
+        // The server saved this exact answer before the provider failed. Do not
+        // reset the persisted conversation on retry; keep the draft visible.
+        if (data.clarificationSaved === true) resetClarification.current = false;
+        setMessage(data.code === 'AI_NOT_CONFIGURED' ? 'relationshipUnavailable' : data.code === 'AI_PROVIDER_RATE_LIMITED' ? 'relationshipRateLimited' : data.code === 'AI_PREVIEW_INVALID' ? 'accountPreviewInvalid' : 'relationshipFailed');
+        return;
+      }
       setInterpretation(typeof data.interpretation === 'string' ? data.interpretation : '');
       const proposedParent = accounts.find(account => account.id === data.subaccountProposal?.parent?.id);
       if (proposedParent && typeof data.subaccountProposal.name === 'string') {
@@ -482,14 +647,23 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
       {!busy && (question || message) && <Button type="button" variant="ghost" size="sm" onClick={startOver}>{label('accountStartOver')}</Button>}
       {message && <p role="status">{label(message === 'accountPreviewMissing' && !proposal ? 'accountPreviewNoParent' : message)}{message === 'relationshipUnavailable' && <> <ConfigureAiLink /></>}</p>}
       {proposal && <p className="text-sm">{t('bankRules.statementAnalysis.accountSubaccountProposal', { name: proposal.name, parent: proposal.parent.name, code: proposal.parent.code })}</p>}
+      {associatedName && selectedEntityName && (guidance?.account || proposal || selectedCode) && <p className="text-sm" data-testid="account-participant-context">
+        {language === 'es' ? 'Entidad' : 'Entity'}: <strong>{selectedEntityName}</strong> · {t('bankRules.statementAnalysis.participantKind.indn')}: <strong>{associatedName}</strong>
+      </p>}
       {(guidance?.account || proposal || selectedCode) && <EntityAccountGuidance companyId={companyId} guidance={guidance}
         accounts={accounts.filter(account => account.accountType === (guidance?.account?.accountType ?? proposal?.parent.accountType ?? accounts.find(selected => selected.code === selectedCode)?.accountType)).map(account => ({ ...account, parentId: account.parentId ?? null }) as GuidanceAccount)}
         locale={language} rentReceipt={Boolean(rows[0] && rows[0].amount > 0)} clarification="" selectedCode={selectedCode}
         comparisonAccounts={accounts.map(account => ({ ...account, parentId: account.parentId ?? null }))}
-        suggestedEntityName={rows[0]?.entity?.name}
+        suggestedEntityName={[identifiedEntityName, associatedName].filter(Boolean).join(' ')}
+        scopeEvidence={[selectedEntityName ?? '', identifiedEntityName ?? '', associatedName, ...rows.map(row => row.description), ...history]}
         proposedParentCode={proposal?.parent.code}
-        suggestedSubaccountName={contextualProposedSubaccountName(proposal?.name ?? accounts.find(account => account.code === selectedCode)?.name.split(' / ').at(language === 'es' ? -1 : 0), proposal ? undefined : rows[0]?.entity?.name, rows)} onClarify={() => {}} onBusyChange={setCreatingSubaccount} t={t}
-        confirmCreateInChart restrictToSuggestion allowSuggestedBreakdown onCreated={account => { setCreatedSubaccount(account); setProposal(null); onCreated(account); }}
+        suggestedSubaccountName={contextualProposedSubaccountName(proposal?.name ?? accounts.find(account => account.code === selectedCode)?.name.split(' / ').at(language === 'es' ? -1 : 0), proposal && !associatedName && proposal.parent.accountType !== 'revenue' ? undefined : identifiedEntityName, rows, proposal?.parent.accountType ?? accounts.find(account => account.code === selectedCode)?.accountType)} onClarify={() => {}} onBusyChange={setCreatingSubaccount} t={t}
+        confirmCreateInChart restrictToSuggestion allowSuggestedBreakdown onAccountChanged={(id, account) => {
+          if (createdSubaccount?.id === id) setCreatedSubaccount(account);
+          if (guidance?.account?.id === id) setGuidance(previous => previous ? { ...previous, account } : previous);
+          if (!account && accounts.find(item => item.id === id)?.code === selectedCode) setSelectedCode('');
+          onAccountChanged(id, account);
+        }} isAccountAssigned={isAccountAssigned} onCreated={account => { setCreatedSubaccount(account); setProposal(null); onCreated(account); }}
         onSelect={code => {
           setSelectedCode(code);
           const existing = accounts.find(account => account.code === code);
@@ -510,11 +684,12 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
   </>;
 }
 
-export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, onClose, onSuggestRule }: { companyId: string; accounts: GlAccountOption[]; onClose: () => void; onSuggestRule: (draft: StatementRuleSuggestion, onSaved: () => void) => void }) {
+export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, onClose, onSuggestRule, onAccountChanged }: { companyId: string; accounts: GlAccountOption[]; onClose: () => void; onSuggestRule: (draft: StatementRuleSuggestion, onSaved: () => void) => void; onAccountChanged?: (id: string, account: GuidanceAccount | null) => void }) {
   const { formatAccountingDate } = useCompanyDates();
   const { t, language } = useLanguageStore();
   const [createdAccounts, setCreatedAccounts] = useState<GuidanceAccount[]>([]);
-  const accounts = [...baseAccounts, ...createdAccounts.filter(account => !baseAccounts.some(base => base.id === account.id))];
+  const [deletedAccountIds, setDeletedAccountIds] = useState<string[]>([]);
+  const accounts = [...baseAccounts.filter(base => !createdAccounts.some(account => account.id === base.id)), ...createdAccounts].filter(account => !deletedAccountIds.includes(account.id));
   const [statements, setStatements] = useState<Statement[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(() => new Set());
@@ -759,7 +934,6 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           const visibleReviewRows = collapsed ? unresolvedRows : [...unresolvedRows, ...ruleRows];
           const checked = visibleReviewRows.filter(row => selectedRows.has(row.id));
           const checkedCount = checked.length;
-          const conflicts = selectionConflictIds(checked);
           const eligible = checked.filter(row => row.state === 'pending' && row.amount !== 0 && !assigned[row.id] && guided[row.id] && guided[row.id] === effectiveAccountId(row.id));
           const candidateIds = new Set(eligible.map(row => guided[row.id]));
           const batchAccount = candidateIds.size === 1 ? accounts.find(account => candidateIds.has(account.id)) : undefined;
@@ -773,6 +947,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           const savedRole = rows[0]?.entity?.confirmedRole;
           const remembered = rows[0]?.entity?.rememberedRelationship ?? (savedRole ? t('bankRules.statementAnalysis.savedRole.' + savedRole) : '');
           const selectedRole = entity ? roles[entity] ?? remembered : '';
+          const conflicts = selectionConflictIds(checked, selectedRole);
           const helpKey = JSON.stringify(checked.map(row => row.id));
           const examples = checked.filter(row => assigned[row.id]);
           const first = examples[0];
@@ -782,10 +957,9 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           const ready = Boolean(entity && destination && first?.amount && examples.length >= 1 &&
             examples.length === checkedCount && examples.every(row => sameScope(row) && assigned[row.id] === destination?.id));
           const draft = ready && destination
-            ? selectedRuleSuggestion(examples, companyId, groupName, selectedRole, destination,
-                contextualSubaccountName(accounts, destination.code, undefined, language) || destination.name)
+            ? selectedRuleSuggestion(examples, companyId, groupName, selectedRole, destination, language)
             : null;
-          const relationshipControl = entity && <EntityRelationship key={JSON.stringify([companyId, entity, remembered])} companyId={companyId} name={groupName} rows={checked.length ? checked : rows} confirmedIdentity={rows[0]?.entity?.confirmedIdentity} remembered={remembered} activeRelationship={selectedRole} onConfirm={role => {
+          const relationshipControl = entity && <EntityRelationship key={JSON.stringify([companyId, entity, remembered, rows.filter(row => row.state !== 'ignored' && Number.isFinite(row.amount)).map(row => row.id).sort()])} companyId={companyId} name={groupName} rows={rows} confirmedIdentity={rows[0]?.entity?.confirmedIdentity} remembered={remembered} activeRelationship={selectedRole} onConfirm={role => {
               setRoles(previous => ({ ...previous, [entity]: role }));
               const scoped = (data: Record<string, string | null>) => {
                 const next = { ...data }; rows.forEach(row => delete next[row.id]); return next;
@@ -834,8 +1008,18 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               {hasRuleSummary && pendingCount > 0 && <strong className="shrink-0 rounded bg-background px-2 py-0.5 text-xs text-foreground" data-context-help="rules.pendingReview" data-testid="rule-pending-count">{t(pendingCount === 1 ? 'bankRules.statementAnalysis.rulePendingOne' : 'bankRules.statementAnalysis.rulePendingCount', { count: pendingCount })}</strong>}
             </h4>
             {showWorkBar && relationshipControl}
-            <PreviewAccountHelp key={helpKey} companyId={companyId} rows={checked} role={selectedRole} accounts={accounts} bulk={bulk} onCreated={account => {
+            <PreviewAccountHelp key={helpKey} companyId={companyId} rows={checked} role={selectedRole} accounts={accounts} bulk={bulk} isAccountAssigned={id => Object.values(assigned).includes(id)} onAccountChanged={(id, account) => {
+              setCreatedAccounts(previous => [...previous.filter(item => item.id !== id), ...(account ? [account] : [])]);
+              if (!account) {
+                setDeletedAccountIds(previous => [...previous, id]);
+                setChoices(previous => Object.fromEntries(Object.entries(previous).map(([key, value]) => [key, value === id ? null : value])));
+                setGuided(previous => Object.fromEntries(Object.entries(previous).map(([key, value]) => [key, value === id ? null : value])));
+                setGuidanceOptions(previous => Object.fromEntries(Object.entries(previous).map(([key, value]) => [key, value.filter(option => option !== id)])));
+              }
+              onAccountChanged?.(id, account);
+            }} onCreated={account => {
               setCreatedAccounts(previous => [...previous.filter(item => item.id !== account.id), account]);
+              onAccountChanged?.(account.id, account);
               clearLocalAssignments(checked);
               setGuided(previous => {
                 const next = { ...previous }; checked.forEach(row => { next[row.id] = account.id; }); return next;

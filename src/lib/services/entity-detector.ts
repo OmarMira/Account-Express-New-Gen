@@ -190,6 +190,22 @@ export function extractComponents(
 }
 
 // ========== EXTRACCIÓN CON ESTRATEGIAS PRIORIZADAS ==========
+/** Preserve all observed names and keep their roles separate. */
+export function extractStatementParticipants(description: string, config: EntityDetectionConfig = loadConfig()) {
+  const fields = extractComponents(description, config);
+  return ([['merchant', fields.merchant], ['transfer', fields.transferName], ['indn', fields.indnName]] as const).flatMap(([kind, name]) => {
+    let value = kind === 'transfer' ? name?.replace(/(?:^|\s+)(?:conf(?:irmation)?|ref(?:erence)?|for|memo|id)\b.*$/i, '').trim() : name?.trim();
+    // INDN fields in truncated bank descriptions may end with the next
+    // technical marker rather than its value. Retain the name, not the marker.
+    if (kind === 'indn') value = value?.replace(/\s+(?:CO(?:\s+ID)?|ID)$/i, '').trim();
+    if (kind === 'merchant' && !/\bDES:/i.test(description) && /\b(?:MOBILE|DEPOSIT|FEE|INTEREST|BALANCE)\b/i.test(description)) return [];
+    return value && value.length >= 3 && !/^(?:conf|for|ref|memo|id|ach|edi|co)$/i.test(value) ? [{ kind, name: value }] : [];
+  });
+}
+export function statementParticipantKey(name: string) {
+  return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function extractName(desc: string, config: EntityDetectionConfig): string | null {
   const strategies = [...config.extraction.strategies].sort((a, b) => a.priority - b.priority);
 

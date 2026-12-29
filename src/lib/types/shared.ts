@@ -7,6 +7,8 @@ export interface RuleCondition {
     | 'contains'
     | 'starts_with'
     | 'ends_with'
+    | 'recurring_rent'
+    | 'reviewed_variants'
     | 'equals'
     | 'amount_greater'
     | 'amount_less'
