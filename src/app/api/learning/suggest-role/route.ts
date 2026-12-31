@@ -6,7 +6,7 @@ import {detectConcepts} from '@/lib/services/concept-clarification';
 import { e5LabPreviewDetailed,hasLiteralAmountEvidence } from '@/lib/services/e5-lab-preview';
 import { e5ConfirmedGuidance } from '@/lib/services/e5-confirmed-guidance';
 import { parseConfirmedBusinessIdentity } from '@/lib/services/public-business-domain';
-import { bankAnswerText, readConfirmedBankSelection, saveBankClarifications, readBankRelationships } from '@/lib/services/assistant-conversation-memory';
+import { readConfirmedBankSelection, saveBankClarifications, readBankRelationships, type BankAnswer } from '@/lib/services/assistant-conversation-memory';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { AppError } from '@/lib/api-error';
@@ -352,13 +352,17 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       const previous=storedPrevious;
       const last = previous.at(-1);
       const sameTurn = typeof last === 'object' && last.answer === previewAnswer && last.question === previousPreviewQuestion;
-      const next = previewAnswer && !sameTurn ? [...previous, { answer: previewAnswer, question: previousPreviewQuestion }].slice(-12) : previous;
+      const next:BankAnswer[] = previewAnswer && !sameTurn ? [...previous, { answer: previewAnswer, question: previousPreviewQuestion }].slice(-12) : previous;
       if (previewAnswer && !sameTurn && !await saveBankClarifications(companyId, memoryId, next, storedPrevious,{userId,bankAccountId,ids})) {
         return NextResponse.json({error:'Clarifications changed; review again.',code:'STALE_CLARIFICATION'},{status:409});
       }
-      confirmedTurns = next.map(turn => typeof turn === 'string' ? { answer: turn, question: '' } : turn);
-      if (next.length) rememberedClarification = next.map(bankAnswerText).join('\n');
-      ownershipReplies = next.flatMap(turn => typeof turn === 'object' && isOwnershipQuestion(turn.question) ? [turn.answer] : []);
+      confirmedTurns = next.filter(turn => typeof turn === 'string' || !turn.kind).map(turn => typeof turn === 'string' ? { answer: turn, question: '' } : turn);
+      if (next.length) rememberedClarification = confirmedTurns.map(turn=>turn.answer).join('\n');
+      // An identity/account selection does not answer why money moved. Ask the
+      // missing fact locally; do not let any model interpret identity as purpose.
+      if(body.previewAccountOnly===true&&body.relationshipOnly!==true&&!previewAnswer&&!confirmedTurns.length&&next.some(turn=>typeof turn==='object'&&turn.kind))
+        return NextResponse.json({accountId:null,question:economicClarificationQuestions.missing_purpose[locale],localOnly:true});
+      ownershipReplies = next.flatMap(turn => typeof turn === 'object' && !turn.kind && isOwnershipQuestion(turn.question) ? [turn.answer] : []);
     }
     const lastTurn = confirmedTurns.at(-1);
     const ownerReply = previewAnswer || lastTurn?.answer || '';

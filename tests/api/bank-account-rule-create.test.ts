@@ -152,10 +152,11 @@ describe('account-scoped inactive rule creation', () => {
     expect((await create({ ...body, companyId: 'foreign' })).status).toBe(201);
     expect(m.create.mock.calls[0][0].data.companyId).toBe('c1');
   });
-  it('preserves legacy unscoped creation, including its active default', async () => {
+  it('unscoped creation stays a draft unless explicitly activated', async () => {
     const response = await create({ name: 'Legacy', conditionType: 'contains', conditionValue: 'PAYMENT', glAccountId: 'gl-1' });
     expect(response.status).toBe(201);
-    expect((await response.json()).data.isActive).toBe(true);
+    expect((await response.json()).data.isActive).toBe(false);
+    expect(m.create.mock.calls[0][0].data.isActive).toBe(false);
     expect(m.bank).not.toHaveBeenCalled(); expect(m.transaction).not.toHaveBeenCalled();
   });
   it('keeps ordinary unscoped PUT behavior and does not introduce an account transaction', async () => {

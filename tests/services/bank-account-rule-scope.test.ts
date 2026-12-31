@@ -160,7 +160,7 @@ describe('source-bank scope is an opaque constraint, not normalized text', () =>
   it('refuses contradictory legacy and complete conditions rather than broadening an unscoped rule', async () => {
     flags.adapter = false;
     const old = { ...rule, conditions: [{ field: 'description', operator: 'equals', value: 'Unrelated' }] };
-    await expect(resolveApplyAllRule(tx, [old], 'company-1', legacyCtx)).rejects.toMatchObject({code:'RULE_DEFINITION_REVIEW_REQUIRED'});
+    await expect(resolveApplyAllRule(tx, [old], 'company-1', legacyCtx)).resolves.toMatchObject({matchedRuleId:null,resolvedRule:null,definitionReviewRuleIds:[old.id]});
   });
 
   it('supports exact canonical account constraints and denies other/missing accounts', () => {

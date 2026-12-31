@@ -25,6 +25,17 @@ export function observeBankMovement(row: ObservedMovement): Observation | null {
   return null;
 }
 
+/** For reuse of operator-confirmed evidence, do not equate different concepts.
+ * Only bank syntax already understood by the parser may omit a reference.
+ * Unrecognised descriptions must match in full, not merely by counterparty.
+ */
+export function bankMovementEvidenceSignature(row: ObservedMovement): string {
+  const known=observeBankMovement(row);
+  return JSON.stringify(known
+    ? ['observed',known.kind,known.key,known.value,known.direction]
+    : ['literal',normal(row.description),Math.sign(row.amount)]);
+}
+
 function omittedMiddleName(short: string, full: string) {
   if (short === full) return true;
   const a = short.split(' '), b = full.split(' ');

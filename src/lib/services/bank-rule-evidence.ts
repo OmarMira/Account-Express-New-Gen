@@ -4,9 +4,13 @@ import {z} from 'zod';
 import type {Prisma} from '@prisma/client';
 import {evaluateBankRuleDecision,validateBankRuleDefinition} from './bank-rule-decision';
 import {deriveMovementDirection,resolveEffectiveRuleGlAccountId} from './active-rule-integrity';
+import {bankMovementEvidenceSignature} from './bank-movement-variants';
 import {loadEntityFirstContext} from './rule-matching-engine';
 
-const scopeSchema=z.object({version:z.literal(1),kind:z.literal('rule-evidence'),bankAccountId:z.string().min(1),sourceIds:z.array(z.string().min(1)).min(1).max(500),confirmedBy:z.string().min(1),direction:z.enum(['credit','debit']).nullable(),ruleId:z.string().min(1).nullable(),definitionHash:z.string().regex(/^[a-f0-9]{64}$/).nullable(),coverage:z.enum(['selection','matching_rule']).optional(),supersedes:z.array(z.string().min(1)).max(100).optional()});
+const scopeSchema=z.object({version:z.literal(1),kind:z.literal('rule-evidence'),bankAccountId:z.string().min(1),sourceIds:z.array(z.string().min(1)).min(1).max(500),confirmedBy:z.string().min(1),direction:z.enum(['credit','debit']).nullable(),ruleId:z.string().min(1).nullable(),definitionHash:z.string().regex(/^[a-f0-9]{64}$/).nullable(),coverage:z.enum(['selection','matching_rule']).optional(),movementSignatures:z.array(z.object({id:z.string().min(1),signature:z.string().regex(/^[a-f0-9]{64}$/)})).max(500).optional(),supersedes:z.array(z.string().min(1)).max(100).optional()});
+export function ruleMovementSignature(row:{description:string;amount:number}) {
+ return createHash('sha256').update(bankMovementEvidenceSignature(row)).digest('hex');
+}
 export type RuleEvidenceScope=z.infer<typeof scopeSchema>;
 export function parseRuleEvidenceScope(value:string|null|undefined):RuleEvidenceScope|null{
  try{const parsed=scopeSchema.safeParse(JSON.parse(value??''));return parsed.success?parsed.data:null;}catch{return null;}
@@ -26,7 +30,7 @@ export async function buildRuleEvidenceScope(tx:Prisma.TransactionClient,company
  if(movements.length!==unique.length)return null;
  const directions=new Set(movements.map(m=>deriveMovementDirection(Number(m.amount))));
  const direction=directions.size===1?([...directions][0]??null):null;
- const scope:RuleEvidenceScope={version:1,kind:'rule-evidence',bankAccountId,sourceIds:unique,confirmedBy:userId,direction,ruleId:null,definitionHash:null};
+ const scope:RuleEvidenceScope={version:1,kind:'rule-evidence',bankAccountId,sourceIds:unique,movementSignatures:movements.map(m=>({id:m.id,signature:ruleMovementSignature({...m,amount:Number(m.amount)})})),confirmedBy:userId,direction,ruleId:null,definitionHash:null};
  if(!direction)return scope;
  const stored=await tx.bankRule.findMany({where:{companyId}});
  const valid=stored.map(r=>({...r,isActive:true}));

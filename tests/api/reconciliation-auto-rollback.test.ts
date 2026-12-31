@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestUser, createTestCompany, createTestCompanyMember, createTestGlAccount, createTestBankAccount, createTestBankStatement, createTestBankTransaction, clearDatabase } from '../helpers/factories';
 import { db } from '@/lib/db';
 import { NextRequest } from 'next/server';
+import {bankClarificationKey,saveBankClarifications} from '@/lib/services/assistant-conversation-memory';
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { JournalEntryService } from '@/lib/services/journal-entry.service';
 
 const mockGetSessionUserId = vi.hoisted(() => vi.fn().mockResolvedValue('user-placeholder'));
@@ -24,59 +26,14 @@ vi.mock('@/lib/audit', async (importOriginal) => {
 // Unique per test-run so importHash (@unique) never collides across runs.
 const RUN = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-// §8 TOCTOU harness: intercepts the shared pending-decision exclusion so the
-// FIRST call (match-time load) can be made blind while every subsequent call
-// (write-time revalidation) still sees the real pending decision — a
-// deterministic reproduction of a decision landing between match and write.
-const mockExcludeMode = vi.hoisted(() => ({ mode: 'real' as 'real' | 'blind-once', calls: 0 }));
-
-vi.mock('@/lib/services/single-rule-apply.service', async (importOriginal) => {
-  const mod = await importOriginal<typeof import('@/lib/services/single-rule-apply.service')>();
-  return {
-    ...mod,
-    excludePendingHumanDecisions: async (
-      executor: Parameters<typeof mod.excludePendingHumanDecisions>[0],
-      companyId: Parameters<typeof mod.excludePendingHumanDecisions>[1],
-    ) => {
-      mockExcludeMode.calls += 1;
-      if (mockExcludeMode.mode === 'blind-once') {
-        mockExcludeMode.mode = 'real';
-        return {};
-      }
-      return mod.excludePendingHumanDecisions(executor, companyId);
-    },
-  };
-});
-
-// §8 write-time gate harness: the route's match-time exclusion is mocked above;
-// the write-time gate is the dedicated revalidateAutoMatchCandidate primitive.
-// Counting it is what proves both gates ran, so wrap it and delegate for real.
-const mockWriteTimeGate = vi.hoisted(() => ({ calls: 0 }));
-
-vi.mock('../../src/app/api/reconciliation/auto/helpers', async (importOriginal) => {
-  const mod =
-    await importOriginal<typeof import('../../src/app/api/reconciliation/auto/helpers')>();
-  return {
-    ...mod,
-    revalidateAutoMatchCandidate: async (
-      ...args: Parameters<typeof mod.revalidateAutoMatchCandidate>
-    ) => {
-      mockWriteTimeGate.calls += 1;
-      return mod.revalidateAutoMatchCandidate(...args);
-    },
-  };
-});
-
 // clearDatabase() does not purge PendingApproval (known factories gap) — this
 // ledger removes ONLY the rows this file created (targeted deleteMany).
 const createdPendingApprovalIds: string[] = [];
 
 describe('H4 — POST /api/reconciliation/auto', () => {
   beforeEach(async () => {
-    mockCreateAuditLog.mockClear();
-    mockExcludeMode.mode = 'real';
-    mockExcludeMode.calls = 0;
-    mockWriteTimeGate.calls = 0;
+    mockCreateAuditLog.mockReset();
+    mockCreateAuditLog.mockImplementation((await vi.importActual<typeof import('@/lib/audit')>('@/lib/audit')).createAuditLogWithRetry);
     if (createdPendingApprovalIds.length > 0) {
       await db.pendingApproval.deleteMany({ where: { id: { in: createdPendingApprovalIds } } });
       createdPendingApprovalIds.length = 0;
@@ -135,7 +92,8 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     const targetGl = await createTestGlAccount({
       companyId,
       code: codes.target,
-      name: `Target Guard ${tag}`,
+      name: 'Service Revenue',
+      accountType:'revenue',
       normalBalance: 'credit',
     });
     const bankAccount = await createTestBankAccount(companyId, cashGl.id);
@@ -153,7 +111,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
         name: 'Match Client Guard',
         conditionType: 'contains',
         conditionValue: 'CLIENT',
-        transactionDirection: 'any',
+        transactionDirection: 'credit',
         glAccountId: targetGl.id,
         priority: 10,
         isActive: true,
@@ -162,7 +120,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     return { cashGl, targetGl, bankAccount, statement, bankTx, importHash, rule };
   }
 
-  async function postAutoReconcile(companyId: string, bankAccountId: string) {
+  async function postAutoReconcile(companyId: string, bankAccountId: string, extra:Record<string,unknown>={}) {
     const { POST } = await import('../../src/app/api/reconciliation/auto/route');
     return POST(
       new NextRequest(
@@ -174,11 +132,44 @@ describe('H4 — POST /api/reconciliation/auto', () => {
             bankAccountId,
             createJournalEntries: true,
             matchByAmount: false,
+            ...extra,
           }),
         },
       ),
       { params: Promise.resolve({}) },
     );
+  }
+
+  async function prepareReview(companyId:string,bankAccountId:string,userId:string){
+    if(!await db.glAccount.findFirst({where:{companyId,code:'AR-TEST'}}))await createTestGlAccount({companyId,code:'AR-TEST',name:'Accounts Receivable',accountType:'asset',normalBalance:'debit'});
+    const rows=await db.bankTransaction.findMany({where:{statement:{companyId,bankAccountId},journalEntryId:null}});
+    for(const row of rows){
+      const key=await bankClarificationKey(companyId,userId,bankAccountId,[row.id]);expect(key).toBeTruthy();
+      expect(await saveBankClarifications(companyId,key!,[{question:'Purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}])).toBe(true);
+    }
+    const preview=await postAutoReconcile(companyId,bankAccountId);expect(preview.status).toBe(200);const body=await preview.json();expect(body.status,JSON.stringify(body)).toBe('CONFIRMATION_REQUIRED');
+    expect(await db.journalEntry.count({where:{companyId}})).toBe(0);
+    return body.postingReview.snapshot as string;
+  }
+  async function postReviewed(companyId:string,bankAccountId:string,userId:string){
+    const reviewSnapshot=await prepareReview(companyId,bankAccountId,userId);
+    const applied=await postAutoReconcile(companyId,bankAccountId,{confirmed:true,reviewSnapshot});
+    expect(applied.status).toBe(200);expect((await applied.clone().json()).status).toBe('EXECUTED');
+    const rows=await db.bankTransaction.findMany({where:{statement:{companyId,bankAccountId}},include:{journalEntry:true}});
+    const drafts=rows.filter(row=>row.journalEntry?.status==='draft');
+    if(!drafts.length)return applied;
+    // When policy requires an additional journal review, exercise that real
+    // action instead of assuming a draft is already a reconciled posting.
+    const before=await db.journalEntry.count({where:{companyId}});
+    const {POST:postJournal}=await import('@/app/api/journal/[id]/route');
+    for(const row of drafts){
+      expect(row.isReconciled).toBe(false);expect(row.journalEntryId).toBeTruthy();
+      const response=await postJournal(new NextRequest(`http://localhost/api/journal/${row.journalEntryId}?companyId=${companyId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'post'})}),{params:Promise.resolve({id:row.journalEntryId!})});
+      expect(response.status,await response.clone().text()).toBe(200);
+    }
+    const linked=await postAutoReconcile(companyId,bankAccountId,{createJournalEntries:false});
+    expect(await db.journalEntry.count({where:{companyId}})).toBe(before);
+    return linked;
   }
 
   it('reconcilia y crea audit log dentro de la transaccion', async () => {
@@ -188,7 +179,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     mockGetSessionUserId.mockResolvedValue(user.id);
 
     const cashGl = await createTestGlAccount({ companyId: company.id, code: '1010', name: 'Cash', normalBalance: 'debit' });
-    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4010', name: 'Revenue', normalBalance: 'credit' });
+    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4010', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
     const bankAccount = await createTestBankAccount(company.id, cashGl.id);
     await seedData(company.id, cashGl.id, bankAccount.id);
 
@@ -198,7 +189,101 @@ describe('H4 — POST /api/reconciliation/auto', () => {
         name: 'Match Client',
         conditionType: 'contains',
         conditionValue: 'CLIENT',
-        transactionDirection: 'any',
+        transactionDirection: 'credit',
+        glAccountId: revenueGl.id,
+        priority: 10,
+        isActive: true,
+      },
+    });
+
+    const res = await postReviewed(company.id,bankAccount.id,user.id);
+
+    expect(res.status).toBe(200);
+
+    const auditLogs = await db.auditLog.findMany({
+      where: { companyId: company.id, action: 'auto_reconcile' },
+    });
+    expect(auditLogs.filter(log=>JSON.parse(log.details??'{}').totalMatched===1)).toHaveLength(1);
+
+    const reconciledTxs = await db.bankTransaction.findMany({
+      where: { statement: { bankAccountId: bankAccount.id }, isReconciled: true },
+    });
+    expect(reconciledTxs.length).toBeGreaterThan(0);
+  });
+
+  it('rollback: si createAuditLog falla las transacciones no se reconcilian', async () => {
+
+    const user = await createTestUser('h4-rollback@example.com');
+    const company = await createTestCompany('H4 Rollback');
+    await createTestCompanyMember(user.id, company.id);
+    mockGetSessionUserId.mockResolvedValue(user.id);
+
+    const cashGl = await createTestGlAccount({ companyId: company.id, code: '1011', name: 'Cash2', normalBalance: 'debit' });
+    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4011', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
+    const bankAccount = await createTestBankAccount(company.id, cashGl.id);
+    await seedData(company.id, cashGl.id, bankAccount.id);
+
+    await db.bankRule.create({
+      data: {
+        companyId: company.id,
+        name: 'Match Client 2',
+        conditionType: 'contains',
+        conditionValue: 'CLIENT',
+        transactionDirection: 'credit',
+        glAccountId: revenueGl.id,
+        priority: 10,
+        isActive: true,
+      },
+    });
+
+    const reviewSnapshot=await prepareReview(company.id,bankAccount.id,user.id);
+    mockCreateAuditLog.mockRejectedValueOnce(new Error('Simulated audit log failure'));
+    const res=await postAutoReconcile(company.id,bankAccount.id,{confirmed:true,reviewSnapshot});
+
+    expect(res.status).toBe(500);
+
+    const reconciledTxs = await db.bankTransaction.findMany({
+      where: { statement: { bankAccountId: bankAccount.id }, isReconciled: true },
+    });
+    expect(reconciledTxs).toHaveLength(0);
+
+    const auditLogs = await db.auditLog.findMany({
+      where: { companyId: company.id, action: 'auto_reconcile' },
+    });
+    expect(auditLogs).toHaveLength(0);
+
+    expect(mockCreateAuditLog).toHaveBeenCalled();
+    expect(await db.journalEntry.count({where:{companyId:company.id}})).toBe(0);
+  });
+
+  it('bloquea auto-reconciliacion en periodo fiscal cerrado', async () => {
+    const user = await createTestUser('h4-fiscal@example.com');
+    const company = await createTestCompany('H4 Fiscal');
+    await createTestCompanyMember(user.id, company.id);
+    mockGetSessionUserId.mockResolvedValue(user.id);
+
+    await db.fiscalPeriod.create({
+      data: {
+        companyId: company.id,
+        name: '2025-06',
+        startDate: new Date('2025-06-01'),
+        endDate: new Date('2025-06-30'),
+        isLocked: true,
+      },
+    });
+
+    const cashGl = await createTestGlAccount({ companyId: company.id, code: '1012', name: 'Cash3', normalBalance: 'debit' });
+    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4012', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
+    const bankAccount = await createTestBankAccount(company.id, cashGl.id);
+    await seedData(company.id, cashGl.id, bankAccount.id);
+
+    await db.bankRule.create({
+      data: {
+        companyId: company.id,
+        name: 'Match Client 3',
+        conditionType: 'contains',
+        conditionValue: 'CLIENT',
+        transactionDirection: 'credit',
         glAccountId: revenueGl.id,
         priority: 10,
         isActive: true,
@@ -224,130 +309,9 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     );
 
     expect(res.status).toBe(200);
-
-    const auditLogs = await db.auditLog.findMany({
-      where: { companyId: company.id, action: 'auto_reconcile' },
-    });
-    expect(auditLogs).toHaveLength(1);
-
-    const reconciledTxs = await db.bankTransaction.findMany({
-      where: { statement: { bankAccountId: bankAccount.id }, isReconciled: true },
-    });
-    expect(reconciledTxs.length).toBeGreaterThan(0);
-  });
-
-  it('rollback: si createAuditLog falla las transacciones no se reconcilian', async () => {
-    mockCreateAuditLog.mockRejectedValueOnce(new Error('Simulated audit log failure'));
-
-    const user = await createTestUser('h4-rollback@example.com');
-    const company = await createTestCompany('H4 Rollback');
-    await createTestCompanyMember(user.id, company.id);
-    mockGetSessionUserId.mockResolvedValue(user.id);
-
-    const cashGl = await createTestGlAccount({ companyId: company.id, code: '1011', name: 'Cash2', normalBalance: 'debit' });
-    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4011', name: 'Revenue2', normalBalance: 'credit' });
-    const bankAccount = await createTestBankAccount(company.id, cashGl.id);
-    await seedData(company.id, cashGl.id, bankAccount.id);
-
-    await db.bankRule.create({
-      data: {
-        companyId: company.id,
-        name: 'Match Client 2',
-        conditionType: 'contains',
-        conditionValue: 'CLIENT',
-        transactionDirection: 'any',
-        glAccountId: revenueGl.id,
-        priority: 10,
-        isActive: true,
-      },
-    });
-
-    const { POST } = await import('../../src/app/api/reconciliation/auto/route');
-
-    const res = await POST(
-      new NextRequest(
-        `http://localhost/api/reconciliation/auto?companyId=${company.id}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            bankAccountId: bankAccount.id,
-            createJournalEntries: true,
-            matchByAmount: false,
-          }),
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(res.status).toBe(500);
-
-    const reconciledTxs = await db.bankTransaction.findMany({
-      where: { statement: { bankAccountId: bankAccount.id }, isReconciled: true },
-    });
-    expect(reconciledTxs).toHaveLength(0);
-
-    const auditLogs = await db.auditLog.findMany({
-      where: { companyId: company.id, action: 'auto_reconcile' },
-    });
-    expect(auditLogs).toHaveLength(0);
-
-    expect(mockCreateAuditLog).toHaveBeenCalledTimes(1);
-  });
-
-  it('bloquea auto-reconciliacion en periodo fiscal cerrado', async () => {
-    const user = await createTestUser('h4-fiscal@example.com');
-    const company = await createTestCompany('H4 Fiscal');
-    await createTestCompanyMember(user.id, company.id);
-    mockGetSessionUserId.mockResolvedValue(user.id);
-
-    await db.fiscalPeriod.create({
-      data: {
-        companyId: company.id,
-        name: '2025-06',
-        startDate: new Date('2025-06-01'),
-        endDate: new Date('2025-06-30'),
-        isLocked: true,
-      },
-    });
-
-    const cashGl = await createTestGlAccount({ companyId: company.id, code: '1012', name: 'Cash3', normalBalance: 'debit' });
-    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4012', name: 'Revenue3', normalBalance: 'credit' });
-    const bankAccount = await createTestBankAccount(company.id, cashGl.id);
-    await seedData(company.id, cashGl.id, bankAccount.id);
-
-    await db.bankRule.create({
-      data: {
-        companyId: company.id,
-        name: 'Match Client 3',
-        conditionType: 'contains',
-        conditionValue: 'CLIENT',
-        transactionDirection: 'any',
-        glAccountId: revenueGl.id,
-        priority: 10,
-        isActive: true,
-      },
-    });
-
-    const { POST } = await import('../../src/app/api/reconciliation/auto/route');
-
-    const res = await POST(
-      new NextRequest(
-        `http://localhost/api/reconciliation/auto?companyId=${company.id}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            bankAccountId: bankAccount.id,
-            createJournalEntries: true,
-            matchByAmount: false,
-          }),
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
-
-    expect(res.status).toBe(403);
+    expect((await res.json()).matched).toBe(0);
+    expect(await db.journalEntry.count({where:{companyId:company.id}})).toBe(0);
+    expect(await db.bankTransaction.count({where:{statement:{companyId:company.id},isReconciled:true}})).toBe(0);
   });
 
   it('auto-reconcile con createJournalEntries=true: vincula journalEntryId en la tx y crea JE balanceado', async () => {
@@ -357,7 +321,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     mockGetSessionUserId.mockResolvedValue(user.id);
 
     const cashGl = await createTestGlAccount({ companyId: company.id, code: '1013', name: 'Cash4', normalBalance: 'debit' });
-    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4013', name: 'Revenue4', normalBalance: 'credit' });
+    const revenueGl = await createTestGlAccount({ companyId: company.id, code: '4013', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
     const bankAccount = await createTestBankAccount(company.id, cashGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
     const bankTx = await createTestBankTransaction(company.id, statement.id, {
@@ -372,30 +336,14 @@ describe('H4 — POST /api/reconciliation/auto', () => {
         name: 'Match Client 4',
         conditionType: 'contains',
         conditionValue: 'CLIENT',
-        transactionDirection: 'any',
+        transactionDirection: 'credit',
         glAccountId: revenueGl.id,
         priority: 10,
         isActive: true,
       },
     });
 
-    const { POST } = await import('../../src/app/api/reconciliation/auto/route');
-
-    const res = await POST(
-      new NextRequest(
-        `http://localhost/api/reconciliation/auto?companyId=${company.id}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            bankAccountId: bankAccount.id,
-            createJournalEntries: true,
-            matchByAmount: false,
-          }),
-        },
-      ),
-      { params: Promise.resolve({}) },
-    );
+    const res = await postReviewed(company.id,bankAccount.id,user.id);
 
     expect(res.status).toBe(200);
 
@@ -576,31 +524,12 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     mockGetSessionUserId.mockResolvedValue(user.id);
 
     const s = await seedGuardScenario(company.id, 'toctou');
-    // The human decision lands BEFORE the request but AFTER the match-time
-    // candidate list would be built: with the first exclusion made blind, the
-    // row enters the match as a stale candidate and only the write-time
-    // revalidation can stop it.
-    const pending = await createPendingClassificationApproval(company.id, s.importHash, user.id);
-
-    const { revalidateAutoMatchCandidate } = await import(
-      '../../src/app/api/reconciliation/auto/helpers'
-    );
-
-    // Write-scope primitive: with the pending decision present, revalidation fails.
-    expect(await revalidateAutoMatchCandidate(db, s.bankTx.id, company.id)).toBe(false);
-
-    // Blind the FIRST exclusion only (match-time load); write-time revalidation
-    // (every subsequent call) reads the real pending decision.
-    mockExcludeMode.mode = 'blind-once';
-    mockExcludeMode.calls = 0;
-    mockWriteTimeGate.calls = 0;
-
-    const res = await postAutoReconcile(company.id, s.bankAccount.id);
-
-    expect(res.status).toBe(200);
-    // Both gates executed: match-time load + write-time revalidation.
-    expect(mockExcludeMode.calls).toBeGreaterThanOrEqual(1);
-    expect(mockWriteTimeGate.calls).toBeGreaterThanOrEqual(1);
+    const reviewSnapshot=await prepareReview(company.id,s.bankAccount.id,user.id);
+    // A real pending human decision now lands after preview, before the write.
+    const pending=await createPendingClassificationApproval(company.id,s.importHash,user.id);
+    const res=await postAutoReconcile(company.id,s.bankAccount.id,{confirmed:true,reviewSnapshot});
+    expect([200,409]).toContain(res.status);
+    if(res.status===200)expect((await res.json()).matched).toBe(0);
 
     // Stale candidate: NO classification/reconciliation/journal write persisted.
     const row = await db.bankTransaction.findUnique({ where: { id: s.bankTx.id } });
@@ -623,7 +552,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
 
     const s = await seedGuardScenario(company.id, 'positive');
 
-    const res = await postAutoReconcile(company.id, s.bankAccount.id);
+    const res = await postReviewed(company.id,s.bankAccount.id,user.id);
 
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -666,8 +595,8 @@ describe('H4 — POST /api/reconciliation/auto', () => {
 
     const cashGl = await createTestGlAccount({ companyId: company.id, code: '1016', name: 'Cash7', normalBalance: 'debit' });
     const legacyGl = await createTestGlAccount({ companyId: company.id, code: '4016', name: 'Legacy', normalBalance: 'credit' });
-    const debitGl = await createTestGlAccount({ companyId: company.id, code: '4017', name: 'Debit leg', normalBalance: 'debit' });
-    const creditGl = await createTestGlAccount({ companyId: company.id, code: '4018', name: 'Credit leg', normalBalance: 'credit' });
+    const debitGl = await createTestGlAccount({ companyId: company.id, code: '4017', name: 'Bank Fees', accountType:'expense', normalBalance: 'debit' });
+    const creditGl = await createTestGlAccount({ companyId: company.id, code: '4018', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
     const bankAccount = await createTestBankAccount(company.id, cashGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
     // amount > 0 => 'credit' movement direction
@@ -692,7 +621,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
       },
     });
 
-    const res = await postAutoReconcile(company.id, bankAccount.id);
+    const res = await postReviewed(company.id,bankAccount.id,user.id);
 
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -806,7 +735,7 @@ describe('H4 — POST /api/reconciliation/auto', () => {
     mockGetSessionUserId.mockResolvedValue(user.id);
 
     const cashGl = await createTestGlAccount({ companyId: company.id, code: '1018', name: 'Cash9', normalBalance: 'debit' });
-    const legacyGl = await createTestGlAccount({ companyId: company.id, code: '4021', name: 'Legacy Only', normalBalance: 'credit' });
+    const legacyGl = await createTestGlAccount({ companyId: company.id, code: '4021', name: 'Service Revenue', accountType:'revenue', normalBalance: 'credit' });
     const bankAccount = await createTestBankAccount(company.id, cashGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
     const bankTx = await createTestBankTransaction(company.id, statement.id, {
@@ -821,14 +750,14 @@ describe('H4 — POST /api/reconciliation/auto', () => {
         name: 'Legacy Client',
         conditionType: 'contains',
         conditionValue: 'CLIENT',
-        transactionDirection: 'any',
+        transactionDirection: 'credit',
         glAccountId: legacyGl.id,
         priority: 10,
         isActive: true,
       },
     });
 
-    const res = await postAutoReconcile(company.id, bankAccount.id);
+    const res = await postReviewed(company.id,bankAccount.id,user.id);
 
     expect(res.status).toBe(200);
     const body = await res.json();

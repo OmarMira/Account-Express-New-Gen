@@ -90,3 +90,21 @@ it('shows a direct action for a conflicting account and opens the existing rule 
  const row={id:'r1',name:'Wrong account',status:'risk',direction:'credit',active:true,accounts:[],incoming:1,outgoing:0,assigned:0,mismatches:0,overlaps:0,intent:null,relationships:[],history:[],findings:['economic_conflict'],economic:[{direction:'credit',status:'conflict',reason:'account_mismatch',reference:{code:'4020',name:'Revenue'}}]};
  const open=vi.fn(()=>true);vi.stubGlobal('fetch',vi.fn(async()=>({ok:true,json:async()=>({data:[row]})})));render(<BankRuleAuditPanel companyId="company" onReviewRule={open}/>);const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'bankRules.audit.all'}));await screen.findByTestId('rule-audit-summary');await user.click(screen.getByText('Wrong account').closest('article')!.querySelector('summary')!);await user.click(screen.getByRole('button',{name:'bankRules.audit.workflow_edit_rule'}));expect(open).toHaveBeenCalledWith('r1');
 });
+
+it('collects distinct service facts and prevents a partially filled factual correction from being submitted',async()=>{
+ const row={id:'r1',name:'Service to verify',status:'review',direction:'credit',active:true,accounts:[],incoming:1,outgoing:0,assigned:0,mismatches:0,overlaps:0,intent:null,relationships:[],history:[{question:'Purpose?',answer:'A bespoke service'}],findings:['economic_unverified'],economic:[{direction:'credit',status:'review',reason:'recognition_basis'}],followups:[{key:'recognition_basis',ref:'a'.repeat(64),count:1,answerKind:'receipt_basis',question:{es:'¿Qué tipo de cobro es?',en:'What kind of receipt is it?'}}]};
+ const fetchMock=vi.fn(async(url:string,_init?:RequestInit)=>url.includes('clarification-correction')?{ok:true,json:async()=>({status:'SAVED',row:{...row,followups:[]}})}:{ok:true,json:async()=>({data:[row]})});
+ vi.stubGlobal('fetch',fetchMock);render(<BankRuleAuditPanel companyId="company"/>);const user=userEvent.setup();
+ await user.click(screen.getByRole('button',{name:'bankRules.audit.all'}));await screen.findByTestId('rule-audit-summary');await user.click(screen.getByText(row.name).closest('article')!.querySelector('summary')!);
+ await user.click(screen.getByRole('button',{name:'bankRules.audit.correction_followup_answer'}));
+ await user.selectOptions(screen.getByRole('combobox',{name:'bankRules.audit.correction_answer'}),'earned_service');
+ await user.type(screen.getByLabelText('bankRules.audit.receipt_service_description'),'Reparación de lámpara');
+ expect(screen.getByRole('button',{name:'bankRules.audit.correction_save'})).toBeDisabled();
+ const date=screen.getByLabelText('bankRules.audit.receipt_service_date');
+ await user.type(date,'2025-03-09');
+ expect(screen.getByRole('button',{name:'bankRules.audit.correction_save'})).toBeDisabled();
+ await user.click(screen.getByRole('checkbox',{name:'bankRules.audit.receipt_facts_confirm'}));
+ await user.click(screen.getByRole('button',{name:'bankRules.audit.correction_save'}));
+ await waitFor(()=>expect(fetchMock).toHaveBeenCalledTimes(2));
+ expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({confirmed:true,receiptBasis:'earned_service',receiptFacts:{providedOn:'2025-03-09',serviceDescription:'Reparación de lámpara',notPreviouslyRecognized:true,correctsPriorPurpose:true}});
+});

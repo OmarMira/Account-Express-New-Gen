@@ -12,6 +12,7 @@ import {
   clearDatabase,
 } from '../helpers/factories';
 import { db } from '@/lib/db';
+import {bankClarificationKey,saveBankClarifications} from '@/lib/services/assistant-conversation-memory';
 
 // ─── S22 — Rules and reconciliation guards ─────────────────────────────────
 //
@@ -89,7 +90,7 @@ async function seedCompany(tag: string) {
   const expenseGl = await createTestGlAccount({
     companyId: company.id,
     code: '6000',
-    name: `Expense ${tag}`,
+    name: 'Bank Fees',
     accountType: 'expense',
     normalBalance: 'debit',
   });
@@ -109,7 +110,7 @@ async function createRule(
       name: data.name,
       conditionType: 'contains',
       conditionValue: data.conditionValue,
-      transactionDirection: 'any',
+      transactionDirection: 'debit',
       glAccountId: data.glAccountId ?? seed.expenseGl.id,
       priority: data.priority ?? 10,
       isActive: true,
@@ -123,6 +124,18 @@ async function createTransaction(seed: Seed, description: string, amount = 100) 
     amount,
     description,
   });
+}
+
+async function prepareReviewed(seed:Seed,ids:string[]){
+ for(const id of ids){
+  const key=await bankClarificationKey(seed.company.id,seed.user.id,seed.bankAccount.id,[id]);expect(key).toBeTruthy();
+  expect(await saveBankClarifications(seed.company.id,key!,[{question:'Purpose?',answer:'bank fee'}])).toBe(true);
+ }
+ const options={userId:seed.user.id,requirePostingReview:true};
+ const preview=await executeApplyAllUseCase(seed.company.id,options);
+ expect(preview.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
+ expect(preview.applyResult.journalEntryCount).toBe(0);
+ return {...options,confirmed:true,reviewSnapshot:preview.postingReview!.snapshot};
 }
 
 // ──────────────────────────────────────────────────────────────────────────
@@ -143,14 +156,12 @@ describe('S22 — rules and reconciliation guards', () => {
     it('returns BLOCKED (not EXECUTED) when the confirmed flow cannot re-evaluate the policy', async () => {
       const seed = await seedCompany('a1');
       await createRule(seed, { name: 'Match TEST', conditionValue: 'TEST' });
-      const tx = await createTransaction(seed, 'TEST EXPENSE');
+      const tx = await createTransaction(seed, 'TEST EXPENSE', -100);
 
+      const reviewed = await prepareReviewed(seed,[tx.id]);
       mockEvaluateOperationalPolicy.mockRejectedValue(new Error('policy service unreachable'));
 
-      const result = await executeApplyAllUseCase(seed.company.id, {
-        confirmed: true,
-        userId: seed.user.id,
-      });
+      const result = await executeApplyAllUseCase(seed.company.id, reviewed);
 
       expect(result.enforcement?.status).toBe('BLOCKED');
       expect(result.enforcement?.block?.reasonCode).toBe('POLICY_UNAVAILABLE');
@@ -171,24 +182,21 @@ describe('S22 — rules and reconciliation guards', () => {
       expect(await db.ruleApplyRecord.count({ where: { companyId: seed.company.id } })).toBe(0);
     });
 
-    it('keeps the legacy fail-open path for the unconfirmed call (policy unavailable → EXECUTED)', async () => {
+    it('cannot post without review even when the policy service is unavailable', async () => {
       const seed = await seedCompany('a2');
       await createRule(seed, { name: 'Match TEST', conditionValue: 'TEST' });
-      const tx = await createTransaction(seed, 'TEST EXPENSE');
+      const tx = await createTransaction(seed, 'TEST EXPENSE', -100);
 
+      const reviewed=await prepareReviewed(seed,[tx.id]);
       mockEvaluateOperationalPolicy.mockRejectedValue(new Error('policy service unreachable'));
+      const unconfirmed=await executeApplyAllUseCase(seed.company.id,{userId:seed.user.id,requirePostingReview:true});
+      expect(unconfirmed.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
+      const result=await executeApplyAllUseCase(seed.company.id,reviewed);
+      expect(result.enforcement?.status).toBe('BLOCKED');
+      expect(result.applyResult.journalEntryCount).toBe(0);
+      const txAfter=await db.bankTransaction.findUniqueOrThrow({where:{id:tx.id}});
+      expect(txAfter.journalEntryId).toBeNull();expect(txAfter.matchedRuleId).toBeNull();
 
-      const result = await executeApplyAllUseCase(seed.company.id, { userId: seed.user.id });
-
-      expect(result.enforcement?.status).toBe('EXECUTED');
-      expect(result.enforcement?.policyUnavailable).toEqual({
-        errorCode: 'POLICY_INTERNAL_ERROR',
-      });
-      expect(result.applyResult.journalEntryCount).toBe(1);
-
-      const txAfter = await db.bankTransaction.findUniqueOrThrow({ where: { id: tx.id } });
-      const entry = await db.journalEntry.findUniqueOrThrow({ where: { id: txAfter.journalEntryId! } });
-      expect(entry.status).toBe('posted');
     });
   });
 
@@ -197,14 +205,12 @@ describe('S22 — rules and reconciliation guards', () => {
     it('creates non-posted (draft) entries when the policy requires confirmation', async () => {
       const seed = await seedCompany('b1');
       await createRule(seed, { name: 'Match TEST', conditionValue: 'TEST' });
-      const tx = await createTransaction(seed, 'TEST EXPENSE');
+      const tx = await createTransaction(seed, 'TEST EXPENSE', -100);
 
+      const reviewed=await prepareReviewed(seed,[tx.id]);
       mockEvaluateOperationalPolicy.mockResolvedValue(makeDecision('CONFIRM'));
 
-      const result = await executeApplyAllUseCase(seed.company.id, {
-        confirmed: true,
-        userId: seed.user.id,
-      });
+      const result = await executeApplyAllUseCase(seed.company.id, reviewed);
 
       // The classification IS applied — the user consented — but nothing is posted.
       expect(result.enforcement?.status).toBe('EXECUTED');
@@ -232,11 +238,12 @@ describe('S22 — rules and reconciliation guards', () => {
     it('still posts entries when no policy requires review (default behaviour)', async () => {
       const seed = await seedCompany('b2');
       await createRule(seed, { name: 'Match TEST', conditionValue: 'TEST' });
-      const tx = await createTransaction(seed, 'TEST EXPENSE');
+      const tx = await createTransaction(seed, 'TEST EXPENSE', -100);
 
       mockEvaluateOperationalPolicy.mockResolvedValue(makeDecision('ALLOW'));
 
-      const result = await executeApplyAllUseCase(seed.company.id, { userId: seed.user.id });
+      const reviewed=await prepareReviewed(seed,[tx.id]);
+      const result = await executeApplyAllUseCase(seed.company.id, reviewed);
 
       expect(result.enforcement?.status).toBe('EXECUTED');
       expect(result.applyResult.journalEntryCount).toBe(1);
@@ -483,13 +490,14 @@ describe('S22 — rules and reconciliation guards', () => {
         priority: 20,
       });
 
-      const txA = await createTransaction(seed, 'TEST ONE');
-      const txB = await createTransaction(seed, 'TEST TWO');
-      const txC = await createTransaction(seed, 'OTHER CHARGE');
+      const txA = await createTransaction(seed, 'TEST ONE', -100);
+      const txB = await createTransaction(seed, 'TEST TWO', -100);
+      const txC = await createTransaction(seed, 'OTHER CHARGE', -100);
 
       mockEvaluateOperationalPolicy.mockResolvedValue(makeDecision('ALLOW'));
 
-      const result = await executeApplyAllUseCase(seed.company.id, { userId: seed.user.id });
+      const reviewed=await prepareReviewed(seed,[txA.id,txB.id,txC.id]);
+      const result = await executeApplyAllUseCase(seed.company.id, reviewed);
       expect(result.applyResult.appliedCount).toBe(3);
 
       const records = await db.ruleApplyRecord.findMany({
@@ -519,10 +527,10 @@ describe('S22 — rules and reconciliation guards', () => {
 
   // ── (f) rule deletion provenance ───────────────────────────────────────
   describe('(f) DELETE /api/bank-rules/[id]', () => {
-    it('records RULE_DELETED provenance and stops issuing the explicit clearing write', async () => {
+    it('refuses deletion of a used rule and preserves the existing classification and provenance', async () => {
       const seed = await seedCompany('f1');
       const rule = await createRule(seed, { name: 'Deletable Rule', conditionValue: 'TEST' });
-      const tx = await createTransaction(seed, 'TEST EXPENSE');
+      const tx = await createTransaction(seed, 'TEST EXPENSE', -100);
 
       await db.bankTransaction.update({
         where: { id: tx.id },
@@ -538,30 +546,13 @@ describe('S22 — rules and reconciliation guards', () => {
         { params: Promise.resolve({ id: rule.id }) },
       );
 
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ success: true });
-
-      // The rule row is gone.
-      expect(await db.bankRule.findUnique({ where: { id: rule.id } })).toBeNull();
-
-      // Provenance is recorded with the rule name/id and the affected rows.
-      const audits = await db.auditLog.findMany({
-        where: { companyId: seed.company.id, action: 'RULE_DELETED' },
-      });
-      expect(audits).toHaveLength(1);
-      expect(audits[0].entity).toBe('BankRule');
-      expect(audits[0].entityId).toBe(rule.id);
-      const details = JSON.parse(audits[0].details ?? '{}');
-      expect(details.ruleId).toBe(rule.id);
-      expect(details.ruleName).toBe('Deletable Rule');
-      expect(details.matchedTransactionCount).toBe(1);
-      expect(details.transactionIds).toContain(tx.id);
-
-      // The classification itself survives; the FK (ON DELETE SET NULL) is the
-      // only thing that nulls matchedRuleId — the route no longer writes it.
-      const txAfter = await db.bankTransaction.findUniqueOrThrow({ where: { id: tx.id } });
+      expect(res.status).toBe(409);
+      expect(await db.bankRule.findUnique({where:{id:rule.id}})).not.toBeNull();
+      expect(await db.auditLog.count({where:{companyId:seed.company.id,action:'RULE_DELETED'}})).toBe(0);
+      const txAfter=await db.bankTransaction.findUniqueOrThrow({where:{id:tx.id}});
       expect(txAfter.glAccountId).toBe(seed.expenseGl.id);
-      expect(txAfter.matchedRuleId).toBeNull();
+      expect(txAfter.matchedRuleId).toBe(rule.id);
+
     });
   });
 });

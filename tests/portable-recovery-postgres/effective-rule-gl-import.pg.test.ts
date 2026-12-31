@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
 import { randomUUID } from 'node:crypto';
+import { auditBankRules } from '@/lib/services/bank-rule-audit';
+import { correctBankRuleClarification } from '@/lib/services/bank-rule-clarification-correction';
+import { receiptBasisLabels } from '@/lib/constants/bank-receipt-basis';
 import { executeApplyAllUseCase } from '@/lib/services/apply-all-use-case';
 import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assistant-conversation-memory';
 import { ImportService } from '@/lib/services/import.service';
@@ -141,6 +144,13 @@ describe('Effective GL resolution on real statement import (V2 any bifurcated â€
         await saveBankClarifications(company.id,key,[{question:'What is the purpose?',answer:Number(movement.amount)<0?'bank fee':'service income'}]);
       }
       const opts={requirePostingReview:true,userId:user.id};
+      // Recognition is an actual additional user decision, not an implicit
+      // assumption of the revenue account. Assert that it is required first.
+      expect((await executeApplyAllUseCase(company.id,opts)).enforcement?.status).toBe('BLOCKED');
+      const [audit]=await auditBankRules(company.id,user.id,[rule.id]);
+      const question=audit.followups?.find(q=>q.key==='recognition_basis');
+      expect(question).toBeTruthy();
+      await correctBankRuleClarification(company.id,user.id,rule.id,question!.ref,receiptBasisLabels.earned_service.en,'en','earned_service');
       const preview=await executeApplyAllUseCase(company.id,opts);
       expect(preview.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
       expect(preview.postingReview?.rows.map(r=>[r.direction,r.account?.code]).sort()).toEqual([['credit','4050'],['debit','6050']]);

@@ -1,3 +1,5 @@
+import { receiptPurposeFingerprint } from './bank-rule-economic-audit';
+import { validReceiptDate, type ReceiptFacts, type ReceiptProof } from '@/lib/constants/bank-receipt-basis';
 import {buildRuleEvidenceScope,parseRuleEvidenceScope} from './bank-rule-evidence';
 import {createHash} from 'node:crypto';
 import type {Prisma} from '@prisma/client';
@@ -28,7 +30,7 @@ export function validateClarificationCorrection(answer:string,key?:EconomicClari
 /** Correct only an answer linked unambiguously to the current operator's exact group.
  * Keep prior text in the same scoped memory; never mutate rules, accounts or entries.
  */
-export async function correctBankRuleClarification(companyId:string,userId:string,ruleId:string,editRef:string,answer:string,locale:'es'|'en'='es',receiptBasis?:ReceiptBasis,reuseForRule=false){
+export async function correctBankRuleClarification(companyId:string,userId:string,ruleId:string,editRef:string,answer:string,locale:'es'|'en'='es',receiptBasis?:ReceiptBasis,reuseForRule=false,receiptFacts?:ReceiptFacts){
  const safe=validateSafeAnswer(answer);let evidenceUnavailable=false;let reuseGranted=false;
  await db.$transaction(async tx=>{
    await lockPostingRules(tx as unknown as Prisma.TransactionClient,companyId,[ruleId]);
@@ -49,18 +51,27 @@ export async function correctBankRuleClarification(companyId:string,userId:strin
    const key=source.followup??(stored&&typeof stored!=='string'?clarificationKeyForQuestion(stored.question):undefined);
    if(receiptBasis&&key!=='recognition_basis')throw new AppError(400,'Recognition basis does not belong to this question.','CLARIFICATION_INCOMPLETE');
    if(key==='recognition_basis'&&!receiptBasis)throw new AppError(400,'Select the recognition basis explicitly.','CLARIFICATION_INCOMPLETE');
+   let receiptProof:ReceiptProof|undefined;
+   if(receiptFacts){
+     if(key!=='recognition_basis'||receiptBasis!=='earned_service'||!validReceiptDate(receiptFacts.providedOn)||receiptFacts.notPreviouslyRecognized!==true||receiptFacts.correctsPriorPurpose!==true)
+       throw new AppError(400,'Confirm the completed service and its recognition facts.','CLARIFICATION_INCOMPLETE');
+     const movements=await tx.bankTransaction.findMany({where:{id:{in:source.ids},statement:{companyId,bankAccountId:source.bankAccountId,bankAccount:{companyId}}},select:{id:true,date:true,amount:true}});
+     if(movements.length!==source.ids.length||movements.some(m=>Number(m.amount)<=0||receiptFacts.providedOn>m.date.toISOString().slice(0,10)))
+       throw new AppError(400,'The service completion date must not follow the receipt date.','CLARIFICATION_INCOMPLETE');
+     receiptProof={...receiptFacts,serviceDescription:validateClarificationCorrection(receiptFacts.serviceDescription),movementIds:source.ids.toSorted(),purposeHash:receiptPurposeFingerprint(turns)};
+   }
    const text=receiptBasis?receiptBasisLabels[receiptBasis][locale]:validateClarificationCorrection(safe.text,key);
    evidenceUnavailable=isEvidenceUnavailableAnswer(key,safe.normalized);
    if(source.followup){
      if(source.index!==turns.length||turns.length>=12)throw new AppError(409,'Clarification changed; review again.','STALE_CLARIFICATION');
-     turns.push({question:correctionFollowupQuestions[source.followup][locale],answer:text,...(receiptBasis?{receiptBasis}:{})});
+     turns.push({question:correctionFollowupQuestions[source.followup][locale],answer:text,...(receiptBasis?{receiptBasis}:{}),...(receiptProof?{receiptProof}:{})});
    }else{
      const current=turns[source.index];if(!current)throw new AppError(409,'Clarification changed; review again.','STALE_CLARIFICATION');
      const question=typeof current==='string'?'':current.question; const previous=typeof current==='string'?current:current.answer;
-     if(previous===text&&(typeof current==='string'?undefined:current.receiptBasis)===receiptBasis&&!reuseForRule)throw new AppError(400,'The clarification was not changed.','CLARIFICATION_UNCHANGED');
+     if(previous===text&&(typeof current==='string'?undefined:current.receiptBasis)===receiptBasis&&!reuseForRule&&!receiptFacts)throw new AppError(400,'The clarification was not changed.','CLARIFICATION_UNCHANGED');
      const revisions=typeof current==='string'?[]:current.previousAnswers??[];
      if(revisions.length>=100)throw new AppError(409,'Clarification history is full.','CLARIFICATION_HISTORY_LIMIT');
-     turns[source.index]={question,answer:text,...(typeof current==='object'&&current.kind?{kind:current.kind}:{}),...(receiptBasis?{receiptBasis}:{}),previousAnswers:previous===text?revisions:[...revisions,previous]};
+     turns[source.index]={question,answer:text,...(typeof current==='object'&&current.kind?{kind:current.kind}:{}),...(receiptBasis?{receiptBasis}:{}),...(receiptProof?{receiptProof}:{}),previousAnswers:previous===text?revisions:[...revisions,previous]};
    }
    const content=JSON.stringify(turns);
    const evidence=await buildRuleEvidenceScope(tx as unknown as Prisma.TransactionClient,companyId,userId,source.bankAccountId,source.ids,ruleId);

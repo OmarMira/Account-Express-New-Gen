@@ -131,8 +131,8 @@ import {POST as correction} from '@/app/api/bank-rules/clarification-correction/
 async function readAudit(f:Awaited<ReturnType<typeof fixture>>,ruleId:string){
  const response=await auditRoute(req(f,'/api/bank-rules/audit',{ruleIds:[ruleId]}),ctx);const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);return body.data[0];
 }
-async function reply(f:Awaited<ReturnType<typeof fixture>>,ruleId:string,ref:string,answer:string,receiptBasis?:string){
- const response=await correction(req(f,'/api/bank-rules/clarification-correction',{ruleId,editRef:ref,answer,confirmed:true,...(receiptBasis?{receiptBasis}:{})}),ctx);return {status:response.status,body:await response.json()};
+async function reply(f:Awaited<ReturnType<typeof fixture>>,ruleId:string,ref:string,answer:string,receiptBasis?:string,extra:Record<string,unknown>={}){
+ const response=await correction(req(f,'/api/bank-rules/clarification-correction',{ruleId,editRef:ref,answer,confirmed:true,...(receiptBasis?{receiptBasis}:{}),...extra}),ctx);return {status:response.status,body:await response.json()};
 }
 it.each(['Ingreso por servicios que nunca se prestaron','Payment for consulting services never delivered','Es un cliente de servicios','Es una transaccion para Service Revenue (cuenta R1)'])('N2 blocks posting after free-text attack: %s',async(answer)=>{
  const f=await fixture();await f.rule({intent:'CUSTOMER_PAYMENT'});const m=await f.movement(100);
@@ -151,7 +151,13 @@ it('N3 records identity as identity; only actual purpose and separate explicit r
  const saved=await reply(f,ruleId,purpose.ref,'Clases de cerámica ya dictadas a los alumnos');expect(saved.status,JSON.stringify(saved.body)).toBe(200);row=saved.body.row;
  const recognition=row.followups.find((q:any)=>q.key==='recognition_basis');expect(recognition).toBeTruthy();expect(row.economic[0].status).toBe('review');
  const unstructured=await reply(f,ruleId,recognition.ref,'Ingreso por servicios ya prestados');expect(unstructured.status).toBe(400);
- const confirmed=await reply(f,ruleId,recognition.ref,'Ingreso por servicios ya prestados','earned_service');expect(confirmed.status,JSON.stringify(confirmed.body)).toBe(200);expect(confirmed.body.row.economic[0].status).toBe('supported');
+ const confirmed=await reply(f,ruleId,recognition.ref,'Ingreso por servicios ya prestados','earned_service');expect(confirmed.status,JSON.stringify(confirmed.body)).toBe(200);expect(confirmed.body.row.economic[0].status).toBe('review');
+ const basis=confirmed.body.row.history.find((t:any)=>t.receiptBasis==='earned_service');
+ expect(basis.editRef).toBeTruthy();
+ const incomplete=await reply(f,ruleId,basis.editRef,'Ingreso por servicios ya prestados','earned_service',{receiptFacts:{providedOn:'2025-03-11',serviceDescription:'Clases de cerámica dictadas',notPreviouslyRecognized:true,correctsPriorPurpose:true}});
+ expect(incomplete.status).toBe(400);
+ const corrected=await reply(f,ruleId,basis.editRef,'Ingreso por servicios ya prestados','earned_service',{receiptFacts:{providedOn:'2025-03-09',serviceDescription:'Clases de cerámica dictadas',notPreviouslyRecognized:true,correctsPriorPurpose:true}});
+ expect(corrected.status,JSON.stringify(corrected.body)).toBe(200);expect(corrected.body.row.economic[0].status).toBe('supported');
  expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);expect((await f.load(m.id)).matchedRuleId).toBeNull();
 });
 
@@ -165,4 +171,53 @@ it('N5 preserves the exact user-confirmed context without claiming rule coverage
  expect(await db.bankRule.count({where:{companyId:f.company.id}})).toBe(0);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
  await db.entityContext.updateMany({where:{companyId:f.company.id},data:{transactionDirection:'debit'}});
  const incompatible=(await getEntityCandidates(f.company.id)).find(c=>c.canonicalName.toLowerCase()==='nova works');expect(incompatible?.hasContext).toBe(false);expect(incompatible?.suggestedAccountId).toBeUndefined();
+});
+
+it.each([
+ 'El servicio se prestara el mes que viene',
+ 'Pago por un trabajo que todavia esta pendiente de realizar',
+ 'Cobro de la factura 1042 que ya teniamos registrada como venta',
+ 'Devolvieron el dinero que les habiamos entregado',
+ 'We will perform the work next quarter',
+ 'Aporte de capital de mi socio',
+])('round 3 B1: a conflicting purpose plus earned-service choice stays blocked: %s',async(answer)=>{
+ const f=await fixture();const rule=await f.rule({intent:'CUSTOMER_PAYMENT'});const m=await f.movement(100);
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('No evidence key');
+ await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of this payment?',answer}]);
+ const row=await readAudit(f,rule.id);const recognition=row.followups.find((q:any)=>q.key==='recognition_basis');expect(recognition).toBeTruthy();
+ const choice=await reply(f,rule.id,recognition.ref,'Ingreso por un servicio ya prestado','earned_service');
+ expect(choice.status,JSON.stringify(choice.body)).toBe(200);expect(choice.body.row.economic[0].status).toBe('review');
+ const result=await apply(req(f,'/api/bank-rules/apply-all',{}),ctx);
+ expect((await result.json()).status).toBe('BLOCKED');
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+});
+it('round 3 B2: future approval covers the observed concept, not merely the entity',async()=>{
+ const f=await fixture();const rule=await f.rule({name:'NOVA',conditionType:'contains',conditionValue:'NOVA',conditions:[{field:'description',operator:'contains',value:'NOVA'}],intent:'CUSTOMER_PAYMENT'});
+ const first=await f.movement(100,'NOVA SERVICE RECEIPT');
+ await confirmedContext(f,first.id);
+ const row=await readAudit(f,rule.id);const recognition=row.history.find((t:any)=>t.receiptBasis==='earned_service');expect(recognition?.editRef).toBeTruthy();
+ const grant=await reply(f,rule.id,recognition.editRef,receiptBasisLabels.earned_service.en,'earned_service',{reuseForRule:true});
+ expect(grant.status,JSON.stringify(grant.body)).toBe(200);expect(grant.body.reuseGranted).toBe(true);
+ const same=await f.movement(100,'NOVA SERVICE RECEIPT');
+ for(const description of ['NOVA ADVANCE DEPOSIT FUTURE WORK','NOVA REFUND OF OVERPAYMENT','NOVA LOAN PROCEEDS','NOVA DIFFERENT CONCEPT']){
+   const movement=await f.movement(100,description);
+   const response=await apply(req(f,'/api/bank-rules/apply-all',{selectedMovementIds:[movement.id]}),ctx);
+   expect((await response.json()).status).toBe('BLOCKED');
+   expect((await f.load(movement.id)).journalEntryId).toBeNull();
+ }
+ const response=await apply(req(f,'/api/bank-rules/apply-all',{selectedMovementIds:[same.id]}),ctx);
+ expect((await response.json()).status).toBe('CONFIRMATION_REQUIRED');
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+});
+import {activateLocalE5,isLocalE5Selected} from '@/lib/ai-config';
+import {POST as suggestRound3} from '@/app/api/learning/suggest-role/route';
+it('round 3 B3: identity-only memory asks the economic purpose through the assistant route with E5 selected',async()=>{
+ process.env.AE_E5_LAB='1';process.env.AE_E5_LAB_PYTHON=process.execPath;process.env.AE_E5_LAB_WORKER='/nonexistent-round3-worker';
+ expect(await activateLocalE5()).toBe(true);expect(await isLocalE5Selected()).toBe(true);
+ const f=await fixture();const m=await f.movement(100,'NOVA CONSULTING DES:PAYMENT');
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('No evidence key');
+ await saveBankClarifications(f.company.id,key,[{question:'Who is this entity?',answer:'Es un cliente de servicios de consultoria',kind:'identity'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[m.id]});
+ const response=await suggestRound3(req(f,'/api/learning/suggest-role',{description:m.description,previewCounterparty:'NOVA CONSULTING',previewRole:'CLIENTE',previewAccountOnly:true,previewSelection:{bankAccountId:f.bank.id,ids:[m.id]},directionProfile:{creditPct:1,debitPct:0},resetClarification:true}),ctx);
+ const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);expect(body.accountId).toBeNull();expect([economicClarificationQuestions.missing_purpose.es,economicClarificationQuestions.missing_purpose.en]).toContain(body.question);
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });

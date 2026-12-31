@@ -7,7 +7,7 @@ import type { TransactionIntent } from '@/lib/constants/transaction-intent';
 import { auditEconomicAccount, type EconomicAuditResult } from '@/lib/services/bank-rule-economic-audit';
 import { db } from '@/lib/db';
 import { loadBankEvidence, partitionBankEvidenceSelection } from '@/lib/services/assistant-conversation-memory';
-import { parseRuleEvidenceScope,ruleEvidenceDefinitionHash } from './bank-rule-evidence';
+import { parseRuleEvidenceScope,ruleEvidenceDefinitionHash,ruleMovementSignature } from './bank-rule-evidence';
 import { deriveMovementDirection, resolveEffectiveRuleGlAccountId, validateActiveRuleAccountingIntegrity } from '@/lib/services/active-rule-integrity';
 import { evaluateBankRuleDecision, validateBankRuleDefinition } from '@/lib/services/bank-rule-decision';
 import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
@@ -16,7 +16,9 @@ import { intentConflictsWithDirection } from '@/lib/services/entity-account-guid
 import { readCompanyStructure } from '@/lib/services/company-structure-reader';
 
 type Finding = 'invalid_conditions' | 'invalid_account_or_direction' | 'invalid_bank_scope' | 'intent_direction' | 'assigned_mismatch' | 'overlap' | 'no_matches' | 'missing_intent' | 'missing_evidence' | 'economic_conflict' | 'economic_unverified';
-type HistoricalTurn = { question: string; questionDisplay?:{es:string;en:string}; answerKind?:ClarificationAnswerKind; answer: string; kind?:'identity'|'account_selection'; receiptBasis?:ReceiptBasis; reusableScope?:boolean; editRef?:string; previousAnswers?:string[] };
+import type { ReceiptProof } from '@/lib/constants/bank-receipt-basis';
+
+type HistoricalTurn = { question: string; questionDisplay?:{es:string;en:string}; answerKind?:ClarificationAnswerKind; answer: string; kind?:'identity'|'account_selection'; receiptBasis?:ReceiptBasis; receiptProof?:ReceiptProof; reusableScope?:boolean; editRef?:string; previousAnswers?:string[] };
 type FollowupKey=EconomicClarificationKey;
 type CorrectionSource = { ref:string; memoryId:string; index:number; historyHash:string; ids:string[]; bankAccountId:string; supersedes?:string[]; sourceMemoryId?:string; followup?:FollowupKey };
 export const correctionFollowupQuestions=economicClarificationQuestions;
@@ -144,7 +146,7 @@ export async function auditBankRules(companyId: string, userId: string, ruleIds?
     const rule=ruleMap.get(ruleIds[0])!,row=rows.get(ruleIds[0])!;
     const direction=deriveMovementDirection(Number(movementMap.get(ids[0])!.amount));if(!direction)continue;
     const fingerprint=ruleEvidenceDefinitionHash(rule,direction);
-    for(const {ids:partIds,selection:{key,sourceMemoryId,turns,conflict,supersedes}} of partitionBankEvidenceSelection({companyId,userId,bankAccountId:bank,ids,ruleId:rule.id,direction,definitionHash:fingerprint},evidenceInputs)){
+    for(const {ids:partIds,selection:{key,sourceMemoryId,turns,conflict,supersedes}} of partitionBankEvidenceSelection({companyId,userId,bankAccountId:bank,ids,ruleId:rule.id,direction,definitionHash:fingerprint,movementSignatures:ids.map(id=>({id,signature:ruleMovementSignature({description:movementMap.get(id)!.description,amount:Number(movementMap.get(id)!.amount)})}))},evidenceInputs)){
     const ids=partIds;
     if(conflict)add(row,'economic_conflict');
     const history=turns.map(v=>typeof v==='string'?{question:'',answer:v}:v);
@@ -156,13 +158,14 @@ export async function auditBankRules(companyId: string, userId: string, ruleIds?
     row.history.push(...history.map((turn,index)=>{
       const original=turns[index];
       const previousAnswers=typeof original==='string'?undefined:original.previousAnswers;
+      const receiptProof=typeof original==='object'&&original.receiptProof&&ids.every(id=>original.receiptProof!.movementIds.includes(id))?original.receiptProof:undefined;
       const questionKey=clarificationKeyForQuestion(turn.question);
       const question=questionKey?economicClarificationQuestions[questionKey]:undefined;
       const questionMetadata=question?{questionDisplay:{es:question.es,en:question.en},answerKind:question.answerKind}:{};
-      if(!editable)return {question:turn.question,...questionMetadata,answer:turn.answer,...(reusableScope?{reusableScope:true}:{}),...(typeof original==='object'&&original.receiptBasis?{receiptBasis:original.receiptBasis}:{}),...(typeof original==='object'&&original.kind?{kind:original.kind}:{}),...(previousAnswers?.length?{previousAnswers}: {})};
+      if(!editable)return {question:turn.question,...questionMetadata,answer:turn.answer,...(reusableScope?{reusableScope:true}:{}),...(typeof original==='object'&&original.receiptBasis?{receiptBasis:original.receiptBasis}:{}),...(receiptProof?{receiptProof}:{}),...(typeof original==='object'&&original.kind?{kind:original.kind}:{}),...(previousAnswers?.length?{previousAnswers}: {})};
       const ref=createHash('sha256').update(JSON.stringify([companyId,userId,ruleIds[0],key,index,historyHash,evidenceVersion])).digest('hex');
       if(options.forCorrection)(row.correctionSources??=[]).push({ref,memoryId:key,index,historyHash,ids:[...ids],bankAccountId:bank,sourceMemoryId,supersedes});
-      return {question:turn.question,...questionMetadata,answer:turn.answer,editRef:ref,...(reusableScope?{reusableScope:true}:{}),...(typeof original==='object'&&original.receiptBasis?{receiptBasis:original.receiptBasis}:{}),...(typeof original==='object'&&original.kind?{kind:original.kind}:{}),...(previousAnswers?.length?{previousAnswers}:{})};
+      return {question:turn.question,...questionMetadata,answer:turn.answer,editRef:ref,...(reusableScope?{reusableScope:true}:{}),...(typeof original==='object'&&original.receiptBasis?{receiptBasis:original.receiptBasis}:{}),...(receiptProof?{receiptProof}:{}),...(typeof original==='object'&&original.kind?{kind:original.kind}:{}),...(previousAnswers?.length?{previousAnswers}:{})};
     }));
     if(!exactGroups.has(ruleIds[0]))exactGroups.set(ruleIds[0],[]);
     exactGroups.get(ruleIds[0])!.push({ids,history,memoryId:key,historyHash,evidenceVersion,editable,supersedes,sourceMemoryId});

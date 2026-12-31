@@ -28,6 +28,8 @@ export function normalizedConfirmedPurpose(answer:string){
  return tokens.join(' ');
 }
 const answerConcept=(answer:string)=>concepts.find(item=>item.purpose.includes(normalizedConfirmedPurpose(answer)));
+/** Semantic evidence is independent of the chart/account lookup. */
+export const exactConfirmedPurposeIntent=(answer:string)=>answerConcept(answer)?.intent;
 const loanBoth=(text:string)=>/\b(?:capital|principal)\b.*\b(?:interes(?:es)?|interest)\b|\b(?:interes(?:es)?|interest)\b.*\b(?:capital|principal)\b/.test(normalize(text));
 export function e5ConfirmedGuidance(input:{answers:string[];samples:string[];accounts:GuidanceAccount[];eligibleIds:ReadonlySet<string>;direction:'in'|'out';locale:'es'|'en';identity:string}){
  const {answers,samples,accounts,eligibleIds,direction,locale,identity}=input;

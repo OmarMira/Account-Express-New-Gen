@@ -20,7 +20,7 @@ export function reviewWorkflow(row: BankRuleAuditRow): RuleReviewWorkflow {
   if(row.followups?.length) return {stage:'action',action:'answer'};
   if(evidence.some(e=>accountDefects.has(e.reason)&&e.reference))
     return {stage:'action',action:'edit_rule'};
-  if(!evidence.some(e=>e.reason==='financing_breakdown'||e.reason==='split_required'||e.reason==='recognition_basis')&&row.history.some(turn=>turn.editRef))
+  if(!evidence.some(e=>e.reason==='financing_breakdown'||e.reason==='split_required'||e.reason==='recognition_basis'||e.reason==='receipt_requires_manual_accounting')&&row.history.some(turn=>turn.editRef))
     return {stage:'action',action:'edit_answer'};
   return {stage:'manual',action:'manual'};
 }

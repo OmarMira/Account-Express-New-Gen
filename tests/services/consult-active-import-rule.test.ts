@@ -377,7 +377,7 @@ describe('consultActiveImportRule — Pure active rule consultation (Stage 2A)',
     }
   });
 
-  it('I: BANK_RULE_ENGINE=v2 with RULE_ENGINE_V2_ENABLED=false returns unavailable + engine_disabled', async () => {
+  it('I: disabling the optional V2 AI never disables deterministic active-rule evaluation', async () => {
     setEngineMode('v2', false);
     const rule = makeRule({
       id: 'r-disabled',
@@ -389,12 +389,12 @@ describe('consultActiveImportRule — Pure active rule consultation (Stage 2A)',
     const res = await consult(makeTx({ amount: -100 }), [rule], 'comp-1');
     expect(res).toEqual({
       engineMode: 'v2',
-      status: 'unavailable',
-      matchedRuleId: null,
-      glAccountId: null,
+      status: 'matched',
+      matchedRuleId: 'r-disabled',
+      glAccountId: 'gl-a',
       evidence: {
-        candidateRuleIds: [],
-        reason: 'engine_disabled',
+        candidateRuleIds: ['r-disabled'],
+        reason: 'matched',
       },
     });
     assertZeroSideEffects();

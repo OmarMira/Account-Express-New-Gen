@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { validReceiptDate, type ReceiptProof } from '@/lib/constants/bank-receipt-basis';
 import { inspectBankMovementVariants } from './bank-movement-variants';
 import { isEvidenceAvailabilityQuestion, clarificationKeyForQuestion, type ReceiptBasis } from './economic-clarification-contract';
 import { toCents } from '@/lib/money';
@@ -5,22 +7,28 @@ import { asksPriorReceivable, readConfirmedAssetAcquisition } from './asset-acqu
 import { readRecurringRentMemo } from './recurring-rent-memo';
 import { buildLocalStatementRelationshipHypothesis, summarizeStatementRelationshipEvidence } from './movement-group-interpretation';
 import type { TransactionIntent } from '@/lib/constants/transaction-intent';
-import { e5ConfirmedGuidance } from './e5-confirmed-guidance';
+import { e5ConfirmedGuidance, exactConfirmedPurposeIntent } from './e5-confirmed-guidance';
 import { intentConflictsWithDirection, readOutgoingCapitalFacts, resolveConfirmedExpensePurpose, resolveEconomicAccountGuidance, resolveRecurringRentRevenue, resolveScopedAccount, type GuidanceAccount } from './entity-account-guidance';
 import { confirmsBusinessCardExpenses, confirmsPersonalCardExpenses, identifiesPersonalCard, isExplicitOwnerWithdrawal, normalizePreviewQuestion, ownersPaymentDisposition, ownersPaymentPerspective, withdrawalBranchRoot } from './owner-account-evidence';
 
-export type HistoricalTurn = { question: string; answer: string; kind?:'identity'|'account_selection'; receiptBasis?:ReceiptBasis };
+export type HistoricalTurn = { question: string; answer: string; kind?:'identity'|'account_selection'; receiptBasis?:ReceiptBasis; receiptProof?:ReceiptProof };
+/** Bind factual recognition to the purpose actually shown and confirmed. */
+export function receiptPurposeFingerprint(turns:readonly (HistoricalTurn|string)[]):string {
+ const source=turns.flatMap(turn=>typeof turn==='string'?[{question:'',answer:turn}]:
+  !turn.kind&&!isEvidenceAvailabilityQuestion(turn.question)&&clarificationKeyForQuestion(turn.question)!=='recognition_basis'?[{question:turn.question,answer:turn.answer}]:[]);
+ return createHash('sha256').update(JSON.stringify(source)).digest('hex');
+}
 export type EconomicAuditResult = {
   direction: 'debit' | 'credit';
   status: 'supported' | 'conflict' | 'review';
   reason: 'exact_account' | 'compatible_branch' | 'account_mismatch' | 'intent_mismatch' |
     'scope_mismatch' | 'split_required' | 'missing_purpose' | 'incomplete_history' | 'conflicting_evidence' |
-    'account_not_resolved' | 'intent_only' | 'owner_disposition' | 'recognition_basis' | 'financing_breakdown';
+    'account_not_resolved' | 'intent_only' | 'owner_disposition' | 'recognition_basis' | 'receipt_requires_manual_accounting' | 'financing_breakdown';
   reference?: { code: string; name: string };
   /** Recovered from evidence, not the account name; never authorizes posting. */
   intentCandidate?: TransactionIntent;
 };
-type Group = { history: HistoricalTurn[]; samples: string[]; operations?: {description:string;amount:number}[] };
+type Group = { history: HistoricalTurn[]; samples: string[]; operations?: {id?:string;date?:Date;description:string;amount:number}[] };
 type Input = { direction: 'debit' | 'credit'; intent: TransactionIntent | null; account?: GuidanceAccount;
   chart: GuidanceAccount[]; groups: Group[]; identity: string; companyName: string; relationships?:string[]; receivableLedgerEmpty?:boolean };
 
@@ -234,13 +242,21 @@ export function auditEconomicAccount(input: Input): EconomicAuditResult {
     if(direction==='credit'){
       const service=answers.find(answer=>explicitServicePurpose(answer)&&
         !/\b(?:anticipo|advance|deposito|deposit|devolucion|reembolso|refund|prestamo|loan|no|not)\b/.test(words(answer)));
-      // Vocabulary can route a question, never authorize a receipt. The
-      // explicit, server-bound recognition answer can establish an earned
-      // service even when its actual purpose uses completely new language.
+      // A dropdown label is not independent evidence of the underlying fact.
+      // Existing exact semantic guidance can establish a compatible purpose,
+      // but unknown free text may not pass simply because no banned word occurs.
       if(bases.has('earned_service')){
-        if(!answers.length||(intent&&intent!=='CUSTOMER_PAYMENT')||candidates.some(c=>c.intent&&c.intent!=='CUSTOMER_PAYMENT')||answers.some(answer=>/\b(?:anticipo|advance|deposito|deposit|devolucion|reembolso|refund|prestamo|loan|no|not|never|nunca|ni|nor)\b/.test(words(answer))))return result('review','conflicting_evidence');
-        return receiptDecision('service',service??explicit);
+        const exactPurpose=rawAnswers.length>0&&rawAnswers.every(answer=>exactConfirmedPurposeIntent(answer)==='CUSTOMER_PAYMENT');
+        // A factual correction is separately affirmed by an operator. Its
+        // date and coverage are bound to these actual transactions; it does
+        // not make unverified original prose or future movements authoritative.
+        const proof=basisTurns.length===1?basisTurns[0].receiptProof:undefined;
+        const factsVerified=Boolean(proof&&proof.notPreviouslyRecognized===true&&proof.correctsPriorPurpose===true&&Boolean(proof.serviceDescription?.trim())&&validReceiptDate(proof.providedOn)&&proof.purposeHash===receiptPurposeFingerprint(group.history)&&
+          group.operations?.length&&group.operations.every(op=>op.id&&proof.movementIds.includes(op.id)&&op.date instanceof Date&&Number.isFinite(op.date.getTime())&&proof.providedOn<=op.date.toISOString().slice(0,10)));
+        if(!rawAnswers.length||(!exactPurpose&&!factsVerified)||(intent&&intent!=='CUSTOMER_PAYMENT')||candidates.some(c=>c.intent&&c.intent!=='CUSTOMER_PAYMENT'))return result('review','conflicting_evidence');
+        return receiptDecision('service',factsVerified&&proof?proof.serviceDescription:service??explicit);
       }
+      if(bases.has('advance')||bases.has('recorded_receivable'))return result('review','receipt_requires_manual_accounting');
       if(service||bases.size||(account.accountType==='revenue'&&answers.length))return result('review','recognition_basis',undefined,service||bases.size?'CUSTOMER_PAYMENT':undefined);
     }
     // A service/rent receipt is not enough to decide cash-basis revenue vs a

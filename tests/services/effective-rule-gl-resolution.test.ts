@@ -246,10 +246,12 @@ describe('Effective GL Account Resolution across V1/V2 and engine modes (A–K)'
       expect(nanRes.glAccountId).toBeNull();
     });
 
-    it('J: Competing active rules keep identical winner selection while using effective directional GL', async () => {
+    it('J: overlapping active rules remain ambiguous in both directions, regardless of priority', async () => {
       const highPrioSpecific = makeRule({
         id: 'rule-winner',
         priority: 1,
+        conditionType: 'equals',
+        conditionValue: 'ACME CORP PAYMENT',
         conditions: [{ field: 'description', operator: 'equals', value: 'ACME CORP PAYMENT' }],
         transactionDirection: 'any',
         glAccountId: 'gl-winner-debit',
@@ -271,16 +273,14 @@ describe('Effective GL Account Resolution across V1/V2 and engine modes (A–K)'
         [lowPrioBroad, highPrioSpecific],
         'comp-1',
       );
-      expect(debitRes.matchedRuleId).toBe('rule-winner');
-      expect(debitRes.glAccountId).toBe('gl-winner-debit');
+      expect(debitRes).toMatchObject({matchedRuleId:null,glAccountId:null,deterministicResult:'ambiguous'});
 
       const creditRes = await resolveImportRule(
         makeTx({ amount: 90 }),
         [lowPrioBroad, highPrioSpecific],
         'comp-1',
       );
-      expect(creditRes.matchedRuleId).toBe('rule-winner');
-      expect(creditRes.glAccountId).toBe('gl-winner-credit');
+      expect(creditRes).toMatchObject({matchedRuleId:null,glAccountId:null,deterministicResult:'ambiguous'});
     });
   });
 
