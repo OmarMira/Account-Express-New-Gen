@@ -1,9 +1,13 @@
+import { deriveMovementDirection, resolveEffectiveRuleGlAccountId, validateActiveRuleAccountingIntegrity } from './active-rule-integrity';
+import { lockPostingRules } from './bank-rule-posting-lock';
+import { persistRuleApplicationSnapshot } from './rule-application-evidence';
 if (typeof process === 'undefined' || !process.versions?.node) {
   throw new Error('Requires Node.js runtime (not Edge)');
 }
 
 import crypto from 'crypto';
 import { db } from '@/lib/db';
+import { recordFinalDecisionTrace } from '@/lib/final-decision-trace';
 import { AppError } from '@/lib/api-error';
 import type { BankTransaction, Prisma } from '@prisma/client';
 import { fromCents, sumCents, toCents } from '@/lib/money';
@@ -11,10 +15,8 @@ import { assertActiveFiscalPeriod } from '@/lib/fiscal-period-guard';
 import {
   loadEntityFirstContext,
   loadRolePriorities,
-  transactionMatchesRule,
-  type Rule,
 } from '@/lib/services/rule-matching-engine';
-import { hasBankAccountScope } from '@/lib/rule-engine/bank-account-scope';
+import { evaluateBankRuleDecision } from '@/lib/services/bank-rule-decision';
 import {
   resolveApplyAllRule,
   type LegacyRuleContext,
@@ -42,7 +44,7 @@ import {
   type ComparisonEvidence,
   type DivergenceClassification,
 } from '@/lib/services/rule-precedence-shadow';
-import { evaluateTransactionAgainstRules, type RulePrecedenceRule, type RulePrecedenceTransaction } from '@/lib/services/rule-precedence-engine';
+import { type RulePrecedenceRule, type RulePrecedenceTransaction } from '@/lib/services/rule-precedence-engine';
 import { getEngineMode, isRuleEngineAdapterEnabled, isRuleEngineV2Enabled } from '@/lib/rule-engine/flag';
 
 function toRuleRecord(rule: {
@@ -137,11 +139,13 @@ export interface ApplyResult {
   draftEntryCount?: number;
   /** Durable apply record id created inside the same transaction, when an apply context was provided. */
   applyRecordId?: string;
+  acquiredIds?: string[];
+  classifyOnlyCount?: number;
 }
 
 export interface ApplyExecutionContext {
   userId: string;
-  origin: 'batch' | 'single';
+  origin: 'batch' | 'single' | 'single-rule' | 'auto-reconciliation' | 'import';
   ruleId?: string | null;
   idempotencyKey?: string;
   /**
@@ -150,6 +154,9 @@ export interface ApplyExecutionContext {
    * entries are written as DRAFT instead of being silently posted.
    */
   requiresReview?: boolean;
+  /** Import defers its final trace until the statement transaction's audit tail. */
+  deferFinalTrace?: boolean;
+  expectedAccounts?: ReadonlyMap<string,string>;
 }
 
 /**
@@ -165,6 +172,9 @@ export type ConflictPolicy = 'report' | 'legacy-winner';
 
 export interface MatchOptions {
   limit?: number;
+  selectedRuleIds?: readonly string[];
+  bankAccountId?: string;
+  selectedMovementIds?: readonly string[];
   /**
    * Stated explicitly by the diagnostic that needs the legacy answer
    * (`simulateApply` asks for `'legacy-winner'`); omitting it keeps the safe
@@ -264,66 +274,19 @@ export interface ActiveRuleMovement {
   bankAccountId?: string;
 }
 
-/** Active legacy rules that satisfy every matching rule of the movement. */
-function legacyMatchingRules(
-  movement: ActiveRuleMovement,
-  rules: RuleRecord[],
-  entityFirst: { knownSocioPatterns: string[]; entityFirstMode: boolean },
-): RuleRecord[] {
-  return rules.filter((rule) => {
-    if (!rule.isActive) return false;
-    const ruleForMatch: Rule = {
-      conditions: hasBankAccountScope(rule.conditions) ? rule.conditions as Rule['conditions'] : undefined,
-      conditionType: rule.conditionType,
-      conditionValue: rule.conditionValue,
-      transactionDirection: rule.transactionDirection,
-    };
-    return transactionMatchesRule(
-      movement,
-      ruleForMatch,
-      entityFirst.knownSocioPatterns,
-      entityFirst.entityFirstMode,
-    );
-  });
-}
-
-/** Active canonical rules that evaluate as candidates for the movement. */
-async function adapterMatchingRules(
-  movement: ActiveRuleMovement,
-  rules: RuleRecord[],
-): Promise<RuleRecord[]> {
-  if (!movement.bankAccountId) return [];
-  const canonicalRules = rules.map((rule) => toRulePrecedenceRule(rule));
-  const match = await evaluateTransactionAgainstRules(
-    {
-      id: movement.id,
-      date: movement.date,
-      description: movement.description,
-      amount: movement.amount,
-      bankAccountId: movement.bankAccountId,
-    },
-    canonicalRules,
-  );
-  const candidateIds = new Set((match?.candidates ?? []).map((candidate) => candidate.ruleId));
-  return rules.filter((rule) => rule.isActive && candidateIds.has(rule.id));
-}
-
 /**
- * The write-path conflict notion (PR #173): every ACTIVE rule that matches the
- * movement, through the same matcher the caller uses to resolve it. More than
- * one is a conflict — the movement is not applied and the competing rules are
- * reported. Callers pass `adapterEnabled` explicitly so the conflict set is
- * always computed by the engine that owns the resolution.
+ * All active candidates use the same condition contract, regardless of the
+ * previous engine switches. The fourth argument is kept for caller compatibility.
  */
 export async function matchingActiveRules(
   movement: ActiveRuleMovement,
   rules: RuleRecord[],
   entityFirst: { knownSocioPatterns: string[]; entityFirstMode: boolean },
-  adapterEnabled: boolean,
+  _adapterEnabled: boolean,
 ): Promise<RuleRecord[]> {
-  return adapterEnabled
-    ? adapterMatchingRules(movement, rules)
-    : legacyMatchingRules(movement, rules, entityFirst);
+  const result = evaluateBankRuleDecision(movement, rules, entityFirst);
+  const ids = new Set(result.candidates.map(candidate => candidate.ruleId));
+  return rules.filter(rule => ids.has(rule.id));
 }
 
 async function executeMatching(
@@ -336,6 +299,7 @@ async function executeMatching(
     candidate: RuleRecord;
     /** Fase 3c — optional [gte, lt) range the reviewed resolution is scoped to. */
     periodRange?: { gte: Date; lt: Date };
+    forecastOnly?: boolean;
   },
 ): Promise<ExecuteMatchingResult> {
   const reader = reviewed?.reader ?? db;
@@ -372,7 +336,7 @@ async function executeMatching(
     : MAX_PER_BATCH;
 
   const companyStatements = await reader.bankStatement.findMany({
-    where: { companyId },
+    where: { companyId, ...(options?.bankAccountId?{bankAccountId:options.bankAccountId}:{}) },
     select: { id: true, bankAccountId: true },
   });
   const statementIds = companyStatements.map((s) => s.id);
@@ -391,6 +355,7 @@ async function executeMatching(
       AND: [
         eligibleForClassificationWhere({
           statementId: { in: statementIds },
+          ...(options?.selectedMovementIds?{id:{in:[...options.selectedMovementIds]}}:{}),
         }),
         withoutPendingHumanDecision(pendingHumanDecisionRefs),
         ...(reviewed ? [reviewStatus] : []),
@@ -457,9 +422,7 @@ async function executeMatching(
       break;
     }
     evaluatedCount += 1;
-    // A generic rule must not silently resolve an unanswered mixed loan payment.
-    // Keep it eligible for explicit review without consuming another row's slot.
-    if (requiresMovementBreakdown(tx.description)) continue;
+    // Matching is descriptive; the posting review separately blocks unresolved breakdowns.
     const movement = {
       id: tx.id,
       date: tx.date,
@@ -500,6 +463,7 @@ async function executeMatching(
       ruleRecords,
       companyId,
       legacyCtx,
+      reviewed?.forecastOnly ? reviewed.candidate.id : undefined,
     );
 
     if (shadowEnabled && shadowRules && shadowSummary) {
@@ -547,6 +511,7 @@ async function executeMatching(
       }
       continue;
     }
+    if (options?.selectedRuleIds && !options.selectedRuleIds.includes(resolution.resolvedRule.id)) continue;
     matchedCount += 1;
     recordWinner(winnerMap, resolution.resolvedRule, tx.id, resolution.confidenceLabel);
   }
@@ -607,6 +572,8 @@ async function executeMatching(
 export interface ReviewedPeriodOptions {
   /** [gte, lt) UTC range covering the confirmed calendar period. */
   periodRange?: { gte: Date; lt: Date };
+  /** Non-persisted pattern forecast only: never authorizes an accounting action. */
+  forecastOnly?: boolean;
 }
 
 /** Server-only seam: overlay one validated candidate; public options cannot enable it. */
@@ -622,7 +589,7 @@ export async function matchReviewedRuleCandidate(
     { shadow: 'disabled' },
     'report',
     undefined,
-    { reader, candidate, periodRange: options?.periodRange },
+    { reader, candidate, periodRange: options?.periodRange, forecastOnly: options?.forecastOnly },
   );
   if (!result.reviewedSnapshot) throw new Error('Reviewed matching snapshot unavailable');
   return { match: result.matchResult, snapshot: result.reviewedSnapshot };
@@ -803,7 +770,7 @@ export async function postJournalEntriesForClassifiedMovements(
   tx: any,
   companyId: string,
   candidateTxIds: string[],
-  options?: { requiresReview?: boolean },
+  options?: { requiresReview?: boolean; finalTraceUserId?: string },
 ): Promise<{
   journalEntryByTx: Map<string, string>;
   journalEntryCount: number;
@@ -815,8 +782,8 @@ export async function postJournalEntriesForClassifiedMovements(
   }
 
   const matchedTxs = await tx.bankTransaction.findMany({
-    where: { id: { in: candidateTxIds }, glAccountId: { not: null }, journalEntryId: null },
-    select: { id: true, date: true, amount: true, description: true, glAccountId: true, statementId: true },
+    where: { id: { in: candidateTxIds }, statement: { bankAccount: {companyId} }, glAccountId: { not: null }, journalEntryId: null },
+    select: { id: true, date: true, amount: true, description: true, glAccountId: true, statementId: true, matchedRuleId: true },
   });
 
   const statementIds = [...new Set<string>(matchedTxs.map((t: any) => t.statementId))];
@@ -826,7 +793,7 @@ export async function postJournalEntriesForClassifiedMovements(
   });
   const bankAccountIds = [...new Set<string>(statements.map((s: any) => s.bankAccountId))];
   const bankAccounts = await tx.bankAccount.findMany({
-    where: { id: { in: bankAccountIds } },
+    where: { id: { in: bankAccountIds }, companyId },
     select: { id: true, glAccountId: true },
   });
 
@@ -881,6 +848,16 @@ export async function postJournalEntriesForClassifiedMovements(
     }
   }
 
+  // The import no longer asserts productive rule attribution before approval.
+  // Preserve exactly one final GL decision trace here, after the verified write.
+  // Journal/ledger operations must finish before entering the audit-chain lock.
+  if(options?.finalTraceUserId){
+    for(const bt of matchedTxs){
+      if(bt.matchedRuleId&&journalEntryByTx.has(bt.id)){
+        await recordFinalDecisionTrace({companyId,transactionId:bt.id,source:'RULE',userId:options.finalTraceUserId,matchedRuleId:bt.matchedRuleId},tx);
+      }
+    }
+  }
   return { journalEntryByTx, journalEntryCount, draftEntryCount };
 }
 
@@ -890,116 +867,63 @@ export async function executeApplyAll(
   matchResult: MatchResult,
   ctx?: ApplyExecutionContext,
 ): Promise<ApplyResult> {
-  let appliedCount = 0;
-  const allCandidateIds: string[] = [];
-  const appliedByRule = new Map<string, number>();
-  const rulesMap = new Map<string, { debitGlAccountId?: string | null; creditGlAccountId?: string | null; glAccountId?: string | null; postingMode?: string | null }>();
-
-  const dbRules = await tx.bankRule.findMany({
-    where: { companyId, isActive: true },
-    select: { id: true, debitGlAccountId: true, creditGlAccountId: true, glAccountId: true, postingMode: true },
+  const planned = matchResult.matchedRules.flatMap(({rule,txIds}) => txIds.map(id=>({id,ruleId:rule.id})));
+  if(new Set(planned.map(p=>p.id)).size!==planned.length)throw new AppError(409,'Duplicate movement in reviewed application.','DUPLICATE_RULE_MOVEMENT');
+  const excluded = new Set([...(matchResult.conflicts??[]).map(c=>c.transaction.id),...(matchResult.ambiguousTransactions??[]).map(c=>c.transactionId)]);
+  const candidates = planned.filter(p=>!excluded.has(p.id));
+  const allTxIds = candidates.map(p=>p.id);
+  if(!allTxIds.length)return {appliedCount:0,journalEntryCount:0};
+  // Rule definition/account restrictions and row ownership are revalidated
+  // inside the same transaction as the actual financial writes.
+  if(typeof tx.$queryRaw==='function')await lockPostingRules(tx,companyId,[...new Set(candidates.map(p=>p.ruleId))]);
+  await lockBankTransactionsForDecision(tx,companyId,allTxIds);
+  const pending = withoutPendingHumanDecision(await loadPendingHumanDecisionRefs(tx,companyId));
+  const tenant = {statement:{bankAccount:{companyId}},OR:[{companyId},{companyId:null}]};
+  const eligible = (ids:string[]) => ({AND:[eligibleForClassificationWhere({id:{in:ids},...tenant}),pending]});
+  const liveRows = await tx.bankTransaction.findMany({
+    where:eligible(allTxIds),
+    select:{id:true,date:true,description:true,amount:true,statement:{select:{bankAccountId:true,bankAccount:{select:{glAccountId:true}}}}},
   });
-  for (const r of dbRules) {
-    rulesMap.set(r.id, r);
+  const byId=new Map<string,any>(liveRows.map((r:any)=>[r.id,r]));
+  const activeRules = await tx.bankRule.findMany({where:{companyId,isActive:true},orderBy:{priority:'asc'}});
+  const rulesMap=new Map<string,any>(activeRules.map((r:any)=>[r.id,r]));
+  const entityPolicy=await loadEntityFirstContext(companyId,tx);
+  const grouped=new Map<string,{ruleId:string;accountId:string;postingMode:'post'|'classify_only';ids:string[]}>();
+  for(const entry of candidates){
+    const movement=byId.get(entry.id);
+    if(!movement)continue; // another confirmed operation acquired it first, or it now requires human review
+    const rule=rulesMap.get(entry.ruleId);
+    if(!rule)throw new AppError(409,'Rule changed; review again.','RULE_SCOPE_CHANGED');
+    const amount=Number(movement.amount),direction=deriveMovementDirection(amount);
+    const match=evaluateBankRuleDecision({id:movement.id,date:movement.date,description:movement.description,amount,bankAccountId:movement.statement.bankAccountId,companyId},activeRules,entityPolicy);
+    if(match.winner?.ruleId!==rule.id || !direction)throw new AppError(409,'Movement or rule changed; review again.','STALE_RULE_MATCH');
+    const accountId=resolveEffectiveRuleGlAccountId(rule,direction);
+    if(!accountId||accountId===movement.statement.bankAccount.glAccountId)throw new AppError(409,'Missing or incompatible destination account.','RULE_EFFECTIVE_ACCOUNT_REQUIRED');
+    const mode=rule.postingMode==='classify_only'?'classify_only':'post';
+    if(mode==='post'&&(ctx?.origin==='import'||requiresMovementBreakdown(movement.description)))throw new AppError(409,'Review the allocation before posting.','MOVEMENT_BREAKDOWN_REQUIRED');
+    if(ctx?.expectedAccounts&&ctx.expectedAccounts.get(movement.id)!==accountId)throw new AppError(409,'Rule account changed; review again.','STALE_RULE_MATCH');
+    await assertActiveFiscalPeriod(companyId,movement.date,tx);
+    const key=JSON.stringify([rule.id,accountId,mode]);
+    if(!grouped.has(key))grouped.set(key,{ruleId:rule.id,accountId,postingMode:mode,ids:[]});
+    grouped.get(key)!.ids.push(movement.id);
   }
-
-  if (matchResult.matchedRules.some(({ rule }) => rulesMap.get(rule.id)?.postingMode === 'classify_only')) {
-    throw new AppError(409, 'Una regla de este lote solo clasifica y no puede generar asientos.', 'RULE_CLASSIFY_ONLY');
+  for(const ruleId of new Set([...grouped.values()].map(g=>g.ruleId)))await validateActiveRuleAccountingIntegrity(rulesMap.get(ruleId),tx);
+  const allCandidateIds:string[]=[],postingIds:string[]=[],classificationIds:string[]=[];
+  const appliedByRule=new Map<string,number>();
+  for(const group of grouped.values()){
+    const rows=await tx.bankTransaction.updateManyAndReturn({where:eligible(group.ids),data:{glAccountId:group.accountId,matchedRuleId:group.ruleId},select:{id:true}});
+    const ids=rows.map((r:any)=>r.id as string);
+    allCandidateIds.push(...ids);
+    (group.postingMode==='post'?postingIds:classificationIds).push(...ids);
+    appliedByRule.set(group.ruleId,(appliedByRule.get(group.ruleId)??0)+ids.length);
   }
-
-  const conflictedTxIds = new Set(
-    (matchResult.conflicts ?? []).map((conflict) => conflict.transaction.id),
-  );
-  const allTxIds = matchResult.matchedRules
-    .flatMap((r) => r.txIds)
-    .filter((id) => !conflictedTxIds.has(id));
-
-  // Level 1 + Level 2 lock before re-reading PendingApproval and claiming rows:
-  // prevents TOCTOU races with concurrent conflict creation or resolution.
-  await lockBankTransactionsForDecision(tx, companyId, allTxIds);
-
-  // WRITE-TIME GUARD: re-read all pending human decisions (AI proposals and
-  // authority conflicts) inside the transaction after acquiring row/advisory locks.
-  const pendingHumanDecisionRefs = await loadPendingHumanDecisionRefs(tx, companyId);
-  const hasPendingDecisions =
-    pendingHumanDecisionRefs.importHashes.length > 0 ||
-    pendingHumanDecisionRefs.transactionIds.length > 0;
-  const writeGuard = (base: Prisma.BankTransactionWhereInput): Prisma.BankTransactionWhereInput =>
-    !hasPendingDecisions
-      ? base
-      : { AND: [base, withoutPendingHumanDecision(pendingHumanDecisionRefs)] };
-
-  const stillUnmatched = await tx.bankTransaction.findMany({
-    where: writeGuard(eligibleForClassificationWhere({
-      id: { in: allTxIds },
-    })),
-    select: { id: true },
-  });
-  const unmatchedSet = new Set(stillUnmatched.map((t: any) => t.id));
-
-  // Fiscal-period guard: validate every targeted transaction date inside the
-  // same transaction. If ANY falls in a closed/locked period the whole apply
-  // aborts with no partial classification (spec: Requirement "Fiscal period
-  // guard applies per-transaction").
-  const guardTransactions = await tx.bankTransaction.findMany({
-    where: { id: { in: allTxIds } },
-    select: { id: true, date: true },
-  });
-  for (const gt of guardTransactions) {
-    await assertActiveFiscalPeriod(companyId, gt.date, tx);
+  const appliedCount=allCandidateIds.length;
+  const {journalEntryByTx,journalEntryCount,draftEntryCount}=await postJournalEntriesForClassifiedMovements(tx,companyId,postingIds,{requiresReview:ctx?.requiresReview===true,finalTraceUserId:ctx?.userId});
+  if(journalEntryByTx.size!==postingIds.length)throw new AppError(409,'Every acquired posting must have its own journal entry.','INCOMPLETE_RULE_POSTING');
+  if(ctx?.userId&&!ctx.deferFinalTrace)for(const id of classificationIds){
+    const row=candidates.find(p=>p.id===id)!;
+    await recordFinalDecisionTrace({companyId,transactionId:id,source:'RULE',userId:ctx.userId,matchedRuleId:row.ruleId},tx);
   }
-
-  for (const { rule, txIds } of matchResult.matchedRules) {
-    const ruleData = rulesMap.get(rule.id);
-    if (!ruleData) continue;
-
-    const debitGlAccountId = ruleData.debitGlAccountId || ruleData.glAccountId;
-    const creditGlAccountId = ruleData.creditGlAccountId || ruleData.glAccountId;
-
-    const debitIds: string[] = [];
-    const creditIds: string[] = [];
-
-    for (const txId of txIds) {
-      if (conflictedTxIds.has(txId) || !unmatchedSet.has(txId)) continue;
-      const tx = matchResult.transactions.find((t) => t.id === txId);
-      if (!tx) continue;
-      if (tx.amount < 0) debitIds.push(txId);
-      else creditIds.push(txId);
-    }
-
-    debitIds.sort();
-    creditIds.sort();
-
-    if (debitIds.length > 0) {
-      const updatedRows = await tx.bankTransaction.updateManyAndReturn({
-        where: writeGuard(eligibleForClassificationWhere({ id: { in: debitIds } })),
-        data: { glAccountId: debitGlAccountId, matchedRuleId: rule.id },
-        select: { id: true },
-      });
-      appliedCount += updatedRows.length;
-      appliedByRule.set(rule.id, (appliedByRule.get(rule.id) ?? 0) + updatedRows.length);
-      allCandidateIds.push(...updatedRows.map((r: any) => r.id));
-    }
-
-    if (creditIds.length > 0) {
-      const updatedRows = await tx.bankTransaction.updateManyAndReturn({
-        where: writeGuard(eligibleForClassificationWhere({ id: { in: creditIds } })),
-        data: { glAccountId: creditGlAccountId, matchedRuleId: rule.id },
-        select: { id: true },
-      });
-      appliedCount += updatedRows.length;
-      appliedByRule.set(rule.id, (appliedByRule.get(rule.id) ?? 0) + updatedRows.length);
-      allCandidateIds.push(...updatedRows.map((r: any) => r.id));
-    }
-  }
-
-  const {
-    journalEntryByTx,
-    journalEntryCount,
-    draftEntryCount,
-  } = await postJournalEntriesForClassifiedMovements(tx, companyId, allCandidateIds, {
-    requiresReview: ctx?.requiresReview === true,
-  });
 
   // Durable anchor: create the RuleApplyRecord and link via FK on affected
   // BankTransactions and generated JournalEntries inside the SAME transaction.
@@ -1042,10 +966,13 @@ export async function executeApplyAll(
     }
   }
 
+  if(applyRecordId&&ctx&&!ctx.deferFinalTrace&&typeof tx.$queryRaw==='function')await persistRuleApplicationSnapshot(tx,companyId,applyRecordId,ctx.userId);
   return {
     appliedCount,
     journalEntryCount,
     ...(draftEntryCount > 0 ? { draftEntryCount } : {}),
     applyRecordId,
+    ...(ctx?{acquiredIds:allCandidateIds}:{}),
+    ...(classificationIds.length?{classifyOnlyCount:classificationIds.length}:{}),
   };
 }

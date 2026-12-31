@@ -9,7 +9,7 @@ They remain pending; they are not assigned a fallback account or modified.
 reached. It is not a count of all unresolved movements. Repeating Apply-All after
 successful application can therefore advance past the same unmatched prefix.
 Simulation and execution use the same matching engine and selection order.
-Existing eligibility and pending-human-decision guards are unchanged.
+Existing eligibility and pending-human-decision guards still apply. In addition, the current local development flow returns the exact posting review before any entry is created. A blocked review cannot be confirmed; a changed or absent snapshot requires a fresh review. See [preventive review](implementation/bank-rule-preventive-review.md).
 
 ## Regression checks
 

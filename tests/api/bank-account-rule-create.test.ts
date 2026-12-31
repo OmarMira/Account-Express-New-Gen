@@ -88,9 +88,10 @@ beforeEach(() => {
 
 describe('account-scoped inactive rule creation', () => {
   it('creates an inactive draft after locking and validating its source account', async () => {
-    const response = await create();
+    const response = await create({ ...body, intent: 'LOAN_PAYMENT' });
     expect(response.status).toBe(201);
-    expect((await response.json()).data).toMatchObject({ companyId: 'c1', isActive: false, conditions });
+    expect((await response.json()).data).toMatchObject({ companyId: 'c1', isActive: false, conditions, intent: 'LOAN_PAYMENT' });
+    expect(m.rows[0]).toMatchObject({ intent: 'LOAN_PAYMENT' });
     expect(m.identityWrite).not.toHaveBeenCalled();
     expect(m.roleWrite).not.toHaveBeenCalled();
     expect(m.movementWrite).not.toHaveBeenCalled();
@@ -124,7 +125,7 @@ describe('account-scoped inactive rule creation', () => {
       conditions[1], { field: 'amount', operator: 'equals', value: 0 },
     ] });
     expect(response.status).toBe(201);
-    expect((await response.json()).data).toMatchObject({ isActive: false, conditionType: 'equals', conditionValue: '0' });
+    expect((await response.json()).data).toMatchObject({ isActive: false, conditionType: 'amount_eq', conditionValue: '0' });
   });
   it.each([true, 'true', 1])('does not create an already-active scoped rule with isActive=%s', async isActive => {
     const response = await create({ ...body, isActive });

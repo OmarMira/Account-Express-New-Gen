@@ -1,3 +1,4 @@
+import { loadCompanyEntityDetectionConfig } from '@/lib/services/entity-detector';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
@@ -92,7 +93,7 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
       date: t.date.toISOString(),
     }));
 
-    const config = loadConfig();
+    const config = await loadCompanyEntityDetectionConfig(companyId);
     let identities: ConfirmedIdentityRecord[] = [];
 
     // Relationship context is advisory, never evidence that movements are resolved.

@@ -4,7 +4,8 @@ import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireCurrentUserId } from '@/lib/context-storage';
 import { requireGlobalAdminRole } from '@/lib/rbac';
 import { safeFetch } from '@/lib/security/safe-fetch';
-import { getSavedAiProvider, isMaskedKeyPayload } from '@/lib/ai-config';
+import { getSavedAiProvider, isMaskedKeyPayload, e5LabAvailable } from '@/lib/ai-config';
+import { e5LabPreview } from '@/lib/services/e5-lab-preview';
 import { prepareAiRequestBody } from '@/lib/ai-provider-request';
 import { AppError } from '@/lib/api-error';
 import { fetchWithAiQuota } from '@/lib/ai-quota-fetch';
@@ -18,6 +19,12 @@ export const POST = apiHandler(
     await requireGlobalAdminRole(userId);
     try {
       const { apiKey, model, baseUrl, providerId, useSavedKey } = await request.json();
+      if (providerId === 'e5-local') {
+        if (process.env.AE_E5_LAB !== '1' || !e5LabAvailable() || apiKey || baseUrl) return failure(400,'AI_NOT_CONFIGURED','Local E5 is unavailable.');
+        const health=await e5LabPreview(['Bank debit for installment on financed equipment, principal and interest.'],'out','en');
+        return health.includes('loan principal') && health.includes('loan interest')
+          ? NextResponse.json({success:true,providerId:'e5-local'}) : failure(502,'AI_PROVIDER_UNAVAILABLE','Local model could not answer.');
+      }
       if (typeof baseUrl === 'string' && baseUrl.trim() && !isCanonicalAiBaseUrl(baseUrl.trim())) {
         return failure(400, 'AI_PROVIDER_RECONFIGURATION_REQUIRED', 'URL de IA no permitida.');
       }

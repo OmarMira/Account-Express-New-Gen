@@ -58,6 +58,9 @@ export const POST = apiHandler(async (request, context: RouteContext) => {
       reviewedTxIds,
       previewSnapshot,
       period,
+      requirePostingReview:true,
+      postingReviewSnapshot: typeof (body as {postingReviewSnapshot?:unknown}|null)?.postingReviewSnapshot==='string'
+        ? (body as {postingReviewSnapshot:string}).postingReviewSnapshot:undefined,
     });
     if (result.status === 'STALE_PREVIEW') {
       // Fail closed: nothing was written; the caller re-reviews the fresh preview.

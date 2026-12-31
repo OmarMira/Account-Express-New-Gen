@@ -144,6 +144,24 @@ describe('Contextual help pilot', () => {
     for (const entry of Object.values(es.contextHelp.rules)) expect(entry.body.length).toBeGreaterThan(10);
     for (const entry of Object.values(en.contextHelp.rules)) expect(entry.body.length).toBeGreaterThan(10);
   });
+  it.each(['es','en'] as const)('explains every new review control without executing it (%s)', (locale) => {
+    useLanguageStore.getState().setLanguage(locale);
+    const dictionary=locale==='es'?es:en;
+    const keys=['audit','auditResult','recoverConcepts','saveConcepts','postingReview','reviewRule','postingMovements','subaccountChoice','subaccountParent','subaccountCreate','correctClarification'] as const;
+    const controls = [...keys.map(key=>({key:'rules.'+key,entry:dictionary.contextHelp.rules[key]})),
+      ...(['activeEngine','processing'] as const).map(key=>({key:'assistant.'+key,entry:dictionary.contextHelp.assistant[key]})),
+      ...(['localAI','pendingEntities','entityLookup','entityMemory'] as const).map(key=>({key:'settings.'+key,entry:dictionary.contextHelp.settings[key]})),
+      ...(['deferredRules','authorityConflict'] as const).map(key=>({key:'imports.'+key,entry:dictionary.contextHelp.imports[key]}))];
+    render(<ContextualHelpProvider available scope="rules"><HelpNavButton/>{controls.map(({key})=><button key={key} data-context-help={key} onClick={action}>{key}</button>)}</ContextualHelpProvider>);
+    fireEvent.keyDown(window,{key:'F1'});
+    for (const {key,entry} of controls) {
+      fireEvent.click(screen.getByRole('button',{name:key}));
+      expect(screen.getByTestId('context-help-popover')).toHaveTextContent(entry.title);
+      expect(screen.getByTestId('context-help-popover')).toHaveTextContent(entry.body);
+    }
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.keyDown(window,{key:'Escape'});
+  });
   it('explains export formats and prevents changing them or opening exports', () => {
     const open = vi.spyOn(window,'open').mockReturnValue(null);
     render(<ContextualHelpProvider available scope="exports"><HelpNavButton/><ExportPage/></ContextualHelpProvider>);

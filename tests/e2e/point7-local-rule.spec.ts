@@ -1,0 +1,53 @@
+import {test,expect,type Page} from '@playwright/test';
+async function login(page:Page){
+ await page.goto('/');
+ await page.getByRole('button',{name:'Iniciar Sesión'}).first().click();
+ await page.getByLabel('Correo electrónico').fill(process.env.E2E_EMAIL!);
+ await page.getByLabel('Contraseña',{exact:true}).fill(process.env.E2E_PASSWORD!);
+ await page.getByRole('button',{name:'Iniciar Sesión'}).click();
+ await page.getByRole('button',{name:process.env.E2E_COMPANY_NAME!}).click();
+ await page.getByRole('button',{name:'Asistente IA'}).click();
+ await expect(page.getByRole('heading',{name:'Asistente IA'})).toBeVisible();
+ await expect(page.getByText(/E5 local/)).toBeVisible({timeout:45000});
+}
+test('local model: explaining rule creation must not launch transaction analysis',async({page})=>{
+ await login(page);
+ const input=page.locator('textarea');
+ await input.fill('Enseñame cómo crear una regla bancaria, quiero aprender el proceso.');
+ const resultPromise=page.waitForResponse(response=>response.url().endsWith('/api/ai-assistant')&&response.request().method()==='POST'&&response.request().postDataJSON()?.message==='Enseñame cómo crear una regla bancaria, quiero aprender el proceso.'&&!response.request().postDataJSON()?.isWarmup,{timeout:90000});
+ await input.press('Enter');
+ const response=await resultPromise;
+ expect(response.status()).toBe(200);
+ const body=await response.json();
+ console.log('LOCAL_EDUCATION_REPLY',body.reply);
+ expect(body.reply).toMatch(/Reglas Bancarias/i);
+ expect(body.reply).toMatch(/borrador|condiciones/i);
+ expect(body.reply).not.toMatch(/El movimiento fue una entrada o una salida/i);
+ await expect(page.getByText(/Cómo crear una regla: Reglas Bancarias/).last()).toBeVisible();
+});
+test('local assistant prepares a reviewable inactive rule from the actual chart',async({page})=>{
+ await login(page);
+ await page.getByRole('button',{name:'Crear Regla',exact:true}).click();
+ const input=page.locator('textarea');
+ await input.fill('Descripción contiene "LOCAL-TEST-PATTERN" y salida a cuenta 6100');
+ await input.press('Enter');
+ await page.getByRole('button',{name:'Guardar Regla'}).click({timeout:60000});
+ await expect(page.getByText('Regla creada como borrador')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Vista previa'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Activar'})).toBeVisible();
+ const apply=page.getByRole('button',{name:'Aplicar',exact:true});
+ await expect(apply).toBeDisabled();
+ const previewPromise=page.waitForResponse(r=>r.url().includes('/api/bank-rules/')&&r.url().endsWith('/apply-preview')&&r.request().method()==='POST');
+ await page.getByRole('button',{name:'Vista previa',exact:true}).click();
+ const preview=await previewPromise;expect(preview.status()).toBe(200);expect((await preview.json()).previewSnapshot).toBeTruthy();
+ await expect(apply).toBeDisabled();
+ const activationPromise=page.waitForResponse(r=>r.url().includes('/api/bank-rules/')&&r.url().endsWith('/activate')&&r.request().method()==='POST');
+ await page.getByRole('button',{name:'Activar',exact:true}).click();
+ const activation=await activationPromise;expect(activation.status()).toBe(200);expect((await activation.json()).rule.isActive).toBe(true);
+ await expect(page.getByRole('button',{name:'Activada',exact:true})).toBeVisible();
+ await expect(apply).toBeDisabled();
+ const refreshedPreview=page.waitForResponse(r=>r.url().includes('/api/bank-rules/')&&r.url().endsWith('/apply-preview')&&r.request().method()==='POST');
+ await page.getByRole('button',{name:'Vista previa',exact:true}).click();
+ const refreshed=await refreshedPreview;expect(refreshed.status()).toBe(200);expect((await refreshed.json()).totalCount).toBe(0);
+ await expect(apply).toBeDisabled();
+});

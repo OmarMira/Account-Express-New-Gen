@@ -184,7 +184,8 @@ describe('AI Config Protection', () => {
       expect(AI_CONFIG.STORAGE_KEYS_SET.has('ai_encrypted_key')).toBe(true);
       expect(AI_CONFIG.STORAGE_KEYS_SET.has('ai_model')).toBe(true);
       expect(AI_CONFIG.STORAGE_KEYS_SET.has('ai_base_url')).toBe(true);
-      expect(AI_CONFIG.STORAGE_KEYS_SET.size).toBe(3);
+      expect(AI_CONFIG.STORAGE_KEYS_SET.has('ai_local_mode')).toBe(true);
+      expect(AI_CONFIG.STORAGE_KEYS_SET.size).toBe(4);
     });
 
     it('filterSensitiveSystemConfig removes all AI storage keys', async () => {
@@ -193,6 +194,7 @@ describe('AI Config Protection', () => {
         { key: 'ai_encrypted_key', value: 'secret' },
         { key: 'ai_model', value: 'gpt-4' },
         { key: 'ai_base_url', value: 'https://url.com' },
+        { key: 'ai_local_mode', value: 'e5-local' },
         { key: 'some_other_key', value: 'keep' },
       ]);
       expect(result).toHaveLength(1);

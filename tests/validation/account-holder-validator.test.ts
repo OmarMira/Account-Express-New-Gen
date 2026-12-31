@@ -4,32 +4,32 @@ import { validateAccountHolder } from '../../src/lib/validation/account-holder-v
 describe('validateAccountHolder', () => {
   describe('BUSINESS entity (default)', () => {
     it('should match perfectly equal names', () => {
-      const result = validateAccountHolder('LQ & OM LLC', 'LQ & OM LLC');
+      const result = validateAccountHolder('SP & AR LLC', 'SP & AR LLC');
       expect(result.matches).toBe(true);
       expect(result.requiresApproval).toBe(false);
     });
 
     it('should match with slight punctuation differences and whitespace variations', () => {
-      const result = validateAccountHolder('LQ&OM LLC', 'LQ & OM LLC');
+      const result = validateAccountHolder('SP & AR LLC', 'SP & AR LLC');
       expect(result.matches).toBe(true);
       expect(result.score).toBeGreaterThanOrEqual(0.85);
       expect(result.requiresApproval).toBe(false);
     });
 
     it('should match when PDF omits business suffix', () => {
-      const result = validateAccountHolder('LQ & OM', 'LQ & OM LLC');
+      const result = validateAccountHolder('SP & AR', 'SP & AR LLC');
       expect(result.matches).toBe(true);
       expect(result.requiresApproval).toBe(false);
     });
 
     it('should match when company name omits business suffix', () => {
-      const result = validateAccountHolder('LQ & OM LLC', 'LQ & OM');
+      const result = validateAccountHolder('SP & AR LLC', 'SP & AR');
       expect(result.matches).toBe(true);
       expect(result.requiresApproval).toBe(false);
     });
 
     it('should require approval for completely different names', () => {
-      const result = validateAccountHolder('ANOTHER COMPANY INC', 'LQ & OM LLC');
+      const result = validateAccountHolder('ANOTHER COMPANY INC', 'SP & AR LLC');
       expect(result.matches).toBe(false);
       expect(result.score).toBeLessThan(0.5);
       expect(result.requiresApproval).toBe(true);
@@ -70,13 +70,13 @@ describe('validateAccountHolder', () => {
 
   describe('edge cases', () => {
     it('should fallback to require approval on empty values', () => {
-      const result = validateAccountHolder('', 'LQ & OM LLC');
+      const result = validateAccountHolder('', 'SP & AR LLC');
       expect(result.matches).toBe(false);
       expect(result.requiresApproval).toBe(true);
     });
 
     it('should return method info in the result', () => {
-      const result = validateAccountHolder('LQ & OM LLC', 'LQ & OM LLC');
+      const result = validateAccountHolder('SP & AR LLC', 'SP & AR LLC');
       expect(result.method).toBeTruthy();
       expect(result.method).not.toBe('none');
     });

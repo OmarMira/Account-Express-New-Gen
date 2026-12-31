@@ -20,7 +20,7 @@ Measured, not asserted (`01-explore.md` §6, §7, §8, §11; `npx vitest run tes
 | BRE-009 divergence — `DIFFERENT_WINNER` | **1** (R-1) | §8.1 / §11.1 |
 | BRE-009 error — `v2ErrorCount` | **1** (`V2_ERROR`, X-1 regex — out of ranking scope) | §11.1 |
 | Additional synthetic matrix (C1–C3) | 2/3 vectors change winner (**RANKING**) | §7 / §11.2 (temp harness removed) |
-| Real-rule fixture (dev tenant `cmsb5l3gu0002c7toxi368y5i`, "LQ & OM LLC") | 2 real active single-condition rules; real overlap 2; ranking vectors 1 | §8.2 — generated via `scripts/bre010-extract.mjs` (option b) |
+| Real-rule fixture (dev tenant `cmsb5l3gu0002c7toxi368y5i`, "SP & AR LLC") | 2 real active single-condition rules; real overlap 2; ranking vectors 1 | §8.2 — generated via `scripts/bre010-extract.mjs` (option b) |
 | Real ranking divergence (analyzed dataset only) | **0 (0.0%)** axis A and axis B `DIFFERENT_WINNER` | §8.2 — `bre012.multiConditionRuleCount=0`, gate A3 resolved for the analyzed dataset |
 
 ### Divergence classes & normalized states (the taxonomy this contract closes)

@@ -3,7 +3,7 @@ import { computeReviewedSnapshot } from '@/lib/services/reviewed-activation-serv
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({
-  context: vi.fn(), role: vi.fn(), entitlement: vi.fn(), find: vi.fn(),
+  postingReview:vi.fn(),context: vi.fn(), role: vi.fn(), entitlement: vi.fn(), find: vi.fn(),
   findMany: vi.fn(), update: vi.fn(), audit: vi.fn(),
   create: vi.fn(), createMany: vi.fn(), upsert: vi.fn(),
   updateMany: vi.fn(), del: vi.fn(), delMany: vi.fn(),
@@ -21,6 +21,11 @@ vi.mock('@/lib/services/apply-all-engine', () => ({
     snapshot: {},
   })),
 }));
+vi.mock('@/lib/services/bank-rule-posting-lock',()=>({lockPostingRules:vi.fn()}));
+vi.mock('@/lib/services/bank-rule-posting-review', async(importOriginal)=>{
+ const actual=await importOriginal<typeof import('@/lib/services/bank-rule-posting-review')>();
+ return {...actual,buildPostingReview:m.postingReview};
+});
 vi.mock('@/lib/services/single-rule-apply.service', () => ({
   executeSingleRuleClassificationApply: vi.fn(async () => ({ actualMatched: 2, acquiredIds: ['t1', 't2'] })),
 }));
@@ -62,6 +67,7 @@ const req = (url: string) => new NextRequest(url, { method: 'POST', body: JSON.s
 const params = Promise.resolve({ id: 'r1' });
 beforeEach(() => {
   vi.resetAllMocks();
+  m.postingReview.mockResolvedValue({snapshot:'a'.repeat(64),blocked:false,rows:[{ruleId:'r1'}]});
   m.context.mockReturnValue({ companyId: 'c1', userId: 'u1' });
   m.role.mockResolvedValue(undefined);
   m.entitlement.mockResolvedValue(undefined);
@@ -108,7 +114,7 @@ const applyReq = (body: unknown) =>
     method: 'POST',
     body: JSON.stringify(body),
   });
-const applyBody = { reviewedTxIds: ['t1', 't2'], period: '2026-01', previewSnapshot: computeReviewedSnapshot('c1', 'r1', '2026-01', [{id:'t1',date:'2026-01-05',description:'x',amount:100},{id:'t2',date:'2026-01-20',description:'y',amount:50}],activeRule) };
+const applyBody = { postingReviewSnapshot:'a'.repeat(64),reviewedTxIds: ['t1', 't2'], period: '2026-01', previewSnapshot: computeReviewedSnapshot('c1', 'r1', '2026-01', [{id:'t1',date:'2026-01-05',description:'x',amount:100},{id:'t2',date:'2026-01-20',description:'y',amount:50}],activeRule) };
 
 describe('reviewed apply refuses a closed fiscal period before writing', () => {
   beforeEach(() => {
@@ -140,6 +146,17 @@ describe('reviewed apply refuses a closed fiscal period before writing', () => {
     expect(vi.mocked(executeSingleRuleClassificationApply)).not.toHaveBeenCalled();
   });
 
+  it('a missing preventive review refuses the apply with a fresh preview and no writes',async()=>{
+    const res=await apply(applyReq({...applyBody,postingReviewSnapshot:undefined}),{params});
+    expect(await res.json()).toMatchObject({appliedCount:0,status:'STALE_PREVIEW',preview:{postingReview:{snapshot:'a'.repeat(64)}}});
+    expect(vi.mocked(executeSingleRuleClassificationApply)).not.toHaveBeenCalled();
+  });
+  it('a blocked account cannot be bypassed even with the same reviewed snapshot',async()=>{
+    m.postingReview.mockResolvedValue({snapshot:'a'.repeat(64),blocked:true,rows:[{ruleId:'r1'}]});
+    const res=await apply(applyReq(applyBody),{params});
+    expect(await res.json()).toMatchObject({appliedCount:0,status:'BLOCKED'});
+    expect(vi.mocked(executeSingleRuleClassificationApply)).not.toHaveBeenCalled();
+  });
   it('an OPEN period still applies exactly as today', async () => {
     const res = await apply(applyReq(applyBody), { params });
 

@@ -1,3 +1,5 @@
+import { deleteUnusedBankRules } from '@/lib/services/bank-rule-deletion';
+import { lockPostingRules } from '@/lib/services/bank-rule-posting-lock';
 import { parseReviewedVariants } from '@/lib/services/bank-movement-variants';
 import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,6 +17,7 @@ import { transactionIntentSchema } from '@/lib/constants/transaction-intent';
 import { hasBankAccountScope } from '@/lib/rule-engine/bank-account-scope';
 import { wildcardExclusionError } from '@/lib/rule-engine/wildcard';
 import { withAutoMatchCounts } from '@/lib/services/rule-draft-preview';
+import { legacyRuleCondition, projectLegacyRuleFields, validateBankRuleDefinition } from '@/lib/services/bank-rule-definition';
 
 
 const bankRuleEntityContextAuditSelect = {
@@ -72,9 +75,10 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
     conditions,
     debitGlAccountId,
     creditGlAccountId,
-    intent,
+    intent,postingMode,
   } = body;
 
+  if(postingMode!==undefined&&postingMode!=='post'&&postingMode!=='classify_only')return NextResponse.json({error:'Invalid posting mode'},{status:400});
   // Find existing rule
   const existing = await db.bankRule.findFirst({ where: { id, companyId } });
   if (!existing) {
@@ -83,7 +87,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
 
   // Scoped drafts cannot use the generic edit/activation path to shed review.
   const scopedWriteFields = ['name', 'conditionType', 'conditionValue', 'transactionDirection',
-    'glAccountId', 'conditions', 'debitGlAccountId', 'creditGlAccountId', 'priority', 'intent'];
+    'glAccountId', 'conditions', 'debitGlAccountId', 'creditGlAccountId', 'priority', 'intent','postingMode'];
   if (hasBankAccountScope(existing.conditions) &&
     !(isActive === false && scopedWriteFields.every(field => body[field] === undefined))) {
     return NextResponse.json({
@@ -273,24 +277,22 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
 
   const updateData: Record<string, unknown> = {};
   if (name !== undefined) updateData.name = String(name).trim();
-  if (conditionType !== undefined) updateData.conditionType = conditionType;
-  if (conditionValue !== undefined) updateData.conditionValue = String(conditionValue).trim();
-
   if (conditions !== undefined) {
     updateData.conditions = conditions;
-    updateData.conditionType = conditions[0].operator;
-    updateData.conditionValue = conditions[0].value;
+    Object.assign(updateData, projectLegacyRuleFields(conditions));
   } else if (conditionType !== undefined || conditionValue !== undefined) {
     const activeType = conditionType !== undefined ? conditionType : existing.conditionType;
-    const activeValue =
-      conditionValue !== undefined ? String(conditionValue).trim() : existing.conditionValue;
-    updateData.conditions = [
-      {
-        field: 'description',
-        operator: activeType,
-        value: activeValue,
-      },
-    ];
+    const activeValue = conditionValue !== undefined ? String(conditionValue).trim() : existing.conditionValue;
+    if (activeType !== existing.conditionType || activeValue !== existing.conditionValue) {
+      if (Array.isArray(existing.conditions) && existing.conditions.length > 1) {
+        return NextResponse.json({error:'Provide the complete conditions to edit a composite rule.',code:'COMPLETE_RULE_CONDITIONS_REQUIRED'},{status:409});
+      }
+      try {
+        const complete = [legacyRuleCondition(activeType, activeValue)];
+        updateData.conditions = complete;
+        Object.assign(updateData, projectLegacyRuleFields(complete));
+      } catch(error) { return NextResponse.json({error:error instanceof Error?error.message:'Invalid rule conditions'},{status:400}); }
+    }
   }
 
   if (transactionDirection !== undefined) updateData.transactionDirection = transactionDirection;
@@ -298,6 +300,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
   if (debitGlAccountId !== undefined) updateData.debitGlAccountId = debitGlAccountId;
   if (creditGlAccountId !== undefined) updateData.creditGlAccountId = creditGlAccountId;
   if (hasIntent) updateData.intent = parsedIntent;
+  if(postingMode!==undefined)updateData.postingMode=postingMode;
 
   const finalDirection =
     transactionDirection !== undefined ? transactionDirection : existing.transactionDirection;
@@ -340,7 +343,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
   }
 
   const finalIsActive = isActive !== undefined ? Boolean(isActive) : existing.isActive;
-  if (glAccountId === undefined && (bifurcatedChanged || finalDebit || finalCredit)) {
+  if (glAccountId === undefined && (bifurcatedChanged || (transactionDirection !== undefined && transactionDirection !== existing.transactionDirection && (finalDebit || finalCredit)))) {
     if (finalDirection === 'debit') {
       updateData.glAccountId = finalDebit;
     } else if (finalDirection === 'credit') {
@@ -353,6 +356,18 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
     updateData.glAccountId !== undefined
       ? (updateData.glAccountId as string | null)
       : existing.glAccountId;
+
+  if (finalIsActive || Object.hasOwn(updateData,'conditions')) {
+    try {
+      validateBankRuleDefinition({
+        id:existing.id,
+        conditions:Object.hasOwn(updateData,'conditions') ? updateData.conditions : existing.conditions,
+        conditionType:Object.hasOwn(updateData,'conditionType') ? updateData.conditionType as string|null : existing.conditionType,
+        conditionValue:Object.hasOwn(updateData,'conditionValue') ? updateData.conditionValue as string|null : existing.conditionValue,
+        transactionDirection:finalDirection,priority:existing.priority,isActive:finalIsActive,
+      });
+    }catch(error){return NextResponse.json({error:error instanceof Error?error.message:'Invalid rule definition',code:'RULE_DEFINITION_REVIEW_REQUIRED'},{status:409});}
+  }
 
   // Validate effective persisted state:
   // - If the rule will be active, enforce complete GL destinations + direction compatibility.
@@ -414,7 +429,7 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
   // ─── Manual edit detection ────────────────────────────────────────
   // Any field change besides isActive flips isManuallyEdited=true
   const nonIsActiveFields = ['name', 'conditionType', 'conditionValue', 'transactionDirection',
-    'glAccountId', 'conditions', 'debitGlAccountId', 'creditGlAccountId', 'priority', 'intent'];
+    'glAccountId', 'conditions', 'debitGlAccountId', 'creditGlAccountId', 'priority', 'intent','postingMode'];
   const hasNonIsActiveChange = nonIsActiveFields.some((f) => {
     if (!Object.prototype.hasOwnProperty.call(body, f)) return false;
 
@@ -426,7 +441,11 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
   }
   // ──────────────────────────────────────────────────────────────────
 
-  const rule = await db.bankRule.update({
+  // A posted movement must retain its original rule-account contract.
+  // Activation status and descriptive intent metadata remain independent.
+  const accountingFields=['conditionType','conditionValue','conditions','transactionDirection','glAccountId','debitGlAccountId','creditGlAccountId','postingMode'];
+  const accountingFieldsSupplied=accountingFields.some(field=>Object.hasOwn(updateData,field));
+  const writeRule=(client:Pick<typeof db,'bankRule'>)=>client.bankRule.update({
     where: { id },
     data: updateData,
     include: {
@@ -448,6 +467,18 @@ export const PUT = apiHandler(async (request: NextRequest, context: RouteContext
     },
   });
 
+  const rule=accountingFieldsSupplied?await db.$transaction(async tx=>{
+    await lockPostingRules(tx,companyId,[id]);
+    const current=await tx.bankRule.findFirstOrThrow({where:{id,companyId}});
+    const accountingChange=accountingFields.some(field=>Object.hasOwn(updateData,field)&&JSON.stringify(updateData[field])!==JSON.stringify((current as Record<string,unknown>)[field]));
+    if(accountingChange){
+      const used=await tx.bankTransaction.count({where:{matchedRuleId:id,statement:{companyId,bankAccount:{companyId}},journalEntry:{status:{not:'void'}}}});
+      if(used>0)return null;
+    }
+    return writeRule(tx as unknown as typeof db);
+  }):await writeRule(db);
+  if(!rule)return NextResponse.json({error:'This rule already generated draft or posted entries. Deactivate it and create a new rule for future movements.',code:'RULE_ALREADY_POSTED'},{status:409});
+
   const [withCounts] = await withAutoMatchCounts(companyId, [rule]);
   return NextResponse.json(withCounts);
 });
@@ -465,45 +496,7 @@ export const DELETE = apiHandler(async (request: NextRequest, context: RouteCont
   await requireModuleEntitlement('banking');
   const { id } = await context.params;
 
-  const existing = await db.bankRule.findFirst({ where: { id, companyId } });
-  if (!existing) {
-    return NextResponse.json({ error: 'Rule not found' }, { status: 404 });
-  }
-
-  const where = { matchedRuleId: id, statement: { companyId } } as const;
-  const [matchedTransactionCount, affectedTransactions] = await Promise.all([
-    db.bankTransaction.count({ where }),
-    db.bankTransaction.findMany({
-      where,
-      select: { id: true },
-      orderBy: [{ date: 'asc' }, { id: 'asc' }],
-      take: 500,
-    }),
-  ]);
-
-  await db.$transaction(async (tx) => {
-    await createAuditLogWithRetry(
-      {
-        companyId,
-        userId,
-        action: 'RULE_DELETED',
-        entity: 'BankRule',
-        entityId: id,
-        details: JSON.stringify({
-          ruleId: id,
-          ruleName: existing.name,
-          matchedTransactionCount,
-          transactionIds: affectedTransactions.map((t) => t.id),
-          transactionIdsTruncated: matchedTransactionCount > affectedTransactions.length,
-          provenanceNote:
-            'Historical classification retained on the transactions; BankTransaction.matchedRuleId is nulled by the FK (ON DELETE SET NULL).',
-        }),
-      },
-      tx as any,
-    );
-
-    await tx.bankRule.delete({ where: { id } });
-  });
+  await deleteUnusedBankRules(companyId,userId,[id]);
 
   return NextResponse.json({ success: true });
 });

@@ -518,6 +518,153 @@ const en = {
       'A bank account was detected in the statement. Please confirm and link it to a GL account before importing.',
   },
   bankRules: {
+    postingReview: {
+      ruleMode: "Rule action",
+      movement_breakdown_required: "Verify the breakdown before generating a journal entry.",
+      classifyOnly: "Classify only (no journal entry)",
+      createEntry: "Generate journal entry",
+      previewSelected: "Review selected rules",
+      drafts: "Draft journal entries awaiting posting",
+      reconciliationPending: "The application was saved. Reconciliation is still pending.",
+      importPending: "Matching rules await confirmation. Their postings were not generated automatically.",
+      blocked: "Posting is blocked: review these rules.",
+      ready: "Preview of the proposed postings.",
+      description: "Review the movements, rules, and assigned accounts before confirming. Nothing will post without your confirmation.",
+      reviewRule: "Review rule",
+      viewUsedRule: "View previously used rule",
+      historicalLocked: "This rule has previous postings. Existing journal entries are not changed.",
+      movements: "View movements and amounts",
+      rule_not_postable: "The rule is inactive or classification-only.",
+      fiscal_period_locked: "The movement belongs to a closed fiscal period. It cannot be posted.",
+      bank_counterparty_same: "The counterparty account matches the bank account; this is not a valid posting.",
+      already_assigned: "The movement is already assigned and cannot be posted again.",
+      preview: "Review before posting",
+    },
+    audit: {
+      all: 'Recheck all',
+      selected: 'Recheck ({count})',
+      title: "Recheck rules",
+      description: "Review which rules are supported and what still needs attention. Nothing is posted from this window.",
+      error: "The recheck could not be completed.",
+      retry: "Retry",
+      loading: "Checking rules and previous answers\u2026",
+      risk: "Risk detected",
+      review: "Needs review",
+      checks_passed: "Checks passed",
+      empty: "No rules to recheck.",
+      active: "Active",
+      inactive: "Inactive",
+      incoming: "Matching inflows",
+      outgoing: "Matching outflows",
+      assigned: "Already assigned",
+      debit: "Outflow",
+      credit: "Inflow",
+      any: "Inflow or outflow",
+      intent: "Recorded purpose",
+      invalid_conditions: "Invalid conditions or direction.",
+      invalid_account_or_direction: "Missing, inactive, or incompatible ledger account.",
+      invalid_bank_scope: "Invalid source bank account.",
+      intent_direction: "Recorded intent contradicts the direction.",
+      assigned_mismatch: "Assigned movements no longer match the current rule or account.",
+      overlap: "Overlaps other active rules with a different destination.",
+      no_matches: "No historical movements match.",
+      missing_intent: "The transaction purpose is not yet saved in the rule. Review the available evidence.",
+      already_posted: "Entries already generated",
+      already_posted_explanation: "Rules with draft or posted entries are shown locked. Historical postings are not reanalyzed for modification.",
+      workflow_ready: "Supported accounts",
+      workflow_action: "Action required",
+      workflow_manual: "Manual review",
+      workflow_protected: "With entries",
+      workflow_protected_detail: "This rule already has {count} movements with journal entries. It cannot be changed here.",
+      workflow_reason: "Why this status applies",
+      workflow_reanalyze: "Reanalyze rule",
+      workflow_edit_answer: "Correct the previous answer that does not describe the movement. Then save and reanalyze.",
+      workflow_edit_rule: "Correct rule",
+      workflow_manual_split: "The purpose is identified, but one rule cannot divide a payment across multiple accounts. Review the movements when you have the breakdown; journal entries must be handled separately. No further question is pending.",
+      workflow_manual_reason: "The system cannot verify the account with the available evidence. Review the reason and saved answers before changing the rule.",
+      workflow_saved_ready: "Answer saved. The account is supported.",
+      workflow_saved_action: "Answer saved. An action remains; review this rule.",
+      workflow_saved_manual: "Answer saved. This rule moved to manual review; nothing was posted.",
+      workflow_saved_protected: "Answer saved. Existing entries were detected and this rule is protected.",
+      workflow_refreshed_ready: "Reanalysis complete. The account is supported.",
+      workflow_refreshed_action: "Reanalysis complete. An action remains.",
+      workflow_refreshed_manual: "Reanalysis complete. Manual review is still needed; do not answer again.",
+      workflow_refreshed_protected: "Reanalysis complete. This rule has protected entries.",
+      workflow_matched_movements: "View matching movements",
+      workflow_open_journal: "Open Journal (manual entry)",
+      technical_title: "Technical checks",
+      intent_pending: "Purpose not saved",
+      recovered_rent_receipt: "Rental receipt",
+      recovered_customer_receipt: "Customer receipt",
+      intent_recovery_available: "Recover {count} intents from already confirmed evidence without asking again.",
+      intent_recovery_prepare: "Review recovered intents",
+      intent_recovery_title: "Confirm recovered intents only",
+      intent_recovery_explanation: "Only structured intent metadata is saved. Accounts, rule status and movements are not changed; posting blocks remain in effect.",
+      intent_recovery_unknown: "Purpose not demonstrated",
+      intent_recovery_review_remains: "Posting still requires review",
+      intent_recovery_confirm: "Save {count} intents",
+      intent_recovery_saved: "Saved {count} intents without changing accounts or movements.",
+      intent_recovery_stale: "Evidence changed. Review the updated proposal; nothing was saved.",
+      intent_recovery_error: "Could not consolidate the intent. No accounting changes are applied.",
+      intent_recovery_candidate: "Recovered intent, not yet saved",
+      intent_recovery_reason_historical_locked: "The rule already generated entries.",
+      intent_recovery_reason_existing_intent: "The intent is already recorded.",
+      intent_recovery_reason_missing_confirmed_intent: "There is not enough evidence to propose an intent.",
+      intent_recovery_reason_incompatible_rule: "The rule has an unresolved incompatibility.",
+      intent_pending_explanation: "The purpose explains what the transaction was for (for example, rent or a loan installment). If it is not yet saved, the account may still be supported by evidence.",
+      intent_pending_supported_detail: "The account has historical support. Only the confirmed purpose remains to be saved; there is no need to ask again.",
+      economic_title: "Economic validation (separate from technical checks)",
+      economic_supported: "Account supported by evidence",
+      economic_conflict: "Account conflicts with evidence",
+      economic_review: "Account needs review",
+      economic_unverified: "Whether the account correctly represents the transaction still needs to be checked.",
+      economic_reason_exact_account: "Historical clarification matches the chart account; this does not certify a journal entry.",
+      economic_reason_compatible_branch: "The account family is compatible; the specific account still needs verification.",
+      economic_reason_account_mismatch: "The evidence points to another account or account family.",
+      economic_reason_intent_mismatch: "The recorded intent contradicts the direction or account family.",
+      economic_reason_scope_mismatch: "The subaccount could not be linked to the same counterparty.",
+      economic_reason_split_required: "The transaction contains distinct components; an amount breakdown is required.",
+      economic_reason_missing_purpose: "No clarification is linked to these movements.",
+      economic_reason_incomplete_history: "Exact clarification is unavailable for some matching groups.",
+      economic_reason_conflicting_evidence: "The evidence does not support a unique conclusion without resolving differences.",
+      economic_reason_account_not_resolved: "The recovered evidence did not establish a specific account.",
+      economic_reason_intent_only: "The recorded intent alone does not establish the specific account.",
+      economic_reason_owner_disposition: "Determine whether the money is a permanent withdrawal or repayable amount.",
+      economic_reason_financing_breakdown: "Financing is supported by evidence; distinguish principal, interest and other charges before confirming the full allocation.",
+      economic_reason_recognition_basis: "Check whether the receipt settles an existing balance, is an advance, or recognizes income.",
+      missing_evidence: "No linked historical evidence was found.",
+      relationships: "Recorded relationship",
+      history: "Previous clarifications for exact movements",
+      clarify: "Only if confirmation is missing",
+      question: "For this {direction} recorded in {account}, what specific obligation, income or purpose does it represent?",
+      no_account: "an unassigned account",
+      view_detail: "View details",
+      hide_detail: "Hide details",
+      correction_edit: "Edit answer",
+      correction_answer: "Corrected answer",
+      correction_previous: "View previous answers",
+      correction_explanation: "Enter the specific fact and press Enter or Save and reanalyze. The previous answer is retained; accounts, rules and transactions are not changed.",
+      correction_save: "Save and reanalyze",
+      correction_saved: "Answer saved. This rule was reanalyzed without changing accounts or transactions.",
+      correction_saved_pending: "Answer saved. The analysis could not be refreshed; reanalyze this rule.",
+      correction_retry: "Reanalyze this rule",
+      correction_error: "The correction could not be confirmed. Review its result before retrying.",
+      correction_evidence_unavailable: "Answer saved: the breakdown is unavailable. The rule remains pending that evidence; nothing was posted.",
+      correction_breakdown_recorded: "Answer recorded. The breakdown is still needed to verify the account; update the answer when supporting evidence is available. No need to answer again.",
+      correction_evidence_hint: "If you do not have the breakdown, answer No. You can edit the answer when it becomes available.",
+      correction_incomplete: "Describe the specific fact, not just yes or no.",
+      correction_stale: "The answer or transactions changed. Reanalyze before correcting.",
+      correction_unchanged: "The answer did not change.",
+      correction_followup_title: "Additional fact to confirm",
+      correction_followup_answer: "Answer",
+      movements_label: "transactions",
+      followup_owner_disposition: "Was this a permanent owner withdrawal or an advance the owners must repay to the company? State who must repay it, if applicable.",
+      followup_missing_purpose: "What were these transactions for? Explain what the company paid or received.",
+      followup_recognition_basis: "Was this receipt income for services already provided, an advance for future services, or settlement of a previously recorded receivable balance?",
+      followup_financing_breakdown: "Do you have a verifiable breakdown of principal, interest and other charges for each installment? Give the amounts or supporting document.",
+      followup_split_required: "What distinct purposes make up these transactions and what amount belongs to each? Provide a verifiable breakdown.",
+      correction_refreshed: "Rule refreshed using saved evidence. No new answer was saved during this reanalysis.",
+    },
     scopedEditHint: 'You can activate or deactivate this rule here. To change its scope, conditions or account, prepare a rule from Analyze statement.',
     title: 'Bank Rules',
     processing: {
@@ -794,7 +941,8 @@ const en = {
     editRuleDesc: 'Modify this bank rule.',
     ruleNamePlaceholder: 'e.g., Rent Payment',
     deleteWarning: 'This will permanently delete the rule',
-    deleteWarning2: ' Matched transactions will be unlinked.',
+    deleteWarning2: ' Only unused rules can be deleted. Deactivate previously used rules to preserve their history.',
+    historyProtected: 'No rules were deleted: accounting history exists ({count} currently linked movements). Deactivate used rules instead.',
     duplicateRuleError: 'A rule with identical conditions and direction already exists.',
     bulkActivate: "Activate ({count})",
     bulkDeactivate: "Deactivate ({count})",
@@ -1190,16 +1338,16 @@ const en = {
     wrongPassword: 'Current password is incorrect.',
     userProfile: 'User Profile',
     userProfileTooltip: 'Personal data and your login password',
-    companyDataTooltip: 'Your company legal and tax information',
+    companyDataTooltip: "Company legal and tax data and date preferences",
     userManagementTooltip: 'Create and manage team accounts',
     rolesPermissionsTooltip: 'Permissions and access level for each user',
     modulesTabTooltip: 'Enable or disable system features',
-    entityManagementTooltip: 'Vendors, customers and other entities',
+    entityManagementTooltip: "Known entities, saved relationships and groups awaiting identification",
     knowledgeEngineTooltip: 'Automatic learning of your accounting',
     fiscalPeriodsTabTooltip: 'Fiscal years and accounting periods',
     systemBackupTooltip: 'Backups and restore',
     diagnosticsTabTooltip: 'System health and status',
-    aiConfigTabTooltip: 'AI assistant configuration',
+    aiConfigTabTooltip: "Select, verify and activate available local AI or an external provider",
     memberCount: 'Members',
     accountCount: 'GL Accounts',
     periodCount: 'Fiscal Periods',
@@ -2048,6 +2196,7 @@ const en = {
     occurrences: 'occurrences',
     directionCredit: 'Income Only (Credit)',
     directionDebit: 'Expense Only (Debit)',
+    mixedDirectionSelect: 'There are incoming and outgoing movements, or direction is unknown. Review them separately before creating a rule.',
     directionMixed: 'Mixed (Requires review)',
     question: 'Who or what is "{entity}" for your business?',
     questionContext: 'We previously identified "{entity}" as a {role}. Has this changed?',
@@ -2476,6 +2625,14 @@ const en = {
       }
     },
     "imports": {
+      "authorityConflict": {
+        "title": "Classification conflict",
+        "body": "Review alternatives when a rule and another suggestion disagree. Choosing a rule first reviews transactions and accounts; execution requires confirmation and no blocking issues."
+      },
+      "deferredRules": {
+        "title": "Rules awaiting review after import",
+        "body": "The statement was imported, but matching transactions requiring posting were left pending. Open the rule and confirm a current preview before posting. The transaction is retained."
+      },
       "heading": {
         "title": "Import statements",
         "body": "Select bank files to detect account, format and transactions. Import requires the appropriate action."
@@ -2498,7 +2655,7 @@ const en = {
       },
       "run": {
         "title": "Import",
-        "body": "Starts processing selected files and validations before recording transactions."
+        "body": "Processes selected files, validates format, dates and duplicates, and records accepted transactions. A rule proposing posting awaits review before entries can be created."
       },
       "history": {
         "title": "Import history",
@@ -2550,7 +2707,7 @@ const en = {
       },
       "result": {
         "title": "Import result",
-        "body": "Summarizes processed files and recorded or pending transactions."
+        "body": "Summarizes processed files, recorded transactions and pending items. Rules proposing posting may be deferred: review them before authorizing posting."
       },
       "review": {
         "title": "Review unclassified",
@@ -2604,7 +2761,7 @@ const en = {
       },
       "auto": {
         "title": "Auto reconcile",
-        "body": "Opens confirmation of available matches; does not create new rules."
+        "body": "Review available matches. Only eligible existing entries may be linked; an entry already linked to another transaction is not reused. Rules creating journal entries require the same preview and confirmation. Classify only neither reconciles nor posts."
       },
       "classified": {
         "title": "Classified",
@@ -2955,6 +3112,22 @@ const en = {
       }
     },
     "settings": {
+      "entityMemory": {
+        "title": "Save confirmed relationship",
+        "body": "Confirms the entered meaning or relationship for this entity in the active company. It does not change accounts or execute rules. Cancel if the information is incorrect."
+      },
+      "entityLookup": {
+        "title": "Find business identity",
+        "body": "Checks saved information first. If needed, searches only the commercial name in a public source, not amounts or bank descriptions. Confirm the match and relationship."
+      },
+      "pendingEntities": {
+        "title": "Pending entities",
+        "body": "Shows groups not yet identified or without a confirmed relationship. Group count differs from transaction count. Review each case without automatically changing its rules."
+      },
+      "localAI": {
+        "title": "Experimental local AI",
+        "body": "E5 runs on this computer when available. It needs no API key or external provider quota. Loading may take time or some questions may remain unresolved; always review its proposals."
+      },
       "heading": {
         "title": "Settings",
         "body": "Manage profile, company, users, permissions, fiscal periods, backups and available tools. Help does not change settings."
@@ -3013,7 +3186,7 @@ const en = {
       },
       "dateFormat": {
         "title": "Date format",
-        "body": "Selects how company dates are displayed; does not change the stored accounting date."
+        "body": "Choose month/day/year, day/month/year or ISO for the active company. It changes presentation, not accounting dates, valid filters or balances. Ambiguous statement dates require separate format confirmation."
       },
       "companies": {
         "title": "Registered companies",
@@ -3117,11 +3290,11 @@ const en = {
       },
       "provider": {
         "title": "AI provider",
-        "body": "Provider to configure. Terms and limits depend on the provider."
+        "body": "Choose an external provider or the E5 local option if available on this computer. External providers have their own keys, permissions and quotas. Local E5 is experimental and needs no API key."
       },
       "model": {
         "title": "Model",
-        "body": "Selected model identifier, subject to availability and quota."
+        "body": "For external providers select a model your account can access. Local E5 uses the installed model, not an API key or remote model."
       },
       "key": {
         "title": "API key",
@@ -3133,11 +3306,11 @@ const en = {
       },
       "verify": {
         "title": "Verify connection",
-        "body": "Checks credentials and provider access; may make a request to the provider."
+        "body": "Checks that the configured AI can respond. External providers may consume quota; local E5 checks the installed model without asking for an API key. Verification does not activate the configuration."
       },
       "activateAI": {
         "title": "Save and activate AI",
-        "body": "Requests saving and activating the selected configuration."
+        "body": "Activates the verified configuration. If provider, model or key changes, verify again. AI is optional: manual operations and accounting safeguards remain available."
       },
       "connectAI": {
         "title": "Connect provider",
@@ -3145,7 +3318,7 @@ const en = {
       },
       "entity": {
         "title": "Entities",
-        "body": "Manages saved entity information; not equivalent to posting transactions."
+        "body": "Manages known people and businesses, confirmed relationships and company memories. Identifying an entity does not assign an account or post transactions."
       },
       "newEntity": {
         "title": "New entity",
@@ -3204,12 +3377,15 @@ const en = {
     },
     "structure": {
       "summary": {"title":"Structure overview","body":"Presents the same confirmed data as the diagram without inferring additional relationships."},
-      "summaryCounts": {"title":"Entities and categories","body":"Counts unique entities and populated categories; an entity may belong to more than one group."},
+      "summaryCounts": {
+        "title": "Entities and categories",
+        "body": "Counts unique entities and categories with confirmed data, including company-specific categories. One entity may belong to several groups: do not add group counts to get the total."
+      },
       "summaryGroup": {"title":"Category details","body":"Shows the count and names of entities recorded under this relationship. Groups are not necessarily exclusive."},
       "summaryGuide": {"title":"How to read the diagram","body":"Explains the meaning of cards and branches. It does not show ownership percentages or money movements."},
       "heading": {
         "title": "Company structure",
-        "body": "Represents the active company and known entities grouped by recorded relationship."
+        "body": "Shows known people and businesses from confirmed entities and relationships of the active company. Counts use that same information, not assumptions or fixed roles."
       },
       "company": {
         "title": "Active company",
@@ -3229,17 +3405,30 @@ const en = {
       }
     },
     "assistant": {
+      "ruleWorkflow": {
+        "title": "How to create a bank rule: Bank Rules",
+        "body": "Open the AI Assistant and choose Create Rule, or open Bank Rules to review a transaction. Understanding and saving its purpose does not post anything.",
+        "unavailable": "Creating bank rules is not enabled for this company. Review its modules and permissions."
+      },
+      "processing": {
+        "title": "Analyzing",
+        "body": "The animated brain shows an active query. It disappears when processing finishes; it does not mean information was saved or a transaction posted."
+      },
+      "activeEngine": {
+        "title": "Connected AI",
+        "body": "Shows the active provider and model. The greeting is independent of the model name. A local model uses no external provider quota; it is experimental and may not resolve every query."
+      },
       "heading": {
         "title": "AI assistant",
-        "body": "Allows consulting the assistant and preparing rules. F1 is local help and does not make AI requests."
+        "body": "Ask about the active company or prepare a rule. The active AI is shown at the top. Review its answers; chatting does not create entries. F1 is local help without AI."
       },
       "chat": {
         "title": "Chat",
-        "body": "Opens the assistant conversation for the active company."
+        "body": "Ask in natural language about the active company, such as rules, transactions, accounts and entities. The assistant uses enabled tools and may ask for clarification or fail to resolve a query."
       },
       "rule": {
         "title": "Create rule",
-        "body": "Opens conversational rule preparation. It does not activate or apply a rule by itself."
+        "body": "Prepare a draft through conversation. With local AI, provide exact text, matching criterion, direction and an existing account if the proposal needs clarification. Review the result; it neither activates nor applies rules automatically."
       },
       "message": {
         "title": "Write message",
@@ -3259,7 +3448,7 @@ const en = {
       },
       "memory": {
         "title": "Memory proposal",
-        "body": "Proposed information to record in memory; review before confirmation."
+        "body": "Shows information proposed for this company's memory. Review it before saving; remembering does not create an account, activate a rule or post transactions."
       },
       "saveMemory": {
         "title": "Save memory",
@@ -3271,15 +3460,15 @@ const en = {
       },
       "saveRule": {
         "title": "Save rule",
-        "body": "Saves the prepared rule; activation and historical application are separate decisions."
+        "body": "Saves the reviewed draft without activating it or applying it to history by that action alone. Check conditions, direction, accounts and purpose."
       },
       "activate": {
         "title": "Activate rule",
-        "body": "Requests activating the rule for new matches; does not apply to history by itself."
+        "body": "Activates the reviewed rule for future matches. It does not apply historical transactions or create journals. Request a new real preview before historical application."
       },
       "apply": {
         "title": "Apply to history",
-        "body": "Requests applying to the reviewed period and transactions, subject to system checks."
+        "body": "Choose the period and verify exact transactions, amounts and accounts. Apply is disabled if there are no transactions, sufficient evidence or a valid preview. Only valid confirmation authorizes posting."
       },
       "period": {
         "title": "Reviewed period",
@@ -4059,9 +4248,53 @@ const en = {
       }
     },
     "rules": {
+      "correctClarification": {
+        "title": "Correct a clarification",
+        "body": "Use Edit or Answer to correct or provide the missing fact. Enter saves and reanalyzes; an identical reply only reanalyzes. Confirmed rule history and scope are retained. Accounts and journal entries remain unchanged."
+      },
+      "subaccountCreate": {
+        "title": "Create subaccount",
+        "body": "Review the code, name and parent account. Confirming creates the subaccount in the chart where applicable, but does not apply rules or record transactions."
+      },
+      "subaccountParent": {
+        "title": "Parent account",
+        "body": "Choose the correct chart-of-accounts level. The highlighted account is the new subaccount's parent; do not confuse a related account with the selected parent."
+      },
+      "subaccountChoice": {
+        "title": "Choose subaccount",
+        "body": "Review the existing account code, name and tree level. Choosing an account does not post or create a rule."
+      },
+      "postingMovements": {
+        "title": "View transactions and amounts",
+        "body": "Expands the exact transactions in this proposal. Compare amounts, dates and direction before confirming. Viewing details changes nothing."
+      },
+      "reviewRule": {
+        "title": "Review rule",
+        "body": "Opens the indicated rule to review its account and conditions. If it has generated entries, its protected contract is read-only. The link does not change or execute anything."
+      },
+      "postingReview": {
+        "title": "Review before posting",
+        "body": "Review the exact transactions, accounts, amounts and blocking reasons. If the selection or evidence changes, request another preview. Classify only creates no entry; posting requires confirmation."
+      },
+      "saveConcepts": {
+        "title": "Save purposes",
+        "body": "Confirms only the displayed purpose of each rule. It does not change accounts, transactions, statuses or entries. Posting remains blocked until outstanding checks are resolved."
+      },
+      "recoverConcepts": {
+        "title": "Review recovered purposes",
+        "body": "Displays only previously confirmed purposes linked to the selected rules. Opening the preview saves nothing. A recovered purpose does not mean the account is ready to post."
+      },
+      "auditResult": {
+        "title": "Reanalysis result",
+        "body": "Green: account supported by evidence. Amber: decisive information still missing. Red: confirmed conflict. Blue: unsaved purpose or rule with protected entries. One label combines both statuses; choose View details to read the reasons."
+      },
+      "audit": {
+        "title": "Reanalyze rules",
+        "body": "Checks selected rules, or all rules if none are selected, against system data: history, conditions, direction, accounts and matches. It does not call AI or change records."
+      },
       "heading": {
         "title": "Bank Rules",
-        "body": "Manage criteria that recognize transactions and propose or assign ledger accounts. A rule is not a journal entry."
+        "body": "Manage rules that recognize transactions and propose accounts. Review their conditions and purpose before posting; a rule is not a journal entry."
       },
       "description": {
         "title": "Purpose of this screen",
@@ -4073,7 +4306,7 @@ const en = {
       },
       "apply": {
         "title": "Apply all",
-        "body": "Reviews matches from active rules. Preview and confirmation determine the scope before changes are applied."
+        "body": "Select the rules to review and verify transactions and accounts before confirming. Conflicts or insufficient evidence block posting. Classify-only mode creates no journal entries."
       },
       "create": {
         "title": "New rule",
@@ -4089,7 +4322,7 @@ const en = {
       },
       "bulkActivate": {
         "title": "Activate selected",
-        "body": "Prepares activation of selected inactive rules. It does not apply historical transactions by itself."
+        "body": "Enables selected rules for future matches after confirmation; it neither applies prior transactions nor bypasses posting review."
       },
       "bulkDeactivate": {
         "title": "Deactivate selected",
@@ -4113,7 +4346,7 @@ const en = {
       },
       "condition": {
         "title": "Rule condition",
-        "body": "Configured criterion used to recognize transactions, such as text, direction or amount. It is distinct from the destination account."
+        "body": "The rule matches transactions satisfying all configured conditions, including direction and the selected source bank account, if any. A match does not authorize posting."
       },
       "account": {
         "title": "Destination account",
@@ -4121,7 +4354,7 @@ const en = {
       },
       "status": {
         "title": "Rule status",
-        "body": "Active: can participate in evaluation. Inactive: remains saved but does not participate while disabled."
+        "body": "Active: may participate in matching. Inactive: remains saved without participating. Activation does not post entries, and previously used rules retain their history."
       },
       "matches": {
         "title": "Auto-matches",
@@ -4133,11 +4366,11 @@ const en = {
       },
       "edit": {
         "title": "Edit rule",
-        "body": "Opens this rule for review of editable values. Nothing changes until saving is confirmed."
+        "body": "Review editable details of an unused rule. A rule with non-void entries has a protected accounting contract. Opening the editor saves nothing."
       },
       "delete": {
         "title": "Delete rule",
-        "body": "Requests confirmation to remove the rule. This is not the same as reversing posted journal entries or transactions."
+        "body": "An unused rule may be deleted after confirmation. A previously used rule retains its traceability: deactivate it to prevent future use. Deleting does not reverse journal entries."
       },
       "empty": {
         "title": "No rules",
@@ -4161,7 +4394,7 @@ const en = {
       },
       "undo": {
         "title": "Undo application",
-        "body": "Requests confirmation to reverse an application when its transactions permit it. Reconciled transactions are protected."
+        "body": "Returns only eligible transactions from that application to pending. Original journal entries remain as voided. A reconciliation, closed period, or subsequent change prevents automatic reversal."
       },
       "conflicts": {
         "title": "Rule conflicts",
@@ -4216,12 +4449,12 @@ const en = {
         "body": "Transactions grouped by recognized entity. Review them together or separately when their purposes differ."
       },
       "relation": {
-        "title": "Relationship to company",
-        "body": "Allows clarification of the entity's relationship to the company without assuming its accounting meaning."
+        "title": "Identity and relationship",
+        "body": "First confirm who the person or business is and its relationship to your company. Public business lookup sends only the commercial name. Identity is not the transaction purpose or account."
       },
       "suggestAccount": {
         "title": "Suggest accounts",
-        "body": "Requests account guidance from reviewed information. It does not confirm an assignment by itself."
+        "body": "Uses selected transactions, direction, relationships, confirmed history and the chart of accounts. Review the proposal; only decisive missing information should require clarification. Suggestions do not post."
       },
       "selectGroupMovements": {
         "title": "Select group",
@@ -4237,7 +4470,7 @@ const en = {
       },
       "suggestRule": {
         "title": "Suggest rule",
-        "body": "Prepares a proposal from selected transactions. It does not automatically execute a rule."
+        "body": "Prepares a rule for selected transactions sharing a purpose and account. Review matches and exclusions; saving, activating and posting are separate actions."
       },
       "transaction": {
         "title": "Statement transaction",
@@ -4245,7 +4478,7 @@ const en = {
       },
       "assign": {
         "title": "Assign account",
-        "body": "Selects or prepares the account for this transaction in the review flow. Viewing this button does not save or post."
+        "body": "Saves or prepares the selected account according to the review flow. An assigned account is not a posted entry. Review the purpose and direction before creating a rule."
       },
       "form": {
         "title": "Rule form",
@@ -4273,23 +4506,23 @@ const en = {
       },
       "priority": {
         "title": "Priority",
-        "body": "Value used by the engine along with specificity and match quality to order rules."
+        "body": "Orders proposals for review. If several rules match, the system reports a conflict; priority does not silently choose a winner."
       },
       "preview": {
         "title": "Preview",
-        "body": "Shows the expected result of criteria before saving or applying. It does not create entries by itself."
+        "body": "Shows the matches for all conditions. Historical preview makes no changes. After activation, request a new preview; Apply is disabled when there are no eligible transactions or review is blocked."
       },
       "save": {
         "title": "Save rule",
-        "body": "Confirms configured rule changes. It does not automatically apply all historical transactions."
+        "body": "Saves conditions, direction and account, plus the confirmed purpose when available. A proposed rule is saved inactive; selecting activation requires confirmation. Saving does not apply history; prior entries are protected."
       },
       "cancel": {
         "title": "Cancel",
         "body": "Closes the operation without confirming pending changes."
       },
       "confirmation": {
-        "title": "Confirmation",
-        "body": "Shows scope and consequences. The operation does not execute until confirmed outside help mode."
+        "title": "Confirm posting",
+        "body": "The preview lists the transactions and accounts to be used. If blocked, review the indicated rule and check again. Canceling posts nothing; confirming requires a current preview."
       }
     }
   },
@@ -4472,19 +4705,19 @@ const en = {
   },
   sidebar: {
     logoTooltip: "View of the company's accounting flow",
-    dashboard: "Main dashboard with the company's accounting flow",
-    financialDashboard: 'Bank movements and balances, filtered by account and year',
-    accounts: 'Company chart of accounts',
-    journal: 'Register of movements and journal entries',
-    banks: 'Connected bank accounts and their balances',
-    bankRules: 'Automatic rules to categorize bank transactions',
-    reconciliation: 'Reconciliation between bank transactions and accounting entries',
-    movementSummary: 'Summary and analysis of movements by period',
-    reports: 'Financial reports: balance sheet, P&L and cash flow',
-    export: 'Export accounting data to Excel, CSV or PDF',
-    entityManagement: 'Manage detected entities and their classifications',
-    settings: 'Account configuration and system preferences',
-    aiAssistantTooltip: 'AI Assistant for queries and accounting rules generation',
+    dashboard: "Main dashboard: accounting workflow, progress and shortcuts for the active company",
+    financialDashboard: "Bank inflows, outflows and balances by account and year; not accounting profit",
+    accounts: "Chart of accounts by level: review accounts, subaccounts and balances",
+    journal: "Journal entries: review drafts and post them by explicit confirmation",
+    banks: "Bank accounts, statements and imported transactions; import does not equal posting",
+    bankRules: "Create, reanalyze and review rules before posting transactions to accounts",
+    reconciliation: "Review bank-to-ledger matches; reconciliation does not post an entry",
+    movementSummary: "Review movements and balances by period and account without changing records",
+    reports: "Financial and reconciliation reports; they may be partial when work remains",
+    export: "Export information for the selected company and period; records are unchanged",
+    entityManagement: "People, businesses and confirmed relationships; review pending entities",
+    settings: "Company preferences, users, permissions, backups and AI",
+    aiAssistantTooltip: "Query data and prepare proposals with the active AI; does not post automatically",
     logoutTooltip: 'Log out and exit the system',
   },
   userProfile: {

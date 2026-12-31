@@ -156,7 +156,7 @@ export function EntityAccountGuidance({
           variant={selectedCode === sub.code ? 'default' : 'outline'}
           aria-pressed={selectedCode === sub.code}
           className="h-auto min-h-7 whitespace-normal text-left text-xs"
-          data-testid="existing-subaccount-option"
+          data-context-help="rules.subaccountChoice" data-testid="existing-subaccount-option"
           disabled={saving}
           onClick={() => { onSelect(sub.code); setCreating(false); setName(''); setError(''); }}>
           {t('bankRules.statementAnalysis.useExistingSubaccount', { code: sub.code, name: sub.name })}
@@ -283,7 +283,7 @@ export function EntityAccountGuidance({
             setName(suggestedSubaccountName?.trim() ?? '');
           }
         }} disabled={saving}>
-          <SelectTrigger data-testid="guidance-account-select" className="mt-1"><SelectValue placeholder={t('learning.accountPlaceholder')} /></SelectTrigger>
+          <SelectTrigger data-context-help="rules.subaccountChoice" data-testid="guidance-account-select" className="mt-1"><SelectValue placeholder={t('learning.accountPlaceholder')} /></SelectTrigger>
           <SelectContent>{accounts.map((account) => <SelectItem key={account.id} value={account.code}>{account.code} — {account.name}</SelectItem>)}</SelectContent>
         </Select>
       </label>
@@ -294,7 +294,7 @@ export function EntityAccountGuidance({
           type="button"
           variant={restrictToSuggestion ? "default" : "outline"}
           size="sm"
-          data-testid="create-subaccount-btn"
+          data-context-help="rules.subaccountCreate" data-testid="create-subaccount-btn"
           onClick={() => {
             setChosenParentId('');
             setChoosingOtherRoot(false);
@@ -322,7 +322,7 @@ export function EntityAccountGuidance({
       </>}
       {creating && parent && (
         <div className="space-y-2 rounded border border-border p-3" data-testid="subaccount-panel">
-          {allowSuggestedBreakdown && <div className="space-y-1 rounded-md border bg-muted/20 p-2 text-sm" data-testid="subaccount-parent-tree">
+          {allowSuggestedBreakdown && <div className="space-y-1 rounded-md border bg-muted/20 p-2 text-sm" data-context-help="rules.subaccountParent" data-testid="subaccount-parent-tree">
             <p className="text-xs font-medium text-muted-foreground">{locale === 'es' ? 'Elegir cuenta madre' : 'Choose parent account'}</p>
             {rootOptions.length > 1 && <button type="button" className="block text-xs text-primary underline" disabled={saving} onClick={() => setChoosingOtherRoot(value => !value)}>
               {locale === 'es' ? 'Elegir otra cuenta madre' : 'Choose another parent account'}
@@ -333,7 +333,7 @@ export function EntityAccountGuidance({
                 <div key={node.id} className="relative min-w-max" style={{ marginLeft: depth * 22 }}>
                   {depth > 0 && <span aria-hidden="true" className="absolute -left-3 top-0 h-4 w-3 border-b border-l border-muted-foreground/60" />}
                   <div className="flex items-center gap-1">
-                    {node.id === parent.id ? <div className="flex-1 rounded bg-primary/10 px-2 py-1 font-medium text-primary" data-testid="subaccount-current-parent">{node.code} · {node.name}</div>
+                    {node.id === parent.id ? <div className="flex-1 rounded bg-primary/10 px-2 py-1 font-medium text-primary" data-context-help="rules.subaccountParent" data-testid="subaccount-current-parent">{node.code} · {node.name}</div>
                       : <button type="button" className="flex-1 rounded px-2 py-1 text-left text-sm hover:bg-muted" disabled={saving || Boolean(accountAction)} onClick={() => chooseParent(node.id)}
                         data-testid={node.id === previousParent?.id ? 'subaccount-parent-back' : 'subaccount-parent-ancestor'}>{node.code} · {node.name}</button>}
                     {renderAccountActions(node)}
@@ -346,7 +346,7 @@ export function EntityAccountGuidance({
                   <span aria-hidden="true" className="absolute -left-3 top-0 h-4 w-3 border-b border-l border-muted-foreground/60" />
                   {index < parentChildren.length - 1 && <span aria-hidden="true" className="absolute -left-3 bottom-0 top-4 border-l border-muted-foreground/60" />}
                   <div className="flex items-center gap-1">
-                    <button type="button" disabled={saving || Boolean(accountAction)} onClick={() => chooseParent(option.id)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted" data-testid="subaccount-child-option">
+                    <button type="button" disabled={saving || Boolean(accountAction)} onClick={() => chooseParent(option.id)} className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted" data-context-help="rules.subaccountParent" data-testid="subaccount-child-option">
                       <span>{option.code} · {option.name}</span>{parentOptions.some(child => child.parentId === option.id) && <span aria-hidden="true" className="text-muted-foreground">›</span>}
                     </button>
                     {renderAccountActions(option)}
@@ -391,7 +391,7 @@ export function EntityAccountGuidance({
           {duplicate && <p role="status" className="text-xs text-warning">{t('learning.accountGuidance.duplicateName')}</p>}
           {confirmCreateInChart && <p className="text-xs text-muted-foreground"><strong className="font-semibold text-foreground">{t('bankRules.statementAnalysis.createSubaccountNote', { code: childCode, name: name.trim() })}</strong>{' '}{t('bankRules.statementAnalysis.createSubaccountMovementNote')}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" data-testid="confirm-subaccount-btn" onClick={createChild} disabled={saving || Boolean(accountAction) || !name.trim() || duplicate || reviewRequired || reused}>{t(confirmCreateInChart ? 'bankRules.statementAnalysis.createSubaccountInChart' : 'learning.accountGuidance.confirmCreate')}</Button>
+            <Button type="button" size="sm" data-context-help="rules.subaccountCreate" data-testid="confirm-subaccount-btn" onClick={createChild} disabled={saving || Boolean(accountAction) || !name.trim() || duplicate || reviewRequired || reused}>{t(confirmCreateInChart ? 'bankRules.statementAnalysis.createSubaccountInChart' : 'learning.accountGuidance.confirmCreate')}</Button>
             <Button type="button" size="sm" variant="ghost" data-testid="cancel-subaccount-btn" disabled={saving} onClick={() => { setCreating(false); setError(''); }}>{t('learning.accountGuidance.cancel')}</Button>
           </div>
         </div>

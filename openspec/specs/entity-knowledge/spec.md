@@ -18,7 +18,7 @@ Every create, update, archive, and restore MUST require explicit user confirmati
 
 #### Scenario: System proposal without confirmation is rejected
 
-- GIVEN LLM suggested "OMAR MIRA" as an entity
+- GIVEN LLM suggested "ALEX RIVAS" as an entity
 - WHEN the user has not confirmed
 - THEN suggestion is NOT persisted
 

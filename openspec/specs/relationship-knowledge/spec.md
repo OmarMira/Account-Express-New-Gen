@@ -34,7 +34,7 @@ Relationship Knowledge MUST expose relationships through a stable contract (inte
 
 #### Scenario: Consumer reads raw relationship value
 
-- GIVEN a consumer queries entity "OMAR MIRA"
+- GIVEN a consumer queries entity "ALEX RIVAS"
 - WHEN the contract is called
 - THEN it receives the raw `relationship` string
 - AND no EntityRole type is imported

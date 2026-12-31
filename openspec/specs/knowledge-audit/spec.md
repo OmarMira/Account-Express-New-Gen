@@ -12,7 +12,7 @@ Every create, update, archive, and restore MUST generate a record with: `company
 
 #### Scenario: Update creates full audit log
 
-- GIVEN entity "OMAR MIRA" with relationship "owner"
+- GIVEN entity "ALEX RIVAS" with relationship "owner"
 - WHEN relationship changes to "vendor"
 - THEN audit record: `action: "updated"`, `beforeValue: { relationship: "owner" }`, `afterValue: { relationship: "vendor" }`, with changedByUserId, timestamp populated
 
@@ -36,7 +36,7 @@ Every Company Knowledge-based decision MUST expose:
 {
   "source": "company_knowledge",
   "knowledgeId": "ck_abc123",
-  "canonicalName": "OMAR MIRA",
+  "canonicalName": "ALEX RIVAS",
   "relationship": "owner",
   "version": 3,
   "decisionReason": "confirmed_company_knowledge"
@@ -60,7 +60,7 @@ Every Company Knowledge-based decision MUST expose:
 
 #### Scenario: Detection returns explainability payload
 
-- GIVEN entity "OMAR MIRA" in Company Knowledge, version 3
+- GIVEN entity "ALEX RIVAS" in Company Knowledge, version 3
 - WHEN detection classifies a transaction involving it
 - THEN payload includes source, knowledgeId, canonicalName, relationship, version, decisionReason
 

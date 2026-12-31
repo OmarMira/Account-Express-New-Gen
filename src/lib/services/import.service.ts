@@ -44,7 +44,9 @@ import {
   resolveImportRule,
   type ActiveRuleConsultation,
 } from '@/lib/services/rule-precedence-import-resolver';
-import { matchingActiveRules } from '@/lib/services/apply-all-engine';
+import { matchingActiveRules,executeApplyAll,type MatchResult } from '@/lib/services/apply-all-engine';
+import { persistRuleApplicationSnapshot } from '@/lib/services/rule-application-evidence';
+import {sumCents,toCents,fromCents} from '@/lib/money';
 import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import {
   createAuthorityConflictsBatchIfEligible,
@@ -103,6 +105,7 @@ export interface ImportResult {
   statementId: string;
   transactionCount: number;
   autoCategorizedCount: number;
+  deferredRuleReviews?:Array<{ruleId:string;ruleName:string;count:number}>;
   duplicatesSkipped: number;
   newAccountCreated: boolean;
   bankAccountName: string;
@@ -1246,7 +1249,9 @@ export class ImportService {
       });
 
       let autoCategorizedCount = 0;
+      const deferredRuleReviews=new Map<string,{ruleId:string;ruleName:string;count:number}>();
       const transactionsToInsert: Prisma.BankTransactionCreateManyInput[] = [];
+      const ruleAssignmentsByHash=new Map<string,{ruleId:string;glAccountId:string}>();
       // §GAP8-2E — final decision source per importHash (only rows with a
       // final GL get an entry; pending/no-final rows get NO trace).
       const finalDecisionByHash = new Map<
@@ -1332,7 +1337,7 @@ export class ImportService {
             // usable outcome (winning rule + action, or a genuine no-match).
             // Never authority: no confidence promotion, no permanent
             // knowledge, no classification change.
-            if (direction && resolution.matchedRuleId && resolution.glAccountId) {
+            if (direction && resolution.matchedRuleId && resolution.glAccountId && ruleById.get(resolution.matchedRuleId)?.postingMode === "classify_only") {
               await recordRuleExecutionEvidence(keAdapter, companyId, {
                 kind: 'RULE_MATCHED',
                 ruleId: resolution.matchedRuleId,
@@ -1388,8 +1393,18 @@ export class ImportService {
             ),
         );
 
-        const matchedRuleId = decision.matchedRuleId;
-        const glAccountId = decision.glAccountId;
+        // Import may identify a winning posting rule, but that is not consent
+        // to impute. Leave its movements eligible for the SAME reviewed apply
+        // workflow. Classification-only rules preserve their explicit mode.
+        const candidateRule=decision.matchedRuleId?ruleById.get(decision.matchedRuleId):undefined;
+        const defer=Boolean(decision.matchedRuleId&&decision.glAccountId&&(candidateRule?.postingMode!=='classify_only'||!userId));
+        if(defer&&decision.matchedRuleId){
+          const id=decision.matchedRuleId;
+          const current=deferredRuleReviews.get(id);
+          if(current)current.count++;else deferredRuleReviews.set(id,{ruleId:id,ruleName:candidateRule?.name??id,count:1});
+        }
+        const matchedRuleId = defer?null:decision.matchedRuleId;
+        const glAccountId = defer?null:decision.glAccountId;
 
         // S20.3 — an ambiguous/incoherent KE classification no longer aborts the
         // whole file: the row is quarantined (never persisted, never posted)
@@ -1406,7 +1421,7 @@ export class ImportService {
           continue;
         }
 
-        if (matchedRuleId) autoCategorizedCount++;
+        if(matchedRuleId&&glAccountId){autoCategorizedCount++;ruleAssignmentsByHash.set(uniqueHashes[idx]!,{ruleId:matchedRuleId,glAccountId});}
 
         // §GAP8-2E — final decision source: KE final → KNOWLEDGE,
         // rule final → RULE, pending/no final GL → NO trace.
@@ -1419,11 +1434,11 @@ export class ImportService {
         if (decision.authorityConflict) {
           authorityConflictByHash.set(uniqueHashes[idx]!, decision.authorityConflict);
         }
-        if (decision.legacyKeDivergence) {
+        if (!defer && decision.legacyKeDivergence) {
           legacyDivergenceByHash.set(uniqueHashes[idx]!, decision.legacyKeDivergence);
         }
 
-        if (decision.source !== 'pending' && shadowEnabled && shadowSummary) {
+        if (!defer&&decision.source !== 'pending' && shadowEnabled && shadowSummary) {
           const execResult = runShadowComparison(
             {
               id: uniqueHashes[idx],
@@ -1477,8 +1492,8 @@ export class ImportService {
           amount: txn.amount,
           reference: txn.reference || null,
           isReconciled: false,
-          glAccountId: glAccountId || null,
-          matchedRuleId: matchedRuleId || null,
+          glAccountId: matchedRuleId?null:(glAccountId||null),
+          matchedRuleId: null,
           importHash: uniqueHashes[idx], // SHA-256 para idempotencia
         });
       }
@@ -1579,6 +1594,29 @@ export class ImportService {
         }));
       }
 
+      // Active classification-only rules must use the identical rule writer.
+      // Import never asks that writer to post. Trace is finalized at the audit tail.
+      let importedRuleApplicationId:string|undefined;
+      if(ruleAssignmentsByHash.size){
+        if(!userId)throw new AppError(409,'A rule application must have an authorized operator.','RULE_OPERATOR_REQUIRED');
+        const imported=await tx.bankTransaction.findMany({where:{statementId:statement.id,importHash:{in:[...ruleAssignmentsByHash.keys()]}},select:{id:true,importHash:true,amount:true,description:true}});
+        if(imported.length!==ruleAssignmentsByHash.size)throw new AppError(409,'Imported rule scope changed.','RULE_SCOPE_CHANGED');
+        const groups=new Map<string,MatchResult['matchedRules'][number]>();
+        const expectedAccounts=new Map<string,string>();
+        for(const row of imported){
+          const assignment=ruleAssignmentsByHash.get(row.importHash??'')!;
+          const rule=ruleById.get(assignment.ruleId);
+          if(!rule||rule.postingMode!=='classify_only')throw new AppError(409,'Import cannot post a rule.','RULE_IMPORT_POSTING_FORBIDDEN');
+          if(!groups.has(rule.id))groups.set(rule.id,{rule:{id:rule.id,name:rule.name,priority:rule.priority},txIds:[],confidenceDistribution:{high:0,medium:0,low:0}});
+          groups.get(rule.id)!.txIds.push(row.id);groups.get(rule.id)!.confidenceDistribution.high++;
+          expectedAccounts.set(row.id,assignment.glAccountId);
+        }
+        const movements=imported.map(row=>({id:row.id,amount:Number(row.amount),description:row.description}));
+        const applied=await executeApplyAll(companyId,tx,{matchedRules:[...groups.values()],transactions:movements,totalAmount:fromCents(movements.reduce((s,r)=>sumCents(s,toCents(r.amount)),0)),totalCount:movements.length,remaining:0},{userId,origin:'import',deferFinalTrace:true,expectedAccounts});
+        importedRuleApplicationId=applied.applyRecordId;
+        if(applied.classifyOnlyCount!==movements.length||applied.journalEntryCount!==0)throw new AppError(409,'Imported rule decisions changed; review the rule.','STALE_RULE_MATCH');
+      }
+
       // Persist productive rule decisions in this import transaction, not as telemetry.
       const ruleAuditPayloads: ImportRuleAuditPayload[] = [];
       if (ruleById.size > 0) {
@@ -1615,8 +1653,7 @@ export class ImportService {
         // keeps the GL account (so the accountant report shows the
         // classification) but NEVER posts. No journal entry, no balance
         // movement. The movement stays unposted for a human to post.
-        const winnerRule = bt.matchedRuleId ? ruleById.get(bt.matchedRuleId) : undefined;
-        if (winnerRule?.postingMode === 'classify_only') {
+        if (bt.matchedRuleId) {
           continue;
         }
 
@@ -1706,12 +1743,14 @@ export class ImportService {
         );
       }
 
+      if(importedRuleApplicationId&&userId)await persistRuleApplicationSnapshot(tx as unknown as Prisma.TransactionClient,companyId,importedRuleApplicationId,userId);
       await persistImportRuleExecutionAudits(tx as unknown as Prisma.TransactionClient, companyId, ruleAuditPayloads);
       await ImportService.recalculateBalances(tx as any, bankAccountId);
 
       return {
         statementId: statement.id,
         autoCategorizedCount,
+        deferredRuleReviews:[...deferredRuleReviews.values()],
         insertedCount: transactionsToInsert.length,
         authorityConflicts: persistedConflicts,
         conflicts: ruleConflicts,
@@ -1776,6 +1815,7 @@ export class ImportService {
       statementId: result.statementId,
       transactionCount: result.insertedCount,
       autoCategorizedCount: result.autoCategorizedCount,
+      ...('deferredRuleReviews' in result && result.deferredRuleReviews?.length ? {deferredRuleReviews:result.deferredRuleReviews}:{}),
       duplicatesSkipped,
       ...(rejectedRows.length > 0 && { rejectedRows }),
       ...(result.authorityConflicts.length > 0 && {

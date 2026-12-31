@@ -224,7 +224,7 @@ Mirrors BRE-010 §7.4 fail-closed style. The trigger column records whether the 
 
 | Script | Location | Purpose |
 |---|---|---|
-| `bre011-wildcard-measure.mjs` | `C:\Users\PC Omar\AppData\Local\Temp\opencode\` | Canonicalize every active rule (reusing `canonicalizeRule` from `scripts/bre010-scrub-policy.mjs` via the extractor module), classify wildcard/star/buckets/operators, count aggregate transaction fill rate. |
+| `bre011-wildcard-measure.mjs` | `C:\Users\ExampleUser\AppData\Local\Temp\opencode\` | Canonicalize every active rule (reusing `canonicalizeRule` from `scripts/bre010-scrub-policy.mjs` via the extractor module), classify wildcard/star/buckets/operators, count aggregate transaction fill rate. |
 | `bre011-raw-scan.mjs` | same temp dir | Raw recursive string sweep of all `BankRule` string fields for `*`, plus structural context (origin, direction, priority, condition types). |
 
 ### 10.2 Guard discipline
@@ -236,7 +236,7 @@ Mirrors BRE-010 §7.4 fail-closed style. The trigger column records whether the 
 
 ### 10.3 Reproducibility
 
-- Command: `node C:\Users\PC Omar\AppData\Local\Temp\opencode\bre011-wildcard-measure.mjs` (cwd = repo root) and the raw-scan variant.
+- Command: `node C:\Users\ExampleUser\AppData\Local\Temp\opencode\bre011-wildcard-measure.mjs` (cwd = repo root) and the raw-scan variant.
 - Deterministic given the same DB contents; DB changes (rule add/remove) legitimately change the counts — expected, not a failure.
 - The artifact records run date and dataset scope (2 active rules, 1 company) so a later run is comparable.
 

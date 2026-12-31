@@ -6,8 +6,8 @@ describe('normalizeText (BRE-008 SSOT)', () => {
     String(val).toLowerCase().trim().replace(/\s+/g, ' ');
 
   it('lowercases, trims, and collapses whitespace', () => {
-    expect(normalizeText('  OmaR   MIRA  ')).toBe('omar mira');
-    expect(normalizeText('OMAR MIRA')).toBe('omar mira');
+    expect(normalizeText('  OmaR   MIRA  ')).toBe('alex rivas');
+    expect(normalizeText('ALEX RIVAS')).toBe('alex rivas');
     expect(normalizeText('É MIRA')).toBe('é mira');
   });
 
@@ -27,7 +27,7 @@ describe('normalizeText (BRE-008 SSOT)', () => {
   });
 
   it('matches the legacy inline formula byte-for-byte (neutral refactor)', () => {
-    const samples = ['OMAR MIRA', '  oma r  mira ', 'É', 'E\u0301', '', '   ', '*', 'INVOICE #12', 42];
+    const samples = ['ALEX RIVAS', '  oma r  mira ', 'É', 'E\u0301', '', '   ', '*', 'INVOICE #12', 42];
     for (const s of samples) {
       expect(normalizeText(s)).toBe(legacyInlineFormula(s));
     }

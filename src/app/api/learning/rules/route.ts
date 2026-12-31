@@ -9,6 +9,7 @@ import { createAuditLogWithRetry } from '@/lib/audit';
 import { createLearningRuleSchema } from '@/lib/validations/learning-rule';
 import { handleRouteError } from '@/lib/route-error-handler';
 import { validateDirectionProfile } from '@/lib/services/direction-validation';
+import { projectLegacyRuleFields, validateBankRuleDefinition } from '@/lib/services/bank-rule-definition';
 
 export const POST = apiHandler(async (request: NextRequest, context: RouteContext) => {
   const { userId, companyId } = requireCompanyContext();
@@ -218,6 +219,8 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
           ];
     const incomingNorm = incomingConditions.map(normaliseCondition).sort().join('::');
     const incomingDirection = lockedDirection || 'any';
+    const legacyProjection = projectLegacyRuleFields(incomingConditions);
+    validateBankRuleDefinition({id:'new-learning-rule',conditions:incomingConditions,...legacyProjection,transactionDirection:incomingDirection,priority:parsed.data.priority??10,isActive:false});
 
     const existingRules = await db.bankRule.findMany({
       where: { companyId },
@@ -369,6 +372,15 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         }
       }
 
+      // Remember the operator-confirmed entity independently of activation.
+      // An existing entity may have other roles: never overwrite its history
+      // solely because another inactive candidate is prepared.
+      const linkedContext=pattern&&role?await tx.entityContext.upsert({
+        where:{companyId_pattern:{companyId,pattern:pattern.toLowerCase().trim()}},
+        update:{},
+        create:{companyId,pattern:pattern.toLowerCase().trim(),role,source:'user'},
+        select:{id:true},
+      }):null;
       // Create Bank Matching Rule inside transaction
       const newRule = await tx.bankRule.create({
         data: {
@@ -378,9 +390,9 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
             (parentAccount
               ? `${parentAccount.code} / ${ruleParentName} - ${capitalizedPattern}`
               : `Rule: ${capitalizedPattern}`),
-          conditionType: defaultConditionType,
-          conditionValue: defaultConditionValue,
+          ...legacyProjection,
           transactionDirection: lockedDirection || 'any',
+          entityContextId:linkedContext?.id??null,
           glAccountId: legacyGlAccountId,
           conditions:
             (conditions as Array<{ field: string; operator: string; value: string | number }>) ??
@@ -393,29 +405,6 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
           isActive: parsed.data.isActive ?? false,
         },
       });
-
-      // Upsert Entity Context inside transaction (role only — GL authority is KE, not EntityContext)
-      if (newRule.isActive && pattern && role) {
-        const normalizedPattern = pattern.toLowerCase();
-        await tx.entityContext.upsert({
-          where: {
-            companyId_pattern: {
-              companyId,
-              pattern: normalizedPattern,
-            },
-          },
-          update: {
-            role,
-            source: 'user',
-          },
-          create: {
-            companyId,
-            pattern: normalizedPattern,
-            role,
-            source: 'user',
-          },
-        });
-      }
 
       // Write Audit Log inside transaction — if this throws, everything rolls back
       await createAuditLogWithRetry(

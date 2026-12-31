@@ -45,7 +45,7 @@ describe('ImportService — V2 flag integration', () => {
   })
 
   describe('RULE_ENGINE_V2_ENABLED=false (legacy)', () => {
-    it('uses findMatchingRule and increments autoCategorizedCount', async () => {
+    it('uses findMatchingRule and reports the unassigned candidate for review', async () => {
       await db.bankRule.create({
         data: {
           companyId: company.id,
@@ -67,7 +67,8 @@ describe('ImportService — V2 flag integration', () => {
         content: csvContent,
       })
 
-      expect(result.autoCategorizedCount).toBe(1)
+      expect(result.autoCategorizedCount).toBe(0)
+      expect(result.deferredRuleReviews?.reduce((sum,r)=>sum+r.count,0)).toBe(1)
       expect(result.transactionCount).toBe(1)
       expect(mockFindMatchingRule).toHaveBeenCalled()
 
@@ -76,8 +77,8 @@ describe('ImportService — V2 flag integration', () => {
         select: { glAccountId: true, matchedRuleId: true },
       })
       expect(txs).toHaveLength(1)
-      expect(txs[0]!.glAccountId).toBe(glAccount.id)
-      expect(txs[0]!.matchedRuleId).not.toBeNull()
+      expect(txs[0]!.glAccountId).toBeNull()
+      expect(txs[0]!.matchedRuleId).toBeNull()
     })
 
     it('leaves glAccountId and matchedRuleId null when no rule matches', async () => {
@@ -136,7 +137,8 @@ describe('ImportService — V2 flag integration', () => {
         content: csvContent,
       })
 
-      expect(result.autoCategorizedCount).toBe(1)
+      expect(result.autoCategorizedCount).toBe(0)
+      expect(result.deferredRuleReviews?.reduce((sum,r)=>sum+r.count,0)).toBe(1)
       expect(result.transactionCount).toBe(1)
       expect(mockRunRuleEngineV2).toHaveBeenCalledOnce()
 
@@ -145,8 +147,8 @@ describe('ImportService — V2 flag integration', () => {
         select: { glAccountId: true, matchedRuleId: true },
       })
       expect(txs).toHaveLength(1)
-      expect(txs[0]!.glAccountId).toBe(glAccount.id)
-      expect(txs[0]!.matchedRuleId).toBe(rule.id)
+      expect(txs[0]!.glAccountId).toBeNull()
+      expect(txs[0]!.matchedRuleId).toBeNull()
     })
 
     it('sends uniqueHashes[idx] as transaction.id (SHA-256, not pending-N)', async () => {

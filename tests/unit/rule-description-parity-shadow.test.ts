@@ -14,8 +14,8 @@ import {
   type PrecedenceEngineResult,
 } from '@/lib/rule-engine/events';
 
-const DESCRIPTION = 'OMAR MIRA';
-const CONDITION_VALUE = 'omar mira';
+const DESCRIPTION = 'ALEX RIVAS';
+const CONDITION_VALUE = 'alex rivas';
 const COMPANY_ID = 'company-1';
 
 function makeTxn(overrides: Partial<ParsedTransaction> = {}): ParsedTransaction {
@@ -79,7 +79,7 @@ function precedenceResultFor(txn: ParsedTransaction, rule: RulePrecedenceRule): 
 }
 
 describe('BRE-008 TEST-9: V2 shadow divergence eliminated by description normalization parity', () => {
-  it('rule contains "omar mira" + tx "OMAR MIRA": V2 matched, Precedence WINNER same rule, no divergence event', () => {
+  it('rule contains "alex rivas" + tx "ALEX RIVAS": V2 matched, Precedence WINNER same rule, no divergence event', () => {
     const txn = makeTxn();
     const v2Result = toV2Result(
       runRuleEngineV2Shadow(txn, [makePrismaRule()], notRunResolution, COMPANY_ID),
@@ -101,7 +101,7 @@ describe('BRE-008 TEST-9: V2 shadow divergence eliminated by description normali
 });
 
 describe('BRE-008 TEST-9: productive shadow (Legacy vs Precedence) on case-only scenarios', () => {
-  it('rule contains "omar mira" + tx "OMAR MIRA" → SAME_WINNER (both engines match)', () => {
+  it('rule contains "alex rivas" + tx "ALEX RIVAS" → SAME_WINNER (both engines match)', () => {
     const txn = makeTxn();
     const productiveMatches = transactionMatchesRule(
       { description: txn.description, amount: txn.amount },
@@ -121,7 +121,7 @@ describe('BRE-008 TEST-9: productive shadow (Legacy vs Precedence) on case-only 
     }
   });
 
-  it('rule contains "omar mira" + tx without it → BOTH_NO_MATCH (no divergence)', () => {
+  it('rule contains "alex rivas" + tx without it → BOTH_NO_MATCH (no divergence)', () => {
     const txn = makeTxn({ description: 'UNRELATED EXPENSE' });
     const productiveMatches = transactionMatchesRule(
       { description: txn.description, amount: txn.amount },

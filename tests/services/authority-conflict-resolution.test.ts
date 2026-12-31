@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   requireEntitlement: vi.fn(),
   lockDecision: vi.fn(),
+  lockRule: vi.fn(),
+  buildReview: vi.fn(),
   consultRule: vi.fn(),
   matchPattern: vi.fn(),
   validateDirection: vi.fn(),
@@ -23,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   issueGrant: vi.fn(),
 }));
 
+vi.mock('@/lib/services/bank-rule-posting-lock',()=>({lockPostingRules:mocks.lockRule}));
+vi.mock('@/lib/services/bank-rule-posting-review',async(orig)=>({...await orig<typeof import('@/lib/services/bank-rule-posting-review')>(),buildPostingReview:mocks.buildReview}));
 vi.mock('@/lib/db', () => ({ db: mocks.db }));
 vi.mock('@/lib/api-handler', () => ({
   apiHandler:
@@ -236,4 +240,21 @@ describe('Etapa 2B-2A — authority conflict resolution unit contract', () => {
       expect(mocks.auditRetry).not.toHaveBeenCalled();
     },
   );
+  it('requires exact preview before resolving a rule, and blocks without writes', async () => {
+    mocks.consultRule.mockResolvedValue({engineMode:'precedence',status:'matched',matchedRuleId:'rule_1',glAccountId:'gl_rule',evidence:{candidateRuleIds:['rule_1'],reason:'matched'}});
+    const row={ruleId:'rule_1',ruleName:'Rule 1',account:{code:'2000',name:'Test'},direction:'debit',transactionIds:['tx_1'],movements:[],reasons:[],historicalUse:false};
+    const snapshot='a'.repeat(64);
+    const invoke=(input:Parameters<typeof resolveAuthorityConflict>[0]['input'])=>resolveAuthorityConflict({companyId:'comp_1',userId:'admin_1',approvalId:'app_1',input});
+    mocks.buildReview.mockResolvedValue({snapshot,rows:[row],blocked:false});
+    expect((await invoke({decision:'APPLY_RULE'})).status).toBe('POSTING_REVIEW_REQUIRED');
+    expect((await invoke({decision:'APPLY_RULE',confirmed:true,reviewSnapshot:'b'.repeat(64)})).status).toBe('POSTING_REVIEW_REQUIRED');
+    mocks.buildReview.mockResolvedValue({snapshot,rows:[{...row,reasons:['economic_unverified']}],blocked:true});
+    expect((await invoke({decision:'APPLY_RULE',confirmed:true,reviewSnapshot:snapshot})).status).toBe('POSTING_REVIEW_BLOCKED');
+    expect(mocks.db.pendingApproval.updateMany).not.toHaveBeenCalled();
+    expect(mocks.reclassify).not.toHaveBeenCalled();
+    mocks.buildReview.mockResolvedValue({snapshot,rows:[row],blocked:false});
+    expect((await invoke({decision:'APPLY_RULE',confirmed:true,reviewSnapshot:snapshot})).status).toBe('OK');
+    expect(mocks.reclassify).toHaveBeenCalledTimes(1);
+  });
+
 });

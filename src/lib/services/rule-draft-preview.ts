@@ -1,8 +1,8 @@
 import { db } from '@/lib/db';
 import { orderStableBatch } from '@/lib/services/apply-all-batch';
-import { normalizeRuleForPrecedence } from '@/lib/services/rule-precedence-compat';
+import { evaluateBankRuleDecision, validateBankRuleDefinition, type BankRuleEntityPolicy } from '@/lib/services/bank-rule-decision';
+import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import {
-  evaluateTransactionAgainstRules,
   type RulePrecedenceRule,
 } from '@/lib/services/rule-precedence-engine';
 import {
@@ -129,16 +129,20 @@ function matchedRuleIds(
   movement: CandidateMovement,
   rules: RulePrecedenceRule[],
   bankAccountByStatement: Map<string, string>,
+  companyId: string,
+  entityPolicy: BankRuleEntityPolicy,
 ): Set<string> {
-  const evaluation = evaluateTransactionAgainstRules(
+  const evaluation = evaluateBankRuleDecision(
     {
       id: movement.id,
       date: movement.date,
       description: movement.description,
       amount: Number(movement.amount),
       bankAccountId: bankAccountByStatement.get(movement.statementId),
+      companyId,
     },
     rules,
+    entityPolicy,
   );
   return new Set(evaluation.candidates.map((candidate) => candidate.ruleId));
 }
@@ -152,14 +156,14 @@ function matchedRuleIds(
  * A rule whose conditions the canonical normalizer cannot read matches nothing
  * instead of breaking the list.
  */
-export async function countRuleAutoMatches(
+export async function collectRuleAutoMatchIds(
   companyId: string,
   rules: RulePrecedenceRule[],
-): Promise<Map<string, number>> {
-  const counts = new Map<string, number>();
+): Promise<Map<string, Set<string>>> {
+  const counts = new Map<string, Set<string>>();
   const readable = rules.filter((rule) => {
     try {
-      normalizeRuleForPrecedence(rule);
+      validateBankRuleDefinition(rule);
       return true;
     } catch {
       return false;
@@ -167,15 +171,21 @@ export async function countRuleAutoMatches(
   });
   if (readable.length === 0) return counts;
 
-  const { candidates, bankAccountByStatement } = await loadCandidateMovements(companyId);
+  const [{ candidates, bankAccountByStatement }, entityPolicy] = await Promise.all([loadCandidateMovements(companyId), loadEntityFirstContext(companyId)]);
   for (const movement of candidates) {
-    for (const ruleId of matchedRuleIds(movement, readable, bankAccountByStatement)) {
-      counts.set(ruleId, (counts.get(ruleId) ?? 0) + 1);
+    for (const ruleId of matchedRuleIds(movement, readable, bankAccountByStatement, companyId, entityPolicy)) {
+      const matches=counts.get(ruleId)??new Set<string>();
+      matches.add(movement.id);
+      counts.set(ruleId,matches);
     }
   }
   return counts;
 }
 
+export async function countRuleAutoMatches(companyId:string,rules:RulePrecedenceRule[]):Promise<Map<string,number>>{
+  const matches=await collectRuleAutoMatchIds(companyId,rules);
+  return new Map([...matches].map(([id,ids])=>[id,ids.size]));
+}
 /**
  * The JSON shape every bank-rule route answers with: the stored rule plus its
  * "auto matches" number, measured by countRuleAutoMatches. A rule that is
@@ -223,14 +233,14 @@ export async function previewRuleDraft(
   // The canonical normalizer decides whether the draft is a usable rule at all,
   // so an unreadable draft is refused before any movement is read.
   try {
-    normalizeRuleForPrecedence(rule);
+    validateBankRuleDefinition(rule);
   } catch (error) {
     throw new RuleDraftPreviewError(
-      error instanceof Error ? error.message : 'conditions_normalization_failed',
+      error instanceof Error ? 'conditions_normalization_failed: ' + error.message : 'conditions_normalization_failed',
     );
   }
 
-  const { candidates, bankAccountByStatement } = await loadCandidateMovements(companyId);
+  const [{ candidates, bankAccountByStatement }, entityPolicy] = await Promise.all([loadCandidateMovements(companyId), loadEntityFirstContext(companyId)]);
 
   // Visit the movements in the order the apply path would reach them.
   const { batch } = orderStableBatch(candidates, Math.max(1, candidates.length));
@@ -238,7 +248,7 @@ export async function previewRuleDraft(
   let matchCount = 0;
   const sample: RuleDraftPreviewSample[] = [];
   for (const movement of batch) {
-    if (!matchedRuleIds(movement, [rule], bankAccountByStatement).has(DRAFT_RULE_ID)) continue;
+    if (!matchedRuleIds(movement, [rule], bankAccountByStatement, companyId, entityPolicy).has(DRAFT_RULE_ID)) continue;
     matchCount += 1;
     if (sample.length < RULE_DRAFT_PREVIEW_SAMPLE_LIMIT) {
       sample.push({

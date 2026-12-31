@@ -38,7 +38,7 @@ describe('4.10 - simulateApply contract (unit, mocked engine)', () => {
     matchTransactionsMock.mockResolvedValue(baseMatch as never);
     await simulateApply('company-1', { limit: 7 });
     expect(matchTransactionsMock).toHaveBeenCalledTimes(1);
-    expect(matchTransactionsMock).toHaveBeenCalledWith('company-1', { limit: 7, conflictPolicy: 'legacy-winner' });
+    expect(matchTransactionsMock).toHaveBeenCalledWith('company-1', { limit: 7, conflictPolicy: 'report' });
   });
 
   it('sorts rules by priority asc and txIds ascending (canonical ordering)', async () => {

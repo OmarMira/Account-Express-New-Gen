@@ -61,11 +61,11 @@ describe('BRE-008: V2 description evaluators are case-insensitive', () => {
 describe('BRE-008: trim and whitespace collapse', () => {
   it('description_contains: trims and collapses multiple spaces', () => {
     const tx = makeTransaction({ description: '  OmaR   MIRA  ' });
-    expect(evaluateDescriptionContains(makeCondition('description_contains', 'omar mira'), tx).match).toBe(true);
+    expect(evaluateDescriptionContains(makeCondition('description_contains', 'alex rivas'), tx).match).toBe(true);
   });
   it('description_eq: trims both sides', () => {
-    const tx = makeTransaction({ description: '  omar mira  ' });
-    expect(evaluateDescriptionEq(makeCondition('description_eq', 'omar mira'), tx).match).toBe(true);
+    const tx = makeTransaction({ description: '  alex rivas  ' });
+    expect(evaluateDescriptionEq(makeCondition('description_eq', 'alex rivas'), tx).match).toBe(true);
   });
   it('description_starts_with: collapses spaces', () => {
     const tx = makeTransaction({ description: 'OMA   R MIRA' });

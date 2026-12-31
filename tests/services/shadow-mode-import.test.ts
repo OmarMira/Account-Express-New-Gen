@@ -79,9 +79,9 @@ describe('S7-02 Shadow Mode — mapping una vez por lote', () => {
 
     await db.bankRule.createMany({
       data: [
-        { companyId: company.id, name: 'apple', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'google', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'amazon', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'apple', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'google', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'amazon', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
       ],
     })
 
@@ -131,9 +131,9 @@ describe('S7-03 Shadow Mode — acumulación y persistencia de resumen', () => {
 
     await db.bankRule.createMany({
       data: [
-        { companyId: company.id, name: 'apple', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'google', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'amazon', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'apple', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'google', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'amazon', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
       ],
     })
 
@@ -359,9 +359,9 @@ describe('S7-09 Operational Policy Observation in Import', () => {
 
     await db.bankRule.createMany({
       data: [
-        { companyId: company.id, name: 'apple', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'google', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
-        { companyId: company.id, name: 'amazon', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'apple', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'APPLE', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'google', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'GOOG', glAccountId: glAccount.id, priority: 10 },
+        { companyId: company.id, name: 'amazon', postingMode: 'classify_only', conditionType: 'contains', conditionValue: 'AMZN', glAccountId: glAccount.id, priority: 10 },
       ],
     })
 

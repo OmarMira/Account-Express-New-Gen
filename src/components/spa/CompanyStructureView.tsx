@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { ROLE_LABELS, type EntityRole } from '@/lib/constants/entity-roles';
+import { projectCompanyStructure, relationshipLabel, type EntityContextItem } from '@/lib/company-structure-projection';
 import {
   Loader2,
   Users,
@@ -20,12 +20,6 @@ import {
   CheckCircle2,
   Landmark,
 } from 'lucide-react';
-
-interface EntityContextItem {
-  id: string;
-  pattern: string;
-  role: string;
-}
 
 interface CategoryColor {
   border: string;
@@ -95,36 +89,6 @@ const VISUAL_STYLES = [
   { icon: LayoutDashboard, color: CATEGORY_COLORS.other },
 ];
 
-const normalized = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
-
-type Translate = (key: string, values?: Record<string, string | number>) => string;
-function translatedRole(role: EntityRole, count: number, t: Translate) {
-  const key = 'companyStructure.' + (count === 1 ? 'roleSingular.' : 'rolePlural.') + role;
-  const translated = t(key);
-  if (translated !== key) return translated;
-  // Fallback for a missing translation: never fabricate a plural.
-  return ROLE_LABELS[role];
-}
-function explicitRole(value: string, t: Translate): EntityRole | undefined {
-  // Recognize only an exact existing role or a simple sentence that explicitly
-  // names that role; no inference from bank descriptions, amounts or keywords.
-  const text = normalized(value).replace(/[.!]$/, '');
-  const simple = text.replace(/^(?:tu empresa tiene (?:un|una) |your (?:company|business) has (?:a|an) )/, '');
-  return (Object.keys(ROLE_LABELS) as EntityRole[]).find(role =>
-    [role, ROLE_LABELS[role], translatedRole(role, 1, t)].some(label => normalized(label) === simple));
-}
-function sharedOwnersRelationship(value: string) {
-  return /^(?:tu empresa comparte los mismos socios con la entidad|your company shares the same owners with the entity|your company shares the same partners with the entity)$/.test(normalized(value).replace(/[.!]$/, ''));
-}
-function relationshipLabel(role: string, t: Translate) {
-  if (sharedOwnersRelationship(role)) return t('bankRules.statementAnalysis.relationshipSharedOwners');
-  const known = explicitRole(role, t);
-  return known ? translatedRole(known, 1, t) : role.trim();
-}
-function categoryLabel(role: string, count: number, t: Translate) {
-  const known = explicitRole(role, t);
-  return known ? translatedRole(known, count, t) : relationshipLabel(role, t);
-}
 function capitalizeName(name: string): string {
   return name.replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -183,25 +147,12 @@ export function CompanyStructureView() {
     return () => { requestVersion.current++; };
   }, [fetchEntities]);
 
-  // Categories are the actually persisted roles/relationships, not a fixed list.
-  const groupMap = new Map<string, { label: string; items: EntityContextItem[] }>();
-  const knownNames = new Set<string>();
-  const pairs = new Set<string>();
-  for (const entity of entities) {
-    const label = relationshipLabel(entity.role, t);
-    const group = explicitRole(entity.role, t) ?? normalized(label), name = normalized(entity.pattern);
-    if (!group || !name || entity.role === 'IGNORADA') continue;
-    const pair = JSON.stringify([name, group]);
-    if (pairs.has(pair)) continue;
-    pairs.add(pair); knownNames.add(name);
-    const current = groupMap.get(group) ?? { label, items: [] };
-    current.items.push(entity); groupMap.set(group, current);
-  }
-  const activeCategories: CategoryConfig[] = [...groupMap.entries()]
-    .sort((a, b) => a[1].label.localeCompare(b[1].label))
-    .map(([id, group], index) => ({ id, ...group, label: categoryLabel(group.items[0].role, group.items.length, t), ...VISUAL_STYLES[index % VISUAL_STYLES.length] }));
+  const projection = projectCompanyStructure(entities, t);
+  const activeCategories: CategoryConfig[] = projection.categories.map((category, index) => ({
+    ...category, ...VISUAL_STYLES[index % VISUAL_STYLES.length],
+  }));
   const categoryMap = new Map(activeCategories.map(category => [category.id, category.items]));
-  const totalEntities = knownNames.size;
+  const totalEntities = projection.totalEntities;
   const hasData = totalEntities > 0;
 
   const COLS = activeCategories.length || 1;

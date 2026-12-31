@@ -253,7 +253,7 @@ describe('ConversationalRuleBuilder frontend/server direction profile parity (Ca
       expense: { normalBalance: 'debit' as const, deviationThreshold: 0.85 },
     };
 
-    // Expense uses 0.85 (not 0.90 fallback): 0.85 debit triggers debit & compatible
+    // Expense keeps the configured 0.85 threshold for compatibility, but a 15% minority is still mixed.
     const expAt085 = resolveClientDirectionEvaluation({
       directionProfile: { creditPct: 0.15, debitPct: 0.85 },
       profiles: normalizedProfiles,
@@ -261,7 +261,8 @@ describe('ConversationalRuleBuilder frontend/server direction profile parity (Ca
       accountNormalBalance: 'debit',
     });
     expect(expAt085.threshold).toBe(0.85);
-    expect(expAt085.directionClass).toBe('debit');
+    expect(expAt085.directionClass).toBe('mixed');
+    expect(expAt085.lockedDirection).toBeNull();
     expect(expAt085.isDirectionIncompatible).toBe(false);
 
     // Revenue uses 0.90: 0.88 debit stays 'mixed' (does not prematurely lock to 0.85)
@@ -273,6 +274,7 @@ describe('ConversationalRuleBuilder frontend/server direction profile parity (Ca
     });
     expect(revAt088.threshold).toBe(0.9);
     expect(revAt088.directionClass).toBe('mixed');
+    expect(revAt088.lockedDirection).toBeNull();
 
     // Contra-revenue 4040 (normalBalance=debit): debit allowed, credit flagged incompatible
     const contraDebit = resolveClientDirectionEvaluation({

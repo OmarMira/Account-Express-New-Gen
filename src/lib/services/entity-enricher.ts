@@ -71,6 +71,7 @@ export interface ScanPattern {
   rawDescription: string;
   occurrences: number;
   direction: string;
+  directionProfile:{creditPct:number;debitPct:number};
   averageAmount: number;
   suggestedAccount: string;
   suggestedAccountCode: string;
@@ -273,8 +274,8 @@ export function majorityDirection(
 ): 'debit' | 'credit' | null {
   const { creditPct, debitPct } = candidate.directionProfile;
 
-  if (debitPct > 0.5) return 'debit';
-  if (creditPct > 0.5) return 'credit';
+  if (debitPct === 1 && creditPct === 0) return 'debit';
+  if (creditPct === 1 && debitPct === 0) return 'credit';
   return null;
 }
 
@@ -287,14 +288,15 @@ export function buildScanPattern(
   entityKey: string,
   entry: ScanEntry,
 ): ScanPattern {
-  const isDebit = entry.debitCount >= entry.creditCount;
+  const direction=entry.debitCount>0&&entry.creditCount>0?'mixed':entry.debitCount>0?'debit':entry.creditCount>0?'credit':'unknown';
 
   return {
     id: Buffer.from(entityKey).toString('base64').replace(/=/g, ''),
     description: entityKey,
     rawDescription: entry.sample,
     occurrences: entry.count,
-    direction: isDebit ? 'debit' : 'credit',
+    direction,
+    directionProfile:{creditPct:entry.count?entry.creditCount/entry.count:0,debitPct:entry.count?entry.debitCount/entry.count:0},
     averageAmount: entry.totalAmount / entry.count,
     suggestedAccount: enriched.suggestedAccountName,
     suggestedAccountCode: enriched.suggestedAccountCode,

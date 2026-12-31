@@ -31,7 +31,7 @@ vi.mock('@/store/language-store', () => ({
 }));
 
 const mockAuthState = {
-  activeCompany: { id: 'tenant', legalName: 'LQ & OM LLC' },
+  activeCompany: { id: 'tenant', legalName: 'SP & AR LLC' },
   user: { id: 'owner-1', email: 'owner@example.test' },
   isAuthenticated: true,
 };
@@ -102,7 +102,7 @@ describe('BackupTab — portable container detection', () => {
 
     expect(await screen.findByText('settings.backup.portableDetected')).toBeInTheDocument();
     const notice = screen.getByText('settings.backup.portableActiveCompanyNotice', { exact: false });
-    expect(notice).toHaveTextContent('LQ & OM LLC');
+    expect(notice).toHaveTextContent('SP & AR LLC');
     // Nothing was sent before the operator confirms the sealed inputs.
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('mode=portable'))).toBe(false);
   });
@@ -116,7 +116,7 @@ describe('BackupTab — portable owner flow (S24)', () => {
     const email = await screen.findByLabelText('settings.backup.portableOwnerEmailLabel');
     expect(email).toHaveValue('owner@example.test');
     const company = screen.getByLabelText('settings.backup.portableCompanyNameLabel');
-    expect(company).toHaveValue('LQ & OM LLC');
+    expect(company).toHaveValue('SP & AR LLC');
     fireEvent.change(screen.getByLabelText('settings.backup.portableOwnerPasswordLabel'), {
       target: { value: 'clave-propietario-1' },
     });
@@ -130,7 +130,7 @@ describe('BackupTab — portable owner flow (S24)', () => {
       String(url) === '/api/backup/restore?mode=portable&door=settings&companyId=tenant')!;
     const form = (init as RequestInit).body as FormData;
     expect(form.get('ownerEmail')).toBe('owner@example.test');
-    expect(form.get('companyName')).toBe('LQ & OM LLC');
+    expect(form.get('companyName')).toBe('SP & AR LLC');
     expect(form.get('password')).toBe('clave-propietario-1');
     expect(form.get('token')).toBeNull();
     expect(form.get('file')).toBeInstanceOf(File);
@@ -188,7 +188,7 @@ describe('backup history row tooltip', () => {
         return respond({
           backups: [{
             id: 'b1', filename: 'tenant_1.json', size: 32768, createdAt,
-            companyInfo: { id: 'tenant', legalName: 'LQ & OM LLC' },
+            companyInfo: { id: 'tenant', legalName: 'SP & AR LLC' },
             destination: 'C:\instalacion\db\backups',
             createdBy: 'user-1',
             createdByName: 'Ana Perez',
@@ -205,13 +205,13 @@ describe('backup history row tooltip', () => {
     const summary = row.getAttribute('aria-label') ?? '';
 
     // The three facts the row must name.
-    expect(summary).toContain('settings.backup.tooltipCompany: LQ & OM LLC');
+    expect(summary).toContain('settings.backup.tooltipCompany: SP & AR LLC');
     expect(summary).toContain('settings.backup.tooltipCreatedBy: Ana Perez');
     expect(summary).toContain('C:\instalacion\db\backups');
     // Exact time, seconds included, so two backups of the same minute differ.
     expect(summary).toMatch(/\d{1,2}:\d{2}:\d{2}/);
     // The company is named ONCE: the duplicated line was the reported defect.
-    expect(summary.split('LQ & OM LLC')).toHaveLength(2);
+    expect(summary.split('SP & AR LLC')).toHaveLength(2);
   });
 
   it('says the creator is unavailable instead of inventing one', async () => {
@@ -220,7 +220,7 @@ describe('backup history row tooltip', () => {
         return respond({
           backups: [{
             id: 'b2', filename: 'tenant_2.json', size: 1024, createdAt: '2026-11-09T20:00:00.000Z',
-            companyInfo: { id: 'tenant', legalName: 'LQ & OM LLC' },
+            companyInfo: { id: 'tenant', legalName: 'SP & AR LLC' },
             recordCounts: { company: 1 },
           }],
           unreadable: [],

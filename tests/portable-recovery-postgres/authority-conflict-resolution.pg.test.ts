@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assistant-conversation-memory';
 import { createSession } from '@/lib/sessions';
 import { verifyAuditChain } from '@/lib/journal-hash';
 import { FINAL_DECISION_SOURCE_ACTION } from '@/lib/final-decision-trace';
@@ -71,7 +72,7 @@ async function setupHarness(tag: string): Promise<CompanyHarness> {
   const glRuleDebit = await createTestGlAccount({
     companyId: company.id,
     code: '6010',
-    name: 'Rule Expense A',
+    name: 'Bank Fees',
     accountType: 'expense',
     normalBalance: 'debit',
   });
@@ -202,6 +203,8 @@ async function seedConflictScenario(
     },
   });
 
+  const clarificationKey=await bankClarificationKey(h.companyId,h.adminId,h.bankAccountId,[tx.id]);if(!clarificationKey)throw Error('Fixture confirmation key missing');
+  await saveBankClarifications(h.companyId,clarificationKey,[{question:'What is the purpose?',answer:'bank fee'}]);
   return { entity, authorizedPatternId: auth.authorizedPatternId, rule, tx, approval };
 }
 
@@ -221,6 +224,13 @@ function authReq(
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
+}
+
+async function reviewedRuleBody(h:CompanyHarness,id:string){
+  const preview=await resolveConflict(authReq('http://localhost/api/import/authority-conflicts/'+id+'/resolve',h.adminToken,h.companyId,'POST',{decision:'APPLY_RULE'}),{params:Promise.resolve({approvalId:id})});
+  expect(preview.status).toBe(409);
+  const data=await preview.json();expect(data.code).toBe('POSTING_REVIEW_REQUIRED');
+  return {decision:'APPLY_RULE',confirmed:true,reviewSnapshot:data.postingReview.snapshot};
 }
 
 describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposable PG)', () => {
@@ -393,7 +403,7 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
         h.adminToken,
         h.companyId,
         'POST',
-        { decision: 'APPLY_RULE' },
+        await reviewedRuleBody(h,cRule.approval.id),
       ),
       { params: Promise.resolve({ approvalId: cRule.approval.id }) },
     );
@@ -541,6 +551,7 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
     });
 
     // K: Concurrent resolution race
+    const raceBody=await reviewedRuleBody(h,cRace.approval.id);
     const [r1, r2] = await Promise.all([
       resolveConflict(
         authReq(
@@ -548,7 +559,7 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
           h.adminToken,
           h.companyId,
           'POST',
-          { decision: 'APPLY_RULE' },
+          raceBody,
         ),
         { params: Promise.resolve({ approvalId: cRace.approval.id }) },
       ),
@@ -578,6 +589,7 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
       description: 'AUDIT FAIL 999',
       amount: -88,
     });
+    const auditBody=await reviewedRuleBody(h,cAuditFail.approval.id);
     const realCreateAudit = auditModule.createAuditLogWithRetry;
     let calls = 0;
     vi.spyOn(auditModule, 'createAuditLogWithRetry').mockImplementation(async (data, tx, ...rest) => {
@@ -594,7 +606,7 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
           h.adminToken,
           h.companyId,
           'POST',
-          { decision: 'APPLY_RULE' },
+          auditBody,
         ),
         { params: Promise.resolve({ approvalId: cAuditFail.approval.id }) },
       ),
@@ -624,11 +636,12 @@ describe('Etapa 2B-2A — Human resolution of import_authority_conflict (disposa
         h.adminToken,
         h.companyId,
         'POST',
-        { decision: 'APPLY_RULE' },
+        auditBody,
       ),
       { params: Promise.resolve({ approvalId: cAuditFail.approval.id }) },
     );
-    expect(closedRes.status).toBe(403);
+    expect(closedRes.status).toBe(409);
+    const fiscalBlock=await closedRes.json();expect(fiscalBlock.code).toBe('POSTING_REVIEW_BLOCKED');expect(fiscalBlock.postingReview.rows.some((r:{reasons:string[]})=>r.reasons.includes('fiscal_period_locked'))).toBe(true);
     expect(
       await db.pendingApproval.findUniqueOrThrow({ where: { id: cAuditFail.approval.id } }),
     ).toMatchObject({ status: 'pending' });

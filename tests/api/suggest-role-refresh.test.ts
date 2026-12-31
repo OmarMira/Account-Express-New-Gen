@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   contexts: vi.fn(),
   safeFetch: vi.fn(),
   getAiConfig: vi.fn(),
+  isLocalE5Selected: vi.fn(),
   accounts: vi.fn(),
   webSearch: vi.fn(),
 }));
@@ -22,15 +23,15 @@ vi.mock('@/lib/api-handler', () => ({ apiHandler: (handler: unknown) => handler 
 vi.mock('@/lib/context-storage', () => ({ requireCompanyContext: () => ({ companyId: 'active-company', userId: 'active-user' }) }));
 vi.mock('@/lib/module-entitlement-guard', () => ({ requireModuleEntitlement: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-vi.mock('@/lib/db', () => ({ db: {
+vi.mock('@/lib/db', () => ({ db: { companyModuleEntitlement:{findFirst:vi.fn(async ({where}:{where:{moduleKey:string}})=>({enabled:['accounting','banking'].includes(where.moduleKey)}))},
   company: { findUnique: mocks.company },
   companyKnowledge: { findFirst: mocks.identity, findMany: mocks.identities },
   bankTransaction: { findMany: mocks.transactions, count: mocks.selectionCount },
-  systemMemory: { findFirst: mocks.memoryRead, findMany: mocks.memoryList, upsert: mocks.memoryWrite },
+  systemMemory: { findFirst: mocks.memoryRead, findMany: mocks.memoryList, upsert: mocks.memoryWrite, updateMany: async ({where,data}:any)=>{await mocks.memoryWrite({where,create:{content:data.content}});return {count:1}}, createMany: async ({data}:any)=>{await mocks.memoryWrite({where:{id:data[0].id},create:data[0]});return {count:1}} },
   entityContext: { findMany: mocks.contexts },
   glAccount: { findMany: mocks.accounts },
 } }));
-vi.mock('@/lib/ai-config', () => ({ getAiConfig: mocks.getAiConfig }));
+vi.mock('@/lib/ai-config', () => ({ getAiConfig: mocks.getAiConfig, isLocalE5Selected:mocks.isLocalE5Selected }));
 vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: mocks.safeFetch }));
 vi.mock('@/lib/services/web-search-service', () => ({ searchEntity: mocks.webSearch }));
 
@@ -2251,10 +2252,12 @@ describe('verified receipt checks the internal receivable ledger before asking',
     expect(response.status).toBe(200);
     const result=await response.json();
     expect(result.accountId).toBeNull();
-    expect(result.question).toBe(linkedChild ? '\u00bfEs el cobro de una factura ya registrada como cuenta por cobrar?' : '\u00bfLos pagos recibidos de EXAMPLE ENTITY corresponden a esta actividad: Alquiler de coches entre particulares?');
+    expect(result.question).toBe('\u00bfLos pagos recibidos de EXAMPLE ENTITY corresponden a esta actividad: Alquiler de coches entre particulares?');
     if (!linkedChild) expect(result.interpretation).toContain('Alquiler de coches entre particulares');
     expect(mocks.accounts).toHaveBeenCalledWith(expect.objectContaining({where:{companyId:'active-company',accountType:'asset'}}));
     const payload=JSON.parse(String(mocks.safeFetch.mock.calls[0]?.[1]?.body));
+    expect(payload.messages[0].content).toContain('ACTIVE COMPANY PRODUCT CAPABILITIES');
+    expect(payload.messages[0].content).toContain('sales=PARTIAL/not enabled');
     expect(Boolean(JSON.parse(payload.messages[1].content).bankFacts.emptyReceivableLedger)).toBe(!linkedChild);
   });
   it.each([
@@ -2319,6 +2322,8 @@ describe('shared bank preview evidence boundary', () => {
     expect(mocks.memoryWrite).not.toHaveBeenCalled();
     await request({...selection,previewQuestion:'Purpose?',previewAnswer:'un concepto particular'},'es');
     const payload=JSON.parse(String(mocks.safeFetch.mock.calls[0]?.[1]?.body));
+    expect(payload.messages[0].content).toContain('ACTIVE COMPANY PRODUCT CAPABILITIES');
+    expect(payload.messages[0].content).toContain('sales=PARTIAL/not enabled');
     const input=JSON.parse(payload.messages[1].content);
     expect(input).toMatchObject({relationship:'Cliente',relationshipEvidenceKind:'role_only',relationshipSource:'company_confirmed'});
     expect(input.catalog.map((account:{code:string})=>account.code)).toEqual(['R']);
@@ -2571,5 +2576,67 @@ describe('confirmed purpose survives provider limits and contradictory questions
     const next=await (await request({...input,previewQuestion:data.question,previewAnswer:'otro concepto particular',previewLocalOnly:true},'es')).json();
     expect(next).toMatchObject({accountId:null,question:null,localOnly:true,accountIssue:'unresolved'});
     expect(mocks.safeFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('E5 isolated real provider', () => {
+  const input={previewAccountOnly:true,previewSelection:{bankAccountId:'lab-bank',ids:['lab-tx']},description:'Financed equipment installment, principal and interest',previewCounterparty:'Fictitious Equipment Finance',previewRole:'Equipment finance company',directionProfile:{debitPct:1,creditPct:0}};
+  beforeEach(()=>{
+    vi.stubEnv('AE_E5_LAB','1');
+    mocks.isLocalE5Selected.mockResolvedValue(true);
+    mocks.identity.mockResolvedValue(null);
+    mocks.selectionCount.mockResolvedValue(1);
+    mocks.memoryRead.mockResolvedValue({content:'[]'});
+    mocks.transactions.mockResolvedValue([{id:'lab-tx', description:input.description,amount:-450}]);
+    mocks.accounts.mockResolvedValue([]);
+    mocks.getAiConfig.mockRejectedValue(new Error('External provider disabled for laboratory'));
+    mocks.safeFetch.mockRejectedValue(new Error('No external calls allowed'));
+  });
+  it('returns locally inferred alternatives through the real account preview contract',async()=>{
+    const response=await request(input,'en');
+    const result=await response.json();
+    console.log('E5_ROUTE_RESULT',JSON.stringify(result));
+    expect(response.status).toBe(200);
+    expect(result).toMatchObject({accountId:null,localOnly:true,question:expect.stringContaining('loan principal')});
+    expect(result.question).toContain('loan interest');
+    expect(mocks.safeFetch).not.toHaveBeenCalled();expect(mocks.getAiConfig).not.toHaveBeenCalled();expect(mocks.memoryWrite).not.toHaveBeenCalled();
+  },60000);
+  it('does not assign a concept or account when inference cannot run',async()=>{
+    vi.stubEnv('AE_E5_LAB_WORKER','');
+    const response=await request(input,'en');const result=await response.json();
+    expect(response.status).toBe(200);expect(result.accountId).toBeNull();expect(result.localOnly).toBe(true);
+    expect(mocks.safeFetch).not.toHaveBeenCalled();expect(mocks.getAiConfig).not.toHaveBeenCalled();
+  },60000);
+  it('retains the operator answer rather than asking it again on a retry',async()=>{
+    mocks.memoryRead.mockResolvedValue({content:JSON.stringify([{question:'Which purpose describes the transaction?',answer:'Principal and interest on funded equipment'}])});
+    const response=await request(input,'en');const result=await response.json();
+    console.log('E5_CONFIRMED_RESULT',JSON.stringify(result));
+    expect(response.status).toBe(200);expect(result.accountId).toBeNull();expect(result.question).toBeNull();
+    expect(mocks.safeFetch).not.toHaveBeenCalled();expect(mocks.getAiConfig).not.toHaveBeenCalled();
+  },60000);
+});
+
+import { e5ConfirmedGuidance } from '@/lib/services/e5-confirmed-guidance';
+describe('E5 confirmed catalog safety',()=>{
+  const fee={id:'actual-chart-id',code:'ANY-93',name:'Bank fees',accountType:'expense',normalBalance:'debit',parentId:null};
+  const principal={id:'any-loan-id',code:'X-47',name:'Loans payable',accountType:'liability',normalBalance:'credit',parentId:null};
+  const check=(answers:string[],samples:string[],accounts:import("@/lib/services/entity-account-guidance").GuidanceAccount[]= [fee],identity='Fictitious Bank',eligibleIds=new Set(accounts.map(a=>a.id)))=>e5ConfirmedGuidance({answers,samples,accounts,direction:'out',locale:'en',identity,eligibleIds});
+  it('suggests a unique actual dynamic account only for the confirmed purpose',()=>{
+    expect(check(['bank fee'],['ACH bank service charge'])).toMatchObject({kind:'suggestion',guidance:{account:{id:'actual-chart-id',code:'ANY-93'},needsClarification:false}});
+  });
+  it('rejects account guessing, contradictory purposes, wrong nature and ambiguity',()=>{
+    expect(check(['yes'],['ACH bank service charge'])).toBeNull();
+    expect(check(['not a bank fee'],['ACH bank service charge'])).toBeNull();
+    expect(check(['bank fee','loan interest'],['ACH charge'])).toBeNull();
+    expect(check(['bank fee'],['ACH charge'],[{...fee,accountType:'liability',normalBalance:'credit'}])).toBeNull();
+    expect(check(['bank fee'],['ACH charge'],[fee,{...fee,id:'duplicate',code:'different'}])).toBeNull();
+  });
+  it('never routes a payment containing loan principal and interest into a single account',()=>{
+    expect(check(['loan principal'],['Financed equipment installment, principal and interest'],[principal])).toMatchObject({kind:'split'});
+  });
+  it('never picks a parent when scoped descendants exist or a foreign scope was excluded',()=>{
+    const scoped={...principal,id:'foreign-leaf',code:'Y-93',name:'Loans payable · Other lender',parentId:principal.id};
+    expect(check(['loan principal'],['Loan principal debit'],[principal,scoped],'Different lender',new Set([principal.id]))).toBeNull();
+    expect(check(['loan principal'],['Loan principal debit'],[principal,scoped],'Different lender')).toBeNull();
   });
 });

@@ -151,7 +151,7 @@ describe('ReconciliationService', () => {
     const bankTx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-03-03',
       amount: 1100.0,
-      description: 'Zelle payment from RODRIGO OCHOA',
+      description: 'Zelle payment from JAVIER SOTO',
       reference: 'T0YKY6RCL',
     });
 
@@ -189,7 +189,7 @@ describe('ReconciliationService', () => {
     const bankTx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-03-03',
       amount: 1100.0, // Depósito positivo
-      description: 'Zelle payment from RODRIGO OCHOA',
+      description: 'Zelle payment from JAVIER SOTO',
       reference: 'T0YKY6RCL',
     });
 
@@ -333,7 +333,7 @@ describe('ReconciliationService', () => {
       const bankTx = await createTestBankTransaction(company.id, statement.id, {
         date: '2025-03-03',
         amount: 1100.0,
-        description: 'Zelle payment from RODRIGO OCHOA',
+        description: 'Zelle payment from JAVIER SOTO',
         reference: 'T0YKY6RCL',
       });
 
@@ -379,7 +379,7 @@ describe('ReconciliationService', () => {
       const bankTx = await createTestBankTransaction(company.id, statement.id, {
         date: '2025-03-03',
         amount: 1100.0,
-        description: 'Zelle payment from RODRIGO OCHOA',
+        description: 'Zelle payment from JAVIER SOTO',
         reference: 'T0YKY6RCL',
       });
 
@@ -433,7 +433,7 @@ describe('ReconciliationService', () => {
       const bankTx = await createTestBankTransaction(company.id, statement.id, {
         date: '2025-03-03',
         amount: 1100.0,
-        description: 'Zelle payment from RODRIGO OCHOA',
+        description: 'Zelle payment from JAVIER SOTO',
       });
 
       const incomeGl = await createTestGlAccount({ companyId: company.id, code: '4010', name: 'Sales Revenue', accountType: 'revenue', normalBalance: 'credit' });

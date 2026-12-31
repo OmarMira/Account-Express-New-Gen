@@ -14,6 +14,7 @@ import {
 import { createSession } from '@/lib/sessions';
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assistant-conversation-memory';
 
 describe('Bank Rules Consolidation — Integration Tests', () => {
   beforeEach(async () => {
@@ -160,7 +161,8 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
 
   describe('Apply-all maxApplyTransactions cap', () => {
     async function setupApplyAllTest(companyId: string, token: string, glAccountId: string) {
-      const bankAccount = await createTestBankAccount(companyId, glAccountId, 'Test Bank');
+      const bankGl=await createTestGlAccount({companyId,code:'1010',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+      const bankAccount = await createTestBankAccount(companyId, bankGl.id, 'Test Bank');
       const statement = await createTestBankStatement(companyId, bankAccount.id);
 
       // Create a rule that matches "AMAZON" transactions
@@ -170,7 +172,8 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
           name: 'Amazon Rule',
           conditionType: 'contains',
           conditionValue: 'AMAZON',
-          transactionDirection: 'any',
+          transactionDirection: 'debit',
+          debitGlAccountId: glAccountId,
           glAccountId,
           priority: 10,
         },
@@ -193,25 +196,30 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
       return { bankAccount, statement };
     }
 
+
+    async function reviewAndApply(companyId:string,userId:string,token:string,expected:number){
+      const movements=await db.bankTransaction.findMany({where:{statement:{bankAccount:{companyId}},glAccountId:null},select:{id:true,statement:{select:{bankAccountId:true}}}});
+      const key=await bankClarificationKey(companyId,userId,movements[0].statement.bankAccountId,movements.map(m=>m.id));if(!key)throw Error('Missing fixture evidence');
+      await saveBankClarifications(companyId,key,[{question:'What is the purpose?',answer:'bank fee'}]);
+      const request=(body:object)=>new NextRequest('http://localhost/api/bank-rules/apply-all',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({companyId,...body})});
+      const preview=await applyAll(request({}),{params:Promise.resolve({})});expect(preview.status).toBe(200);
+      const data=await preview.json();expect(data.status,JSON.stringify(data.postingReview?.rows.map((r:{reasons:string[]})=>r.reasons))).toBe('CONFIRMATION_REQUIRED');
+      expect(data.postingReview.rows.reduce((sum:number,row:{transactionIds:string[]})=>sum+row.transactionIds.length,0)).toBe(expected);
+      expect(await db.journalEntry.count({where:{companyId}})).toBe(0);
+      return applyAll(request({confirmed:true,reviewSnapshot:data.postingReview.snapshot}),{params:Promise.resolve({})});
+    }
+
     it('maxApplyTransactions=null debe aplicar todas sin warning', async () => {
       const user = await createTestUser('test@example.com');
       const company = await createTestCompany('Unlimited Co');
       await createTestCompanyMember(user.id, company.id);
       const token = await createSession(user.id);
-      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5000', name: 'Expense' });
+      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5000', name: 'Bank Fees', accountType:'expense',normalBalance:'debit' });
 
       // maxApplyTransactions defaults to null
       await setupApplyAllTest(company.id, token, glAccount.id);
 
-      const req = new NextRequest('http://localhost/api/bank-rules/apply-all', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ companyId: company.id, confirmed: true }),
-      });
-      const res = await applyAll(req, { params: Promise.resolve({}) });
+      const res=await reviewAndApply(company.id,user.id,token,12);
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.matched).toBe(12);
@@ -262,19 +270,11 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
         data: { maxApplyTransactions: 5 },
       });
       const token = await createSession(user.id);
-      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5002', name: 'Expense' });
+      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5002', name: 'Bank Fees', accountType:'expense',normalBalance:'debit' });
 
       await setupApplyAllTest(company.id, token, glAccount.id);
 
-      const req = new NextRequest('http://localhost/api/bank-rules/apply-all', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ companyId: company.id, confirmed: true }),
-      });
-      const res = await applyAll(req, { params: Promise.resolve({}) });
+      const res=await reviewAndApply(company.id,user.id,token,5);
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.matched).toBe(5);
@@ -293,7 +293,7 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
         data: { maxApplyTransactions: 10 },
       });
       const token = await createSession(user.id);
-      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5003', name: 'Expense' });
+      const glAccount = await createTestGlAccount({ companyId: company.id, code: '5003', name: 'Bank Fees', accountType:'expense',normalBalance:'debit' });
 
       await setupApplyAllTest(company.id, token, glAccount.id);
 
@@ -320,15 +320,7 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
         });
       }
 
-      const req = new NextRequest('http://localhost/api/bank-rules/apply-all', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ companyId: company.id, confirmed: true }),
-      });
-      const res = await applyAll(req, { params: Promise.resolve({}) });
+      const res=await reviewAndApply(company.id,user.id,token,10);
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.matched).toBe(10);
@@ -405,8 +397,10 @@ describe('Bank Rules Consolidation — Integration Tests', () => {
         userId: user.id,
       });
 
-      // 2 out of 3 should be auto-categorized
-      expect(result.autoCategorizedCount).toBe(2);
+      // 2 out of 3 should be identified for preventive review, without assignments
+      expect(result.autoCategorizedCount).toBe(0);
+      expect(result.deferredRuleReviews?.reduce((sum,r)=>sum+r.count,0)).toBe(2);
+      expect(await db.journalEntry.count({where:{companyId:company.id}})).toBe(0);
       expect(result.transactionCount).toBe(3);
     });
   });

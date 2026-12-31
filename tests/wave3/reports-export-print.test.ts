@@ -127,7 +127,7 @@ describe('S23b — /api/reports/export printable format', () => {
     expect(res.headers.get('Content-Disposition')).toContain('attachment');
     const csv = await res.text();
     expect(csv).toContain('REPORTE FINANCIERO INTERNO (TRIAL_BALANCE)');
-    expect(csv).not.toContain('LQ&OM LLC');
+    expect(csv).not.toContain('SP & AR LLC');
     expect(csv).toContain('Código,Cuenta,Tipo,Débito,Crédito,Saldo Neto');
   });
 

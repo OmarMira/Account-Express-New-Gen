@@ -93,7 +93,20 @@ async function setDbValue(key: string, value: string): Promise<void> {
  * Migration helper: if no DB record exists but env has a value, it is
  * automatically seeded into the DB for future reads.
  */
-export async function getAiConfig(): Promise<AiConfig> {
+const KEY_LOCAL_MODE = 'ai_local_mode';
+export const e5LabAvailable = () => process.env.AE_E5_LAB === '1' && Boolean(process.env.AE_E5_LAB_PYTHON && process.env.AE_E5_LAB_WORKER);
+export async function isLocalE5Selected(): Promise<boolean> {
+  return await getDbValue(KEY_LOCAL_MODE) === 'e5-local';
+}
+export async function activateLocalE5(): Promise<boolean> {
+  if (!e5LabAvailable()) return false;
+  await setDbValue(KEY_LOCAL_MODE, 'e5-local');
+  clearAiConfigCache();
+  return true;
+}
+export async function getAiConfig(allowInactiveRemote = false): Promise<AiConfig> {
+  // Legacy remote consumers must fail closed while the local engine is selected.
+  if (!allowInactiveRemote && await isLocalE5Selected()) throw new AiConfigMissingError();
   // Cache hit?
   const now = Date.now();
   if (_cached && now - _cachedAt < CACHE_TTL_MS) {
@@ -205,7 +218,7 @@ export async function listSavedAiProviders() {
 
 export async function getSavedAiProvider(providerId: ProviderId): Promise<AiConfig | null> {
   const baseUrl = resolveProviderBaseUrl(providerId);
-  const active = await getAiConfig().catch(() => null);
+  const active = await getAiConfig(true).catch(() => null);
   if (active?.providerId === providerId) return active;
   const profile = readProfile(await getDbValue(profileKey(providerId)));
   if (!profile) return null;
@@ -236,6 +249,7 @@ export async function activateAiProviderProfile(providerId: ProviderId, model?: 
     await write(KEY_ENCRYPTED_KEY, encryptedKey);
     await write(KEY_MODEL, nextModel);
     await write(KEY_BASE_URL, baseUrl);
+    await write(KEY_LOCAL_MODE, 'external');
     return true;
   }, { isolationLevel: 'Serializable' });
   if (success) clearAiConfigCache();
@@ -301,6 +315,9 @@ export interface AiConfigHealth {
 
 export async function checkAiConfigIntegrity(): Promise<AiConfigHealth> {
   try {
+    if(process.env.AE_E5_LAB==='1' && await isLocalE5Selected()){
+      return e5LabAvailable()?{status:'OK',code:'AI_CONFIG_OK',detail:'Local E5 configured; no remote API key required'}:{status:'RECONFIGURATION',code:'AI_PROVIDER_RECONFIGURATION_REQUIRED',detail:'Local E5 runtime missing'};
+    }
     const config = await getAiConfig();
     if (!config.apiKey || config.apiKey.length < 8) {
       return { status: 'CORRUPTED', code: 'AI_CONFIG_CORRUPTED', detail: 'Stored API key is too short or empty' };

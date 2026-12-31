@@ -352,4 +352,25 @@ describe('AuthorityConflictSection (A–F, J)', () => {
     expect(keys.size).toBeGreaterThan(0);
     expect(missing).toEqual([]);
   });
+  it.each([false,true])('shows exact rule review before confirmation; blocked=%s',async(blocked)=>{
+    const snapshot='a'.repeat(64);const review={snapshot,blocked,rows:[{ruleId:'rule-1',ruleName:'Test rule',account:{code:'6010',name:'Expense'},direction:'debit',transactionIds:['tx-conflict-1'],movements:[{id:'tx-conflict-1',date:'2025-04-01',description:'Test debit',amount:-100}],reasons:blocked?['economic_unverified']:[],historicalUse:false}]};
+    let resolved=false;
+    fetchMock.mockImplementation(async(_url:string,init?:RequestInit)=>{
+      if(init?.method==='POST'){
+        const body=JSON.parse(String(init.body));
+        if(!body.confirmed)return {ok:false,status:409,json:async()=>({code:blocked?'POSTING_REVIEW_BLOCKED':'POSTING_REVIEW_REQUIRED',postingReview:review})};
+        expect(body.reviewSnapshot).toBe(snapshot);expect(blocked).toBe(false);resolved=true;
+        return {ok:true,status:200,json:async()=>({})};
+      }
+      return {ok:true,status:200,json:async()=>({conflicts:resolved?[]:[makeConflict()]})};
+    });
+    const user=userEvent.setup();render(<AuthorityConflictSection companyId="company-1" accounts={ACCOUNTS}/>);
+    await user.click(await screen.findByTestId('conflict-choose-rule-app-1'));
+    await user.click(screen.getByTestId('confirm-conflict-resolution-btn'));
+    expect(await screen.findByTestId('posting-review')).toBeInTheDocument();
+    expect(toastMocks.success).not.toHaveBeenCalled();
+    if(blocked){expect(screen.getByTestId('confirm-conflict-resolution-btn')).toBeDisabled();expect(fetchMock.mock.calls.filter(c=>c[1]?.method==='POST')).toHaveLength(1);}
+    else {await user.click(screen.getByTestId('confirm-conflict-resolution-btn'));expect(await screen.findByTestId('authority-conflicts-empty')).toBeInTheDocument();expect(fetchMock.mock.calls.filter(c=>c[1]?.method==='POST')).toHaveLength(2);}
+  });
+
 });

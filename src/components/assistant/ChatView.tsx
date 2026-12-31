@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useCallback, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bot, Sparkles, Loader2, Send, AlertCircle, Plus, Save, Settings } from 'lucide-react';
+import { Sparkles, Loader2, Send, AlertCircle, Plus, Save, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AssistantAvatar, AssistantProcessing } from './AssistantAvatar';
 import { Input } from '@/components/ui/input';
 import { useLanguageStore } from '@/store/language-store';
 import { useAuthStore } from '@/store/auth-store';
@@ -130,9 +131,7 @@ export function ChatView({
                   )}
                 >
                   {msg.role === 'assistant' && (
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 mt-0.5">
-                      <Bot className="size-4 text-primary-text" />
-                    </div>
+                    <AssistantAvatar variant="message" />
                   )}
                   <div className="flex flex-col gap-2 max-w-[80%]">
                     <div
@@ -241,22 +240,14 @@ export function ChatView({
                 animate={{ opacity: 1, y: 0 }}
                 className="flex items-center gap-3"
               >
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary/20">
-                  <Bot className="size-4 text-primary-text" />
-                </div>
-                <div className="flex items-center gap-1 rounded-2xl bg-white/10 px-4 py-3 rounded-bl-md">
-                  <span className="size-2 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
-                  <span className="size-2 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
-                  <span className="size-2 rounded-full bg-primary animate-bounce" />
-                </div>
+                <AssistantAvatar variant="thinking" />
+                <AssistantProcessing label={t('aiAssistant.analyzing')} />
               </motion.div>
             )}
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-4 py-12">
-            <div className="flex size-20 items-center justify-center rounded-2xl bg-primary/15 shadow-lg shadow-blue-500/10">
-              <Bot className="size-10 text-primary-text" />
-            </div>
+            <AssistantAvatar variant="welcome" />
             <div className="text-center">
               <p className="text-lg font-medium text-white">{t('aiAssistant.greeting')}</p>
               <p className="mt-1 text-sm text-muted-foreground">{t('aiAssistant.subtitle')}</p>

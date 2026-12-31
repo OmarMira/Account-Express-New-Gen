@@ -94,3 +94,22 @@ describe('ChatView — internal link navigation', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 });
+
+describe('Assistant avatar decorative states',()=>{
+  it('shows welcome avatar without changing the chat input',()=>{
+    render(<ChatView {...defaultProps} messages={[]}/>);
+    expect(screen.getByTestId('assistant-avatar')).toHaveAttribute('data-variant','welcome');
+    expect(screen.getByTestId('assistant-avatar')).toHaveAttribute('aria-hidden','true');
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+  });
+  it('keeps a message avatar and shows the thinking avatar only while loading',()=>{
+    const messages=createMessage('test response');
+    const view=render(<ChatView {...defaultProps} messages={messages} isLoading/>);
+    expect(screen.getAllByTestId('assistant-avatar').map(node=>node.getAttribute('data-variant'))).toEqual(['message','thinking']);
+    expect(screen.getByRole('status')).toHaveTextContent('aiAssistant.analyzing');
+    expect(screen.getByTestId('assistant-processing').querySelector('svg')).toBeInTheDocument();
+    view.rerender(<ChatView {...defaultProps} messages={messages}/>);
+    expect(screen.queryByTestId('assistant-processing')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('assistant-avatar').map(node=>node.getAttribute('data-variant'))).toEqual(['message']);
+  });
+});

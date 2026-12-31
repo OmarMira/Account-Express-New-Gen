@@ -94,7 +94,7 @@ const mockContextCliente: EntityContextWithGlAccount = {
 const mockContextSocio: EntityContextWithGlAccount = {
   id: 'ctx_3',
   companyId: 'comp_1',
-  pattern: 'laura quijano',
+  pattern: 'sonia prado',
   role: 'SOCIO',
   roles: null,
   glAccountId: null,
@@ -161,14 +161,14 @@ describe('resolveContextRole', () => {
 
   it('selects higher priority role when multiple contexts match', () => {
     // Both PROVEEDOR and SOCIO patterns overlap
-    const candidate = makeCandidate({ canonicalName: 'OMAR MIRA' });
-    const description = 'Zelle payment to OMAR MIRA';
-    // Create a second PROVEEDOR context that also matches "omar mira"
+    const candidate = makeCandidate({ canonicalName: 'ALEX RIVAS' });
+    const description = 'Zelle payment to ALEX RIVAS';
+    // Create a second PROVEEDOR context that also matches "alex rivas"
     const inputWithOverlap: EnrichmentInput = {
       ...input,
       contexts: [
-        { ...mockContextProveedor, pattern: 'omar mira' },
-        { ...mockContextSocio, pattern: 'omar mira' },
+        { ...mockContextProveedor, pattern: 'alex rivas' },
+        { ...mockContextSocio, pattern: 'alex rivas' },
       ],
     };
     const result = resolveContextRole(candidate, description, inputWithOverlap);
@@ -180,7 +180,7 @@ describe('resolveContextRole', () => {
   it('handles SOCIO conflict via knownSocioPatterns', () => {
     // Transaction with merchant at P1 + SOCIO name at INDN
     const candidate = makeCandidate({ canonicalName: 'ACME CORP' });
-    const description = 'AMERICAN EXPRESS DES:PMT ID:123 INDN:LAURA QUIJANO CO ID:987';
+    const description = 'AMERICAN EXPRESS DES:PMT ID:123 INDN:SONIA PRADO CO ID:987';
     const inputWithSocioConflict: EnrichmentInput = {
       contexts: [
         { ...mockContextProveedor, pattern: 'american express' },
@@ -188,7 +188,7 @@ describe('resolveContextRole', () => {
       ],
       glAccounts: mockGlAccounts,
       rolePriorities: { PROVEEDOR: 1, SOCIO: 3 },
-      knownSocioPatterns: ['laura quijano'],
+      knownSocioPatterns: ['sonia prado'],
     };
     const result = resolveContextRole(candidate, description, inputWithSocioConflict);
     expect(result).not.toBeNull();
@@ -197,12 +197,12 @@ describe('resolveContextRole', () => {
   });
 
   it('returns null when SOCIO conflict excludes all matches', () => {
-    const candidate = makeCandidate({ canonicalName: 'LAURA QUIJANO' });
-    const description = 'AMERICAN EXPRESS DES:PMT ID:123 INDN:LAURA QUIJANO CO ID:987';
+    const candidate = makeCandidate({ canonicalName: 'SONIA PRADO' });
+    const description = 'AMERICAN EXPRESS DES:PMT ID:123 INDN:SONIA PRADO CO ID:987';
     const inputSocioOnly: EnrichmentInput = {
       contexts: [mockContextSocio],
       glAccounts: mockGlAccounts,
-      knownSocioPatterns: ['laura quijano'],
+      knownSocioPatterns: ['sonia prado'],
     };
     const result = resolveContextRole(candidate, description, inputSocioOnly);
     // SOCIO excluded by conflict, no other contexts → null

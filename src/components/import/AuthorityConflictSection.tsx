@@ -9,6 +9,9 @@ import { toast } from 'sonner';
 import { useLanguageStore } from '@/store/language-store';
 import { AccountSelector, type GlAccountOption } from '@/components/spa/journal/AccountSelector';
 import { logger } from '@/lib/logger';
+import { PostingReviewPanel } from '@/components/spa/PostingReviewPanel';
+import type { PostingReview } from '@/lib/services/bank-rule-posting-review';
+import { useAuthStore } from '@/store/auth-store';
 
 export interface AuthorityConflictItem {
   approvalId: string;
@@ -102,6 +105,8 @@ export function AuthorityConflictSection({
   const [conflicts, setConflicts] = useState<AuthorityConflictItem[]>([]);
   const [pendingChoice, setPendingChoice] = useState<PendingChoice | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [postingReview,setPostingReview]=useState<{approvalId:string;review:PostingReview}|null>(null);
+  useEffect(()=>{setPostingReview(null)},[pendingChoice]);
 
   const fetchConflicts = useCallback(async () => {
     setFetchState('loading');
@@ -154,7 +159,9 @@ export function AuthorityConflictSection({
     const payload =
       pendingChoice.decision === 'MANUAL_GL'
         ? { decision: 'MANUAL_GL', glAccountId: pendingChoice.glAccountId }
-        : { decision: pendingChoice.decision };
+        : pendingChoice.decision==='APPLY_RULE' && postingReview?.approvalId===item.approvalId
+          ? {decision:pendingChoice.decision,confirmed:true,reviewSnapshot:postingReview.review.snapshot}
+          : { decision: pendingChoice.decision };
 
     setSubmittingId(item.approvalId);
     try {
@@ -177,8 +184,11 @@ export function AuthorityConflictSection({
 
       const errBody = (await res.json().catch(() => null)) as {
         error?: string;
-        code?: string;
+        code?: string; postingReview?: PostingReview;
       } | null;
+      if(errBody?.postingReview && (errBody.code==='POSTING_REVIEW_REQUIRED'||errBody.code==='POSTING_REVIEW_BLOCKED')){
+        setPostingReview({approvalId:item.approvalId,review:errBody.postingReview});return;
+      }
 
       if (res.status === 409 && errBody?.code === 'CONFLICT_STALE') {
         toast.error(t('banks.authorityConflicts.staleError'));
@@ -257,7 +267,7 @@ export function AuthorityConflictSection({
   }
 
   return (
-    <section data-testid="authority-conflict-section" className="space-y-3">
+    <section data-context-help="imports.authorityConflict" data-testid="authority-conflict-section" className="space-y-3">
       <div className="flex items-center gap-2 text-sm font-medium text-warning">
         <ShieldAlert className="size-4" />
         {t('banks.authorityConflicts.title')}
@@ -431,12 +441,16 @@ export function AuthorityConflictSection({
                   </div>
                 )}
 
+                {pendingChoice.decision==='APPLY_RULE' && postingReview?.approvalId===item.approvalId && <PostingReviewPanel review={postingReview.review} onReviewRule={(ruleId,locked)=>{
+                  useAuthStore.getState().setRuleReviewTarget({companyId,ruleId,locked});
+                  useAuthStore.getState().setCurrentView('bank-rules');
+                }}/>}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     size="sm"
                     data-testid="confirm-conflict-resolution-btn"
-                    disabled={!canConfirm}
+                    data-context-help="imports.authorityConflict" disabled={!canConfirm || (pendingChoice.decision==='APPLY_RULE' && postingReview?.approvalId===item.approvalId && postingReview.review.blocked)}
                     onClick={() => void confirmResolution(item)}
                   >
                     {submittingId === item.approvalId ? (
@@ -445,7 +459,7 @@ export function AuthorityConflictSection({
                         {t('banks.authorityConflicts.confirming')}
                       </>
                     ) : (
-                      t('banks.authorityConflicts.confirmResolution')
+                      pendingChoice.decision==='APPLY_RULE' && postingReview?.approvalId!==item.approvalId ? t('bankRules.postingReview.preview') : t('banks.authorityConflicts.confirmResolution')
                     )}
                   </Button>
                   <Button

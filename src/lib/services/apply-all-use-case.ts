@@ -1,3 +1,6 @@
+import { runRuleWriteTransaction } from '@/lib/services/rule-write-transaction';
+import { lockPostingRules } from '@/lib/services/bank-rule-posting-lock';
+import { buildPostingReview, postingReviewDecision, type PostingReview } from '@/lib/services/bank-rule-posting-review';
 import type { Prisma } from '@prisma/client';
 import { createAuditLogWithRetry } from '@/lib/audit';
 import { db } from '@/lib/db';
@@ -18,7 +21,8 @@ import { APPLY_ALL_OBSERVATION_CONFIG } from '@/lib/operational-policy/apply-all
 import { evaluateOperationalPolicy } from '@/lib/operational-policy/policy-service';
 import type { OperationalPolicyDecision, OperationalPolicyProfile } from '@/lib/operational-policy/types';
 import { AppError, ValidationError } from '@/lib/api-error';
-import { evaluateTransactionAgainstRules } from '@/lib/services/rule-precedence-engine';
+import { evaluateBankRuleDecision } from '@/lib/services/bank-rule-decision';
+import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import { toRulePrecedenceRule } from '@/lib/services/rule-precedence-shadow';
 import type { RulePrecedenceRule, RulePrecedenceTransaction } from '@/lib/services/rule-precedence-engine';
 
@@ -83,6 +87,7 @@ export interface ApplyAllUseCaseResult {
   applyResult: ApplyResult;
   policyObservation?: PolicyObservationResponse;
   enforcement?: EnforcementResult;
+  postingReview?: PostingReview;
 }
 
 function buildObservationWindow(
@@ -298,6 +303,13 @@ async function persistOperationalPolicyObservationBestEffort(
 
 export interface ApplyAllUseCaseOptions {
   confirmed?: boolean;
+  /** Public route always requires exact review; this flag preserves the existing internal policy contract. */
+  requirePostingReview?: boolean;
+  reviewSnapshot?: string;
+  selectedRuleIds?: string[];
+  bankAccountId?: string;
+  selectedMovementIds?: string[];
+  origin?: 'batch'|'auto-reconciliation';
   mode?: 'batch' | 'single';
   transactionId?: string;
   forcedRuleId?: string;
@@ -416,7 +428,7 @@ async function resolveCandidateForSingleTx(
     bankAccountId: bankTx.statement.bankAccountId,
   };
 
-  const match = evaluateTransactionAgainstRules(txData, engineRules);
+  const match = evaluateBankRuleDecision({ ...txData, companyId }, engineRules, await loadEntityFirstContext(companyId));
 
   const isCandidate = match.candidates.some((c) => c.ruleId === forcedRule.id);
   if (!isCandidate) {
@@ -445,8 +457,10 @@ async function applySingleTransaction(
   forcedRuleId: string,
   transactionId: string,
   userId: string,
+  reviewSnapshot?: string,
 ): Promise<ApplyResult> {
-  return db.$transaction(async (tx) => {
+  return runRuleWriteTransaction(async (tx) => {
+    if(reviewSnapshot){await lockPostingRules(tx as unknown as Prisma.TransactionClient,companyId,matchResult.matchedRules.map(r=>r.rule.id));const review=await buildPostingReview(companyId,userId,matchResult,tx as unknown as typeof db);if(postingReviewDecision(review,true,reviewSnapshot)!=='EXECUTED')throw new AppError(409,'The reviewed movements or accounts changed; review again.','STALE_POSTING_REVIEW');}
     const applyResult = await executeApplyAll(companyId, tx, matchResult, {
       userId,
       origin: 'single',
@@ -470,14 +484,25 @@ async function applySingleTransaction(
       }, tx as unknown as Prisma.TransactionClient, 1);
     }
     return applyResult;
-  });
+  },{isolationLevel:'Serializable'});
 }
 
 // ── Single-mode orchestrator ───────────────────────────────────────
 
+async function preventiveGate(companyId:string,match:MatchResult,options:Pick<ApplyAllUseCaseOptions,'confirmed'|'userId'|'requirePostingReview'|'reviewSnapshot'>):Promise<ApplyAllUseCaseResult|null>{
+  if(!options.requirePostingReview||!match.matchedRules.length)return null;
+  const review=await buildPostingReview(companyId,options.userId??'system',match);
+  const decision=postingReviewDecision(review,options.confirmed,options.reviewSnapshot);
+  if(decision==='EXECUTED')return null;
+  const enforcement:EnforcementResult=decision==='BLOCKED'
+    ?{status:'BLOCKED',block:{reasonCode:'RULE_REVIEW_BLOCKED',summary:'Review the banking rule and assigned account before posting.'}}
+    :{status:'CONFIRMATION_REQUIRED',decision:{reasonCode:'RULE_POSTING_REVIEW_REQUIRED',summary:'Review the exact movements and accounts before posting.',profileId:'rule-posting-review',profileVersion:'1',readinessStatus:'READY'},context:{transactionCount:match.totalCount,matchedRuleCount:match.matchedRules.length}};
+  return {matchResult:match,applyResult:{appliedCount:0,journalEntryCount:0},enforcement,postingReview:review};
+}
+
 async function executeSingleUseCase(
   companyId: string,
-  options: Required<Pick<ApplyAllUseCaseOptions, 'transactionId' | 'forcedRuleId' | 'userId'>> & { confirmed?: boolean },
+  options: Required<Pick<ApplyAllUseCaseOptions, 'transactionId' | 'forcedRuleId' | 'userId'>> & Pick<ApplyAllUseCaseOptions,'confirmed'|'requirePostingReview'|'reviewSnapshot'>,
 ): Promise<ApplyAllUseCaseResult> {
   const { transactionId, forcedRuleId, confirmed, userId } = options;
 
@@ -486,9 +511,9 @@ async function executeSingleUseCase(
 
   verifyNotAlreadyApplied(bankTx);
 
-  await verifyPeriodNotLocked(companyId, bankTx.date);
-
   const { matchResult } = await resolveCandidateForSingleTx(companyId, bankTx, forcedRule);
+  const gate=await preventiveGate(companyId,matchResult,options);if(gate)return gate;
+  await verifyPeriodNotLocked(companyId, bankTx.date);
 
   const { enforcement: enforcementResult } = await evaluatePolicy(companyId, matchResult, confirmed);
 
@@ -504,7 +529,7 @@ async function executeSingleUseCase(
   // selected this one transaction AND this one rule), so it keeps posting
   // directly. S22(b) review applies to the batch flow, where no human picked
   // the individual entries.
-  const applyResult = await applySingleTransaction(companyId, matchResult, forcedRuleId, transactionId, userId ?? 'system');
+  const applyResult = await applySingleTransaction(companyId, matchResult, forcedRuleId, transactionId, userId ?? 'system',options.requirePostingReview?options.reviewSnapshot:undefined);
 
   return { matchResult, applyResult, enforcement: enforcementResult };
 }
@@ -521,10 +546,12 @@ export async function executeApplyAllUseCase(
       transactionId: options.transactionId,
       forcedRuleId: options.forcedRuleId,
       confirmed: options.confirmed,
+      requirePostingReview: options.requirePostingReview,
+      reviewSnapshot: options.reviewSnapshot,
       userId: options.userId ?? 'system',
     });
   }
-  const result = await matchTransactionsWithShadow(companyId, { limit: 200 });
+  const result = await matchTransactionsWithShadow(companyId, { limit: 200, selectedRuleIds:options?.selectedRuleIds,bankAccountId:options?.bankAccountId,selectedMovementIds:options?.selectedMovementIds });
   const { matchResult } = result;
 
   if (matchResult.matchedRules.length === 0 || matchResult.totalCount === 0) {
@@ -535,6 +562,7 @@ export async function executeApplyAllUseCase(
   }
 
   // ── S7-11: Enforcement evaluation ──────────────────────
+  const gate=await preventiveGate(companyId,matchResult,options??{});if(gate)return gate;
   const { enforcement: enforcementResult, reviewRequired } = await evaluatePolicy(
     companyId,
     matchResult,
@@ -551,13 +579,14 @@ export async function executeApplyAllUseCase(
   }
 
   // ── Transaction ────────────────────────────────────────
-  const applyResult = await db.$transaction(async (tx) => {
+  const applyResult = await runRuleWriteTransaction(async (tx) => {
+    if(options?.requirePostingReview){await lockPostingRules(tx as unknown as Prisma.TransactionClient,companyId,matchResult.matchedRules.map(r=>r.rule.id));const review=await buildPostingReview(companyId,options.userId??'system',matchResult,tx as unknown as typeof db);if(postingReviewDecision(review,true,options.reviewSnapshot)!=='EXECUTED')throw new AppError(409,'The reviewed movements or accounts changed; review again.','STALE_POSTING_REVIEW');}
     return executeApplyAll(companyId, tx, matchResult, {
       userId: options?.userId ?? 'system',
-      origin: 'batch',
+      origin: options?.origin??'batch',
       requiresReview: reviewRequired,
     });
-  });
+  },{isolationLevel:'Serializable'});
 
   // ── Shadow persist ─────────────────────────────────────
   if (result.kind === 'with-shadow') {

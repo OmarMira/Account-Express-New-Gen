@@ -47,7 +47,7 @@ vi.mock('@/lib/logger', () => ({
 import { db } from '@/lib/db';
 import { POST as createLearningRule } from '@/app/api/learning/rules/route';
 
-const LAURA_CONDITIONS = [{ field: 'description', operator: 'contains', value: 'laura quijano' }];
+const LAURA_CONDITIONS = [{ field: 'description', operator: 'contains', value: 'sonia prado' }];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -116,14 +116,14 @@ describe('POST /api/learning/rules — duplicate signature guard (S1)', () => {
 
   it('rejects the reported legacy-pattern repeat (same pattern + direction, different account)', async () => {
     const first = await postRule({
-      pattern: 'laura quijano',
+      pattern: 'sonia prado',
       lockedDirection: 'debit',
       debitGlAccountId: 'gl-3010-03',
     });
     expect(first.status).toBe(200);
 
     const second = await postRule({
-      pattern: 'laura quijano',
+      pattern: 'sonia prado',
       lockedDirection: 'debit',
       debitGlAccountId: 'gl-3010-02',
     });

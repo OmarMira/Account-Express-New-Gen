@@ -1,3 +1,4 @@
+import {loadDetectionConfig} from '@/lib/config/detection-config';
 if (typeof process === 'undefined' || !process.versions?.node) {
   throw new Error('Requires Node.js runtime (not Edge)');
 }
@@ -12,6 +13,7 @@ export { jaroWinkler, jaro } from '@/lib/utils/string-similarity';
 
 // ========== INTERFACES TIPIFICADAS (V3.0 Zero-Any) ==========
 export interface EntityDetectionConfig {
+  clusterMode?:'fuzzy'|'exact'|'hybrid';
   sanitization: {
     stripPatterns: Array<{
       name: string;
@@ -79,7 +81,7 @@ export interface EntityCandidate {
 }
 
 // ========== CACHE DE CONFIGURACIÓN ==========
-// Config is now hardcoded (was loaded from rules/entity-detection.json).
+// Generic structural grammar; clustering settings come from each company.
 // The JSON file is deprecated — use DetectionConfig DB table for overrides.
 let cachedConfig: EntityDetectionConfig | null = null;
 
@@ -92,16 +94,17 @@ const DEFAULT_ENTITY_DETECTION_CONFIG: EntityDetectionConfig = {
       // ser la identidad de la entidad, no un id de referencia.
       { name: 'remove_conf_ref_ids', regex: '(Conf#|Ref#|ID:|ID: Indn:|TRX)\\s*\\S*|\\b\\d{10,}\\b|\\$[\\d,]+\\.\\d{2}', replacement: '', flags: 'gi' },
       { name: 'remove_dates', regex: '\\b\\d{1,2}[\\/\\-\\.]\\d{1,2}[\\/\\-\\.]\\d{2,4}\\b', replacement: '' },
-      { name: 'remove_banks_prefixes', regex: '\\b(BKOFAMERICA|DEPOSIT|MOBILE|PAYMENT|TRANSFER|Zelle payment)\\b', replacement: '', flags: 'gi' },
+      { name: 'remove_banks_prefixes', regex: '\\b(DEPOSIT|MOBILE|PAYMENT|TRANSFER|Zelle payment)\\b', replacement: '', flags: 'gi' },
       { name: 'remove_descriptors', regex: '(DES:|WEB|CCD|PMT INFO:[^\\s]+)', replacement: '', flags: 'gi' },
     ],
   },
   extraction: {
     strategies: [
-      { priority: 1, pattern: '^(RAISER\\s*\\d*|LYFT[\\*\\.]?COM|TURO\\s*\\d*|AMERICAN\\s*EXPRESS|SETOYOTA\\s*FIN[\\/\\w]*|HOME\\s*DEPOT|KMF[\\w\\.]*|UBER\\s*USA\\s*\\d*|RIDELYFT)\\b', description: 'Captura nombres de empresas con variantes numéricas y de formato al inicio de la descripción.' },
-      { priority: 2, pattern: '\\b(?:from|to|payee)\\s+([A-ZÀ-ÿ0-9\\s\\.&\\-\']{2,40})', description: 'Busca nombre tras from, to o payee.' },
-      { priority: 3, pattern: '\\bINDN:\\s*([A-ZÀ-ÿ0-9\\s\\.&\\-\']+?)(?=\\s+(?:CO ID:|ID:|CCD|WEB)|$)', description: 'Busca nombre tras INDN: hasta marcador técnico.' },
-      { priority: 1, pattern: '^([A-ZÀ-ÿ0-9\\s\\.\\,&\\-\']{2,40})(?=\\s+(DES:|ID:|\\d{2}\\/))', description: 'Fallback: Primera secuencia de texto largo antes de un descriptor técnico.' },
+      // Structure of a statement, never a list of known companies. The ACH
+      // merchant field, transfer participant and INDN are distinct roles.
+      { priority: 1, pattern: String.raw`^([\p{L}\p{N}][\p{L}\p{N}\s.,&*'’/\-]{1,79}?)(?=\s+(?:DES\s*:|CO\s+ID\s*:|ID\s*:|INDN\s*:|CCD\b|WEB\b|PPD\b|POS\b|PURCHASE\b|\d{1,2}[/-]\d{1,2}\b)|$)`, description: 'Observed merchant text before a structural bank field.' },
+      { priority: 2, pattern: String.raw`\b(?:from|to|payee)\s+([\p{L}\p{N}][\p{L}\p{N}\s.,&'’/\-]{1,79}?)(?=\s+(?:for|memo|conf(?:irmation)?|ref(?:erence)?|id|des)\b|$)`, description: 'Observed transfer participant.' },
+      { priority: 3, pattern: String.raw`\bINDN\s*:\s*([\p{L}\p{N}][\p{L}\p{N}\s.,&'’/\-]{1,79}?)(?=\s+(?:CO\s+ID\s*:|ID\s*:|CCD\b|WEB\b)|$)`, description: 'Observed ACH individual, not inferred payee.' },
     ],
   },
   clustering: {
@@ -121,6 +124,12 @@ export function loadConfig(): EntityDetectionConfig {
   if (cachedConfig) return cachedConfig;
   cachedConfig = { ...DEFAULT_ENTITY_DETECTION_CONFIG };
   return cachedConfig;
+}
+
+/** Tenant overrides affect detection, not a hidden process-wide setting. */
+export async function loadCompanyEntityDetectionConfig(companyId:string):Promise<EntityDetectionConfig>{
+ const settings=await loadDetectionConfig(companyId);const base=loadConfig();
+ return {...base,clusterMode:settings.clusterMode,clustering:{...base.clustering,threshold:settings.threshold},validation:{...base.validation,minOccurrences:settings.minOccurrences}};
 }
 
 // ========== PRE-PROCESSING + SANITIZACIÓN ==========
@@ -171,7 +180,7 @@ export function extractComponents(
 
   for (const strategy of strategies) {
     try {
-      const rx = new RegExp(strategy.pattern, 'i');
+      const rx = new RegExp(strategy.pattern, 'iu');
       const match = desc.match(rx);
       if (match) {
         const extracted = (match[1] || match[0]).trim();
@@ -186,6 +195,7 @@ export function extractComponents(
     }
   }
 
+  if(result.transferName&&!/\bDES\s*:/i.test(desc))result.merchant=null;
   return result;
 }
 
@@ -194,6 +204,7 @@ export function extractComponents(
 export function extractStatementParticipants(description: string, config: EntityDetectionConfig = loadConfig()) {
   const fields = extractComponents(description, config);
   return ([['merchant', fields.merchant], ['transfer', fields.transferName], ['indn', fields.indnName]] as const).flatMap(([kind, name]) => {
+    if(kind==='merchant'&&fields.transferName&&!/\bDES\s*:/i.test(description))return [];
     let value = kind === 'transfer' ? name?.replace(/(?:^|\s+)(?:conf(?:irmation)?|ref(?:erence)?|for|memo|id)\b.*$/i, '').trim() : name?.trim();
     // INDN fields in truncated bank descriptions may end with the next
     // technical marker rather than its value. Retain the name, not the marker.
@@ -206,29 +217,15 @@ export function statementParticipantKey(name: string) {
   return name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-export function extractName(desc: string, config: EntityDetectionConfig): string | null {
-  const strategies = [...config.extraction.strategies].sort((a, b) => a.priority - b.priority);
-
-  for (const strategy of strategies) {
-    try {
-      const rx = new RegExp(strategy.pattern, 'i');
-      const match = desc.match(rx);
-      if (match) {
-        const extracted = (match[1] || match[0]).trim();
-        if (extracted.length >= config.clustering.minLength) {
-          return extracted;
-        }
-      }
-    } catch (err) {
-      logger.warn('ENTITY_DETECTOR_INVALID_STRATEGY', { error: String(err) });
-    }
-  }
-  return null;
+export function extractName(desc:string,config:EntityDetectionConfig):string|null{
+ const participants=extractStatementParticipants(desc,config);
+ // A transfer's from/to field is the observed counterparty. For ACH, the
+ // structural merchant name outranks the individual identifier.
+ return participants.find(p=>p.kind==='transfer')?.name??participants.find(p=>p.kind==='merchant')?.name??participants.find(p=>p.kind==='indn')?.name??null;
 }
-
 // ========== CLUSTER OPTIONS ==========
 export interface ClusterOptions {
-  mode?: 'fuzzy' | 'exact';
+  mode?: 'fuzzy' | 'exact' | 'hybrid';
   threshold?: number;
   minOccurrences?: number;
   minLength?: number;
@@ -258,12 +255,13 @@ export function clusterCandidates(
   config: EntityDetectionConfig,
   options?: ClusterOptions,
 ): EntityCandidate[] {
-  const mode = options?.mode ?? 'fuzzy';
+  const mode = options?.mode ?? config.clusterMode ?? 'fuzzy';
 
   if (mode === 'exact') {
     return clusterExact(transactions, config, options);
   }
 
+  if(mode==='hybrid')return clusterHybrid(transactions,config,options);
   return clusterFuzzy(transactions, config, options);
 }
 
@@ -302,7 +300,7 @@ function clusterExact(
       cleaned = cleaned.replace(/\b\d[\d.,\/-]*\b/g, '').replace(/\s{2,}/g, ' ').trim();
     }
 
-    const name = extractName(cleaned, config);
+    const name = extractName(tx.description,config)??extractName(cleaned,config);
     if (!name) continue;
 
     const nameUpper = name.toUpperCase();
@@ -358,7 +356,7 @@ function clusterExact(
 function clusterFuzzy(
   transactions: BankTransactionRaw[],
   config: EntityDetectionConfig,
-  _options?: ClusterOptions,
+  options?: ClusterOptions,
 ): EntityCandidate[] {
   const candidatesMap = new Map<
     string,
@@ -369,17 +367,18 @@ function clusterFuzzy(
       debits: number;
       creditSamples: Set<string>;
       debitSamples: Set<string>;
+      matchedTransactionIds?:string[];totalAmount:number;
     }
   >();
 
-  const { stopWords, minLength, threshold } = config.clustering;
-  const { minOccurrences, ignorePatterns } = config.validation;
+  const {stopWords}=config.clustering;const minLength=options?.minLength??config.clustering.minLength;const threshold=options?.threshold??config.clustering.threshold;
+  const {ignorePatterns}=config.validation;const minOccurrences=options?.minOccurrences??config.validation.minOccurrences;
 
   for (const tx of transactions) {
     // Skip zero-amount transactions (epsilon-safe for Prisma Decimal)
     if (Math.abs(Number(tx.amount)) < 0.00001) continue;
     const cleaned = sanitizeDescription(tx.description, config);
-    const name = extractName(cleaned, config);
+    const name = extractName(tx.description,config)??extractName(cleaned,config);
     if (!name) continue;
 
     const nameUpper = name.toUpperCase();
@@ -400,7 +399,8 @@ function clusterFuzzy(
     if (foundClusterKey) {
       const cluster = candidatesMap.get(foundClusterKey)!;
       cluster.names.push(name);
-      cluster.count++;
+      cluster.count++;cluster.totalAmount+=Math.abs(tx.amount);
+      if(options?.includeMatchedTransactionIds&&tx.id){cluster.matchedTransactionIds??=[];cluster.matchedTransactionIds.push(tx.id);}
       if (isCredit) {
         cluster.credits++;
         if (cluster.creditSamples.size < MAX_SAMPLES_PER_DIRECTION) cluster.creditSamples.add(tx.description);
@@ -411,7 +411,8 @@ function clusterFuzzy(
     } else {
       candidatesMap.set(nameUpper, {
         names: [name],
-        count: 1,
+        count: 1,totalAmount:Math.abs(tx.amount),
+        ...(options?.includeMatchedTransactionIds&&tx.id?{matchedTransactionIds:[tx.id]}:{}),
         credits: isCredit ? 1 : 0,
         debits: isCredit ? 0 : 1,
         creditSamples: isCredit ? new Set([tx.description]) : new Set(),
@@ -423,6 +424,20 @@ function clusterFuzzy(
   return buildCandidatesFromMap(candidatesMap, minOccurrences);
 }
 
+/** Keep exact repeated groups intact; fuzzy matching only considers the
+ * remaining rows, preventing duplicate coverage by the two methods. */
+function clusterHybrid(transactions:BankTransactionRaw[],config:EntityDetectionConfig,options?:ClusterOptions):EntityCandidate[]{
+ const indexed=transactions.map((row,index)=>({...row,id:String(index)}));
+ const common={...options,includeMatchedTransactionIds:true};
+ const exact=clusterExact(indexed,config,common);
+ const covered=new Set(exact.flatMap(c=>c.matchedTransactionIds??[]));
+ const fuzzy=clusterFuzzy(indexed.filter(row=>!covered.has(row.id)),config,common);
+ return [...exact,...fuzzy].map(candidate=>{
+   const ids=(candidate.matchedTransactionIds??[]).map(id=>transactions[Number(id)]?.id).filter((id):id is string=>Boolean(id));
+   const {matchedTransactionIds:_,...rest}=candidate;
+   return options?.includeMatchedTransactionIds?{...rest,matchedTransactionIds:ids}:rest;
+ });
+}
 // ========== MUESTRAS REPRESENTATIVAS ==========
 const MAX_SAMPLES_PER_DIRECTION = 3;
 const MAX_TOTAL_SAMPLES = 5;

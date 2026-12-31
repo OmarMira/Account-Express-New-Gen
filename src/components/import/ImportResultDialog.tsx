@@ -28,6 +28,7 @@ interface ImportResultDialogProps {
   onClassifyEntities: () => void;
   onGoToReconciliation: () => void;
   onReviewUncategorized: () => void;
+  onReviewRule?: (id:string)=>void;
 }
 
 export function ImportResultDialog({
@@ -37,6 +38,7 @@ export function ImportResultDialog({
   onClassifyEntities,
   onGoToReconciliation,
   onReviewUncategorized,
+  onReviewRule,
 }: ImportResultDialogProps) {
   const t = useLanguageStore((s) => s.t);
 
@@ -60,6 +62,13 @@ export function ImportResultDialog({
                 {t('importPage.suspiciousStatementWarning')}
               </div>
             )}
+            {!!result.deferredRuleReviews?.length&&<div role="status" data-context-help="imports.deferredRules" className="rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm space-y-1">
+              <strong>{t('bankRules.postingReview.importPending')}</strong>
+              <p>{t('bankRules.postingReview.description')}</p>
+              {result.deferredRuleReviews.map(rule=><div key={rule.ruleId} className="flex flex-wrap justify-between gap-2 items-center">
+                <span>{rule.ruleName} · {rule.count}</span>{onReviewRule&&<Button type="button" variant="link" data-context-help="rules.reviewRule" onClick={()=>onReviewRule(rule.ruleId)}>{t('bankRules.postingReview.reviewRule')}</Button>}
+              </div>)}
+            </div>}
             {/* Summary cards */}
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg border p-3 text-center">

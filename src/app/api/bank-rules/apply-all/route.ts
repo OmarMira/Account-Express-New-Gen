@@ -30,26 +30,33 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
 
   // Read params from body
   let confirmed: boolean | undefined;
+  let reviewSnapshot: string|undefined;
   let mode: 'batch' | 'single' | undefined;
   let transactionId: string | undefined;
   let forcedRuleId: string | undefined;
+  let selectedRuleIds: string[] | undefined;
   try {
     const data = await request.json();
+    if (typeof data?.reviewSnapshot==='string'&&/^[a-f0-9]{64}$/.test(data.reviewSnapshot))reviewSnapshot=data.reviewSnapshot;
     if (typeof data?.confirmed === 'boolean') confirmed = data.confirmed;
     if (data?.mode === 'single') mode = 'single';
     if (typeof data?.transactionId === 'string') transactionId = data.transactionId;
     if (typeof data?.forcedRuleId === 'string') forcedRuleId = data.forcedRuleId;
+    if(data?.selectedRuleIds!==undefined){
+      if(!Array.isArray(data.selectedRuleIds)||!data.selectedRuleIds.length||data.selectedRuleIds.length>200||!data.selectedRuleIds.every((id:unknown)=>typeof id==='string'&&id.length>0)||new Set(data.selectedRuleIds).size!==data.selectedRuleIds.length)return NextResponse.json({error:'Invalid selected rules.',code:'INVALID_RULE_SELECTION'},{status:400});
+      selectedRuleIds=data.selectedRuleIds;
+    }
   } catch {
     // Body already validated by apiHandler — this path is a safeguard
   }
 
-  const result = await executeApplyAllUseCase(companyId, { confirmed, mode, transactionId, forcedRuleId, userId });
-  const { matchResult, applyResult, policyObservation, enforcement } = result;
+  const result = await executeApplyAllUseCase(companyId, { confirmed, mode, transactionId, forcedRuleId, userId, requirePostingReview:true, reviewSnapshot,selectedRuleIds });
+  const { matchResult, applyResult, policyObservation, enforcement, postingReview } = result;
 
   const rulesApplied = matchResult.matchedRules.map((entry) => ({
     ruleId: entry.rule.id,
     ruleName: entry.rule.name,
-    count: entry.txIds.length,
+    count: applyResult.acquiredIds?entry.txIds.filter(id=>applyResult.acquiredIds!.includes(id)).length:entry.txIds.length,
     confidenceDistribution: entry.confidenceDistribution,
   }));
 
@@ -84,6 +91,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
           status: 'EXECUTED',
           success: true,
           matched: applyResult.appliedCount,
+          journalEntryCount:applyResult.journalEntryCount,classifyOnlyCount:applyResult.classifyOnlyCount??0,draftEntryCount:applyResult.draftEntryCount??0,
           total: matchResult.totalCount + matchResult.remaining,
           remaining: matchResult.remaining,
           rulesApplied,
@@ -108,6 +116,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
           status: 'CONFIRMATION_REQUIRED',
           decision: enforcement.decision,
           context: enforcement.context,
+          ...(postingReview?{postingReview}:{}),
           ...(ambiguousTransactions && ambiguousTransactions.length > 0
             ? { ambiguousTransactions }
             : {}),
@@ -118,6 +127,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         return NextResponse.json({
           status: 'BLOCKED',
           ...enforcement.block,
+          ...(postingReview?{postingReview}:{}),
           ...(conflicts && conflicts.length > 0 ? { conflicts } : {}),
         });
     }
@@ -129,6 +139,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     status: 'EXECUTED',
     success: true,
     matched: applyResult.appliedCount,
+          journalEntryCount:applyResult.journalEntryCount,classifyOnlyCount:applyResult.classifyOnlyCount??0,draftEntryCount:applyResult.draftEntryCount??0,
     total: matchResult.totalCount + matchResult.remaining,
     remaining: matchResult.remaining,
     rulesApplied,

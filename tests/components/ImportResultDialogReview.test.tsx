@@ -59,4 +59,12 @@ describe('TX-REVIEW-UI-001 — ImportResultDialog entry point (T19–T21)', () =
     await user.click(screen.getByTestId('review-uncategorized-btn'));
     expect(onReview).toHaveBeenCalledOnce();
   });
+  it('links to the exact deferred rule without applying or changing it',async()=>{
+    const review=vi.fn();const user=userEvent.setup();
+    render(<ImportResultDialog open onOpenChange={vi.fn()} result={{statementId:'fake',transactionCount:2,autoCategorizedCount:0,duplicatesSkipped:0,deferredRuleReviews:[{ruleId:'r1',ruleName:'Rule One',count:1},{ruleId:'r2',ruleName:'Rule Two',count:1}]} as never} onReviewRule={review} onClassifyEntities={vi.fn()} onGoToReconciliation={vi.fn()}/>);
+    expect(screen.getByText('Rule Two · 1')).toBeVisible();
+    await user.click(screen.getAllByRole('button',{name:'bankRules.postingReview.reviewRule'})[1]);
+    expect(review).toHaveBeenCalledExactlyOnceWith('r2');
+  });
+
 });

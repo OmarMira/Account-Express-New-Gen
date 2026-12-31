@@ -15,10 +15,10 @@ plataformas de ingreso. Esto produce errores predecibles:
 
 | Entidad | Señal | Rol sugerido | Rol correcto |
 |---------|-------|-------------|--------------|
-| Omar Mira | 100% débito | PROVEEDOR | SOCIO (dueño) |
-| Laura Quijano | 100% débito | PROVEEDOR | SOCIO (dueña) |
+| Alex Rivas | 100% débito | PROVEEDOR | SOCIO (dueño) |
+| Sonia Prado | 100% débito | PROVEEDOR | SOCIO (dueña) |
 | AMERICAN EXPRESS | 100% débito | PROVEEDOR | TARJETA_CREDITO |
-| LQ&OM INVESTMENT LLC | 100% débito | PROVEEDOR | TRANSFERENCIA |
+| SP & AR INVESTMENT LLC | 100% débito | PROVEEDOR | TRANSFERENCIA |
 
 Estos errores **no se resuelven mejorando el prompt**. Se resuelven dándole al sistema
 conocimiento explícito sobre la empresa.
@@ -145,7 +145,7 @@ Personas físicas con relación conocida con la empresa.
 | Metadata | Tipo | Ejemplo |
 |----------|------|---------|
 | relationship | enum | owner, employee, vendor, tenant |
-| notes | string | "Dueño de LQ&OM LLC" |
+| notes | string | "Dueño de SP & AR LLC" |
 
 ### 5.3 Empresas relacionadas (`type: company`)
 
@@ -163,7 +163,7 @@ Tarjetas de crédito, préstamos, líneas de crédito, etc.
 | Metadata | Tipo | Ejemplo |
 |----------|------|---------|
 | productType | enum | credit_card, loan, credit_line, mortgage |
-| holder | string | "Laura Quijano" |
+| holder | string | "Sonia Prado" |
 
 ### 5.5 Plataformas de ingreso (`type: platform`)
 
@@ -292,7 +292,7 @@ en este orden:
 ```
 
 **Company Knowledge siempre gana sobre el LLM.** Si el usuario confirmó que
-Omar Mira es owner (socio), el sistema no vuelve a preguntar ni a sugerir vendor.
+Alex Rivas es owner (socio), el sistema no vuelve a preguntar ni a sugerir vendor.
 Si el LLM discrepa, solo puede advertir al usuario — nunca modificar el conocimiento.
 
 ---
@@ -358,13 +358,13 @@ asientos o aplicar cuentas sin regla confirmada.
 ### 8.1 Aprendizaje explícito (usuario declara)
 
 1. Usuario abre "Configuración de la empresa" → "Entidades conocidas"
-2. Agrega "Omar Mira → owner" (socio)
+2. Agrega "Alex Rivas → owner" (socio)
 3. Sistema guarda en Company Knowledge con `source: user_confirmed`
-4. En la próxima detección, Omar Mira aparece pre-clasificado como owner
+4. En la próxima detección, Alex Rivas aparece pre-clasificado como owner
 
 ### 8.2 Aprendizaje por corrección (usuario corrige)
 
-1. Sistema sugiere "Omar Mira → vendor"
+1. Sistema sugiere "Alex Rivas → vendor"
 2. Usuario cambia a owner
 3. Sistema pregunta: "¿Guardar esto como conocimiento permanente?"
 4. Si el usuario acepta, se guarda con `source: correction`
@@ -385,7 +385,7 @@ asientos o aplicar cuentas sin regla confirmada.
 3. Restaurar una entrada archivada
 
 **Las correcciones tienen prioridad sobre cualquier aprendizaje automático.** Si el
-usuario corrige "Omar Mira → vendor" después de haberlo tenido como owner, el
+usuario corrige "Alex Rivas → vendor" después de haberlo tenido como owner, el
 sistema usa vendor y no vuelve a sugerir owner para esa entidad.
 
 ---
@@ -397,7 +397,7 @@ sistema usa vendor y no vuelve a sugerir owner para esa entidad.
 ```typescript
 // ❌ MAL: Datos de una empresa específica en código global
 const KNOWLEDGE: Record<string, string> = {
-  'OMAR MIRA': 'owner',
+  'ALEX RIVAS': 'owner',
   'AMERICAN EXPRESS': 'credit_card_provider',
 };
 ```

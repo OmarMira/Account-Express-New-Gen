@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReviewedApplyPreviewResult } from '@/lib/services/reviewed-activation-service';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Sparkles, MessageSquare, FilePlus2 } from 'lucide-react';
@@ -49,6 +50,7 @@ export function AIAssistantModal() {
   const [mode, setMode] = useState<AssistantMode>('chat');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState('');
+  const [activeAi, setActiveAi] = useState<{provider:string|null;model?:string;local:boolean}|null>(null);
   const [ruleInput, setRuleInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [parsedRule, setParsedRule] = useState<ParsedRule | null>(null);
@@ -70,7 +72,7 @@ export function AIAssistantModal() {
   const [accounts, setAccounts] = useState<{ id: string; name: string; code: string }[]>([]);
   // Reviewed-rule lifecycle (AI-created scoped drafts)
   const [createdRuleId, setCreatedRuleId] = useState<string | null>(null);
-  const [reviewPreview, setReviewPreview] = useState<{ totalCount: number; totalAmount: number; remaining: number; matchedRules: Array<{ id: string; name: string; txIds: string[] }>; movements: Array<{ id: string; date: string; description: string; amount: number }>; period: string | null; previewSnapshot?: string } | null>(null);
+  const [reviewPreview, setReviewPreview] = useState<ReviewedApplyPreviewResult | null>(null);
   const [reviewActivated, setReviewActivated] = useState(false);
   const [reviewApplied, setReviewApplied] = useState(false);
   const [reviewLoading, setReviewLoading] = useState(false);
@@ -83,6 +85,13 @@ export function AIAssistantModal() {
   // Advisory only: inactive rules with the same scope/conditions and different
   // intent or observedNameRole, reported by the activation. Informational.
   const [reviewTwins, setReviewTwins] = useState<Array<{ id: string; name: string }>>([]);
+
+  useEffect(() => {
+    if(!aiAssistantOpen || !activeCompany)return;
+    let current=true;setActiveAi(null);
+    fetch(`/api/ai-assistant?companyId=${encodeURIComponent(activeCompany.id)}`).then(r=>r.ok?r.json():null).then(data=>{if(current&&data)setActiveAi(data);}).catch(()=>{});
+    return()=>{current=false;};
+  },[aiAssistantOpen,activeCompany]);
 
   // Fetch accounts on assistant mount / open
   useEffect(() => {
@@ -256,7 +265,7 @@ export function AIAssistantModal() {
       const res = await fetch('/api/ai-assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: trimmed, mode: 'chat', companyId: activeCompany?.id }),
+        body: JSON.stringify({ message: trimmed, mode: 'chat', companyId: activeCompany?.id, ...(activeAi?.local ? {history:chatMessages.slice(-10).map(({role,content})=>({role,content}))}: {}) }),
       });
 
       const data = await res.json();
@@ -291,7 +300,7 @@ export function AIAssistantModal() {
       setIsLoading(false);
       chatInputRef.current?.focus();
     }
-  }, [chatInput, isLoading, t, activeCompany]);
+  }, [chatInput, isLoading, t, activeCompany, activeAi, chatMessages]);
 
   const handleConfirmMemory = async () => {
     if (!memoryProposal || !activeCompany || memoryProposal.companyId !== activeCompany.id || isLoading) return;
@@ -563,8 +572,9 @@ export function AIAssistantModal() {
   const handleReviewActivate = useCallback(() => {
     runReviewAction(`/api/bank-rules/${createdRuleId}/activate`, {}, (data) => {
       setReviewActivated(true);
+      setReviewPreview(null);
       setReviewTwins(Array.isArray(data?.twinInactiveRules) ? data.twinInactiveRules : []);
-      setReviewPreview((prev) => prev ?? { totalCount: data.matchedPreviewCount ?? 0, totalAmount: 0, remaining: 0, matchedRules: [], movements: [], period: null });
+      // Activation is not a reviewed historical preview. Request a new preview before applying.
     });
   }, [createdRuleId, runReviewAction]);
 
@@ -574,19 +584,19 @@ export function AIAssistantModal() {
   // none was picked, the preview's own period) is sent so the server re-verifies
   // in-range.
   const handleReviewApply = useCallback(() => {
-    if (!reviewPreview?.previewSnapshot) {
+    if (!reviewPreview?.previewSnapshot || (reviewPreview.postingReview?.blocked===true)) {
       setReviewError('Genera la vista previa antes de aplicar.');
       return;
     }
     const reviewedTxIds = reviewPreview.matchedRules.flatMap((r) => r.txIds);
     runReviewAction(
       `/api/bank-rules/${createdRuleId}/apply`,
-      { reviewedTxIds, period: reviewPeriod ?? reviewPreview.period, previewSnapshot: reviewPreview.previewSnapshot },
+      { reviewedTxIds, period: reviewPeriod ?? reviewPreview.period, previewSnapshot: reviewPreview.previewSnapshot,postingReviewSnapshot:reviewPreview.postingReview?.snapshot },
       (data) => {
-      if (data?.status === 'STALE_PREVIEW' && data?.preview) {
+      if ((data?.status === 'STALE_PREVIEW'||data?.status==='BLOCKED') && data?.preview) {
         // Fail closed: nothing was applied; show the fresh set for re-review.
         setReviewPreview(data.preview);
-        setReviewError('La vista previa cambió: revisa la nueva lista y confirma de nuevo.');
+        setReviewError(data?.status==='BLOCKED'?t('bankRules.postingReview.blocked'):'La vista previa cambió: revisa la nueva lista y confirma de nuevo.');
       } else {
         setReviewApplied(true);
       }
@@ -646,6 +656,7 @@ export function AIAssistantModal() {
                     {activeCompany?.legalName ?? 'AccountExpress'}{' '}
                     <span className="text-inverse-muted-foreground">·</span>{' '}
                     <span className="text-inverse-muted-foreground">{activeCompany?.taxId ?? ''}</span>
+                    {activeAi?.provider && <span data-context-help="assistant.activeEngine" className="ml-2 font-semibold">| {activeAi.provider}{activeAi.model ? ' · '+activeAi.model : ''}</span>}
                   </p>
                 </div>
               </div>
@@ -778,6 +789,12 @@ export function AIAssistantModal() {
                   onReviewPreview={handleReviewPreview}
                   onReviewActivate={handleReviewActivate}
                   onReviewApply={handleReviewApply}
+                  onPostingReviewRule={(id,locked)=>{
+                    const state=useAuthStore.getState();
+                    if(!activeCompany?.id)return;
+                    state.setRuleReviewTarget({companyId:activeCompany.id,ruleId:id,locked});
+                    state.setAiAssistantOpen(false);state.setCurrentView('bank-rules');
+                  }}
                 />
                 </>
               )}
@@ -788,5 +805,3 @@ export function AIAssistantModal() {
     </AnimatePresence>
   );
 }
-
-

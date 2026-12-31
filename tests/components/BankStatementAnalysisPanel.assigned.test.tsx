@@ -624,6 +624,7 @@ it('allows a single uncovered transaction to get account guidance and prepare a 
   expect(rule).toBeEnabled();
   await user.click(rule);
   expect(suggestRule).toHaveBeenCalledWith(expect.objectContaining({ exampleCount: 1, conditionType: 'starts_with', conditionValue: 'Zelle payment to Example LLC for "Special installment"; Conf#', bankAccountId: 'bank', direction: 'debit' }), expect.any(Function));
+  expect(suggestRule.mock.calls[0][0]).not.toHaveProperty('intent');
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
@@ -711,7 +712,7 @@ it.each(['Dana Flores', 'Morgan Reed'])('keeps the merchant and selected INDN in
   const results = names.map((name, index) => ({ ...base, id: `movement-${index}`, participants: participants(name),
     description: `Example Finance DES:AUTO FINAN ID:abc${index} INDN:${name} CO` }));
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => ({ ok: true, json: async () => url.includes('statementId=')
-    ? { results, balances: [], statementCount: 1 } : url.includes('/api/learning/suggest-role') ? { accountId: 'parent' }
+    ? { results, balances: [], statementCount: 1 } : url.includes('/api/learning/suggest-role') ? { accountId: 'parent', accountGuidance: { account: { id: 'parent', code: 'L', name: 'Prestamos por pagar', accountType: 'liability', normalBalance: 'credit', parentId: null }, intent: 'LOAN_PAYMENT', needsClarification: false, question: null, reason: 'Confirmed installment' } }
       : url.startsWith('/api/accounts') ? { account: { id: 'new-child', ...JSON.parse(String(init?.body)) } }
       : { statements: [{ id: 'one', accountName: 'Example bank', startDate: '2025-02-01', endDate: '2025-02-28' }] } }));
   vi.stubGlobal('fetch', fetchMock);
@@ -751,6 +752,7 @@ it.each(['Dana Flores', 'Morgan Reed'])('keeps the merchant and selected INDN in
     requiredDescription: `INDN:${holder} CO`, requiredDescriptionOperator: 'ends_with',
     exampleCount: names.filter(name => name === holder).length,
     account: expect.objectContaining({ id: 'new-child', name: proposed, parentId: 'parent' }),
+    intent: 'LOAN_PAYMENT',
   }), expect.any(Function));
 });
 

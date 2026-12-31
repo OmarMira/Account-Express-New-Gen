@@ -58,49 +58,49 @@ describe('Entity Extraction & Clustering', () => {
 
 // ─── Escenario 1: P1 gana sobre P3 (el bug original de Amex + INDN:LAURA) ────
 describe('extractName — Priority 1 (merchant) wins over Priority 3 (INDN ACH)', () => {
-  it('debe retornar el merchant "AMERICAN EXPRESS" y NO "LAURA QUIJANO" cuando ambos están presentes', () => {
+  it('debe retornar el merchant "AMERICAN EXPRESS" y NO "SONIA PRADO" cuando ambos están presentes', () => {
     // This is the exact bug: P3 (INDN:) was priority 1 before the fix,
-    // causing "LAURA QUIJANO" to be extracted instead of "AMERICAN EXPRESS".
+    // causing "SONIA PRADO" to be extracted instead of "AMERICAN EXPRESS".
     const config = loadConfig();
-    const raw = 'AMERICAN EXPRESS DES:ACH PMT ID:1234567890 INDN:LAURA QUIJANO CO ID:9876';
+    const raw = 'AMERICAN EXPRESS DES:ACH PMT ID:1234567890 INDN:SONIA PRADO CO ID:9876';
     const result = extractName(raw, config);
 
     expect(result).not.toBeNull();
     expect(result!.toUpperCase()).toContain('AMERICAN EXPRESS');
-    expect(result!.toUpperCase()).not.toContain('LAURA QUIJANO');
+    expect(result!.toUpperCase()).not.toContain('SONIA PRADO');
   });
 
   it('debe retornar el merchant "KMF" y NO el nombre del socio cuando ambos están presentes', () => {
     const config = loadConfig();
-    const raw = 'KMF DES:KMFUSA.com ID:9876543210 INDN:OMAR MIRA CO ID:1234';
+    const raw = 'KMF DES:KMFUSA.com ID:9876543210 INDN:ALEX RIVAS CO ID:1234';
     const result = extractName(raw, config);
 
     expect(result).not.toBeNull();
     expect(result!.toUpperCase()).toContain('KMF');
-    expect(result!.toUpperCase()).not.toContain('OMAR MIRA');
+    expect(result!.toUpperCase()).not.toContain('ALEX RIVAS');
   });
 });
 
 // ─── Escenario 2: P2 captura el nombre en Zelle directo (no confunde con merchant) ──
 describe('extractName — Priority 2 (Zelle/transfer) captures person name correctly', () => {
-  it('debe extraer "LAURA QUIJANO" de un Zelle payment to cuando no hay merchant al inicio', () => {
-    // After sanitization "Zelle payment" prefix is stripped → "to LAURA QUIJANO" remains.
-    // P1 won't match (no DES:/ID: descriptor), P2 matches "to LAURA QUIJANO".
+  it('debe extraer "SONIA PRADO" de un Zelle payment to cuando no hay merchant al inicio', () => {
+    // After sanitization "Zelle payment" prefix is stripped → "to SONIA PRADO" remains.
+    // P1 won't match (no DES:/ID: descriptor), P2 matches "to SONIA PRADO".
     const config = loadConfig();
-    const raw = 'Zelle payment to LAURA QUIJANO';
+    const raw = 'Zelle payment to SONIA PRADO';
     const result = extractName(raw, config);
 
     expect(result).not.toBeNull();
-    expect(result!.toUpperCase()).toContain('LAURA QUIJANO');
+    expect(result!.toUpperCase()).toContain('SONIA PRADO');
   });
 
-  it('debe extraer "OMAR MIRA" de un Zelle to OMAR MIRA', () => {
+  it('debe extraer "ALEX RIVAS" de un Zelle to ALEX RIVAS', () => {
     const config = loadConfig();
-    const raw = 'Zelle to OMAR MIRA';
+    const raw = 'Zelle to ALEX RIVAS';
     const result = extractName(raw, config);
 
     expect(result).not.toBeNull();
-    expect(result!.toUpperCase()).toContain('OMAR MIRA');
+    expect(result!.toUpperCase()).toContain('ALEX RIVAS');
   });
 });
 
@@ -119,11 +119,11 @@ describe('extractName — Priority 3 (INDN ACH) only fires as fallback', () => {
   it('NO debe extraer INDN: si P1 ya capturó un merchant', () => {
     // If P1 fires, P3 must NOT be reached.
     const config = loadConfig();
-    const raw = 'TOYOTA MOTOR DES:PAYMENT ID:555 INDN:OMAR MIRA CO ID:123 CCD';
+    const raw = 'TOYOTA MOTOR DES:PAYMENT ID:555 INDN:ALEX RIVAS CO ID:123 CCD';
     const result = extractName(raw, config);
 
     expect(result).not.toBeNull();
-    expect(result!.toUpperCase()).not.toContain('OMAR MIRA');
+    expect(result!.toUpperCase()).not.toContain('ALEX RIVAS');
   });
 });
 

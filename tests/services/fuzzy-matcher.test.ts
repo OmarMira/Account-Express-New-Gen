@@ -18,8 +18,8 @@ describe('runFuzzyMatch()', () => {
   });
 
   it('returns exact match with score 100', () => {
-    const candidates = [makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO' })];
-    const result = runFuzzyMatch(candidates, 'Zelle payment to LAURA QUIJANO');
+    const candidates = [makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO' })];
+    const result = runFuzzyMatch(candidates, 'Zelle payment to SONIA PRADO');
     expect(result).toHaveLength(1);
     expect(result[0].score).toBe(100);
     expect(result[0].id).toBe('1');
@@ -41,11 +41,11 @@ describe('runFuzzyMatch()', () => {
 
   it('returns multiple candidates sorted by score descending', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO' }),
+      makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO' }),
       makeCandidate({ id: '2', description: 'Zelle payment to MARIA GOMEZ' }),
       makeCandidate({ id: '3', description: 'AMERICAN EXPRESS ACH PAYMENT' }),
     ];
-    const result = runFuzzyMatch(candidates, 'Zelle payment to LAURA QUIJANO');
+    const result = runFuzzyMatch(candidates, 'Zelle payment to SONIA PRADO');
 
     expect(result.length).toBeGreaterThanOrEqual(1);
     // Best match first
@@ -59,33 +59,33 @@ describe('runFuzzyMatch()', () => {
   it('preserves amount, date, and original description in result', () => {
     const candidate = makeCandidate({
       id: '1',
-      description: 'Zelle payment to LAURA QUIJANO',
+      description: 'Zelle payment to SONIA PRADO',
       amount: 500.0,
       date: new Date('2025-03-15'),
     });
-    const result = runFuzzyMatch([candidate], 'Zelle payment to LAURA QUIJANO');
+    const result = runFuzzyMatch([candidate], 'Zelle payment to SONIA PRADO');
 
     expect(result[0].amount).toBe(500.0);
     expect(result[0].date).toEqual(new Date('2025-03-15'));
-    expect(result[0].description).toBe('Zelle payment to LAURA QUIJANO');
+    expect(result[0].description).toBe('Zelle payment to SONIA PRADO');
   });
 
   // ── Normalization behavior ──────────────────────────────────────
 
   it('matches despite volatile Conf# references (no space)', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO Conf#T0YKY6RCL' }),
+      makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO Conf#T0YKY6RCL' }),
     ];
-    const result = runFuzzyMatch(candidates, 'Zelle payment to LAURA QUIJANO Conf#X1Y2Z3');
+    const result = runFuzzyMatch(candidates, 'Zelle payment to SONIA PRADO Conf#X1Y2Z3');
     expect(result).toHaveLength(1);
     expect(result[0].score).toBeGreaterThanOrEqual(85);
   });
 
   it('matches despite volatile Conf# references (with space)', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO Conf# T0YKY6RCL' }),
+      makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO Conf# T0YKY6RCL' }),
     ];
-    const result = runFuzzyMatch(candidates, 'Zelle payment to LAURA QUIJANO Conf# X1Y2Z3');
+    const result = runFuzzyMatch(candidates, 'Zelle payment to SONIA PRADO Conf# X1Y2Z3');
     expect(result).toHaveLength(1);
     expect(result[0].score).toBeGreaterThanOrEqual(85);
   });
@@ -101,10 +101,10 @@ describe('runFuzzyMatch()', () => {
 
   it('matches despite Zelle vs payment prefix variations', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO' }),
+      makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO' }),
     ];
-    // "payment to LAURA QUIJANO" (without Zelle prefix) should still match well
-    const result = runFuzzyMatch(candidates, 'payment to LAURA QUIJANO');
+    // "payment to SONIA PRADO" (without Zelle prefix) should still match well
+    const result = runFuzzyMatch(candidates, 'payment to SONIA PRADO');
     expect(result).toHaveLength(1);
     expect(result[0].score).toBeGreaterThanOrEqual(80);
   });
@@ -118,19 +118,19 @@ describe('runFuzzyMatch()', () => {
 
   it('ranks the best match first', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'Zelle payment to LAURA QUIJANO' }),
+      makeCandidate({ id: '1', description: 'Zelle payment to SONIA PRADO' }),
       makeCandidate({ id: '2', description: 'Zelle payment to JOHN DOE' }),
     ];
-    const result = runFuzzyMatch(candidates, 'Zelle payment to LAURA QUIJANO');
+    const result = runFuzzyMatch(candidates, 'Zelle payment to SONIA PRADO');
     expect(result[0].id).toBe('1');
     expect(result[0].score).toBeGreaterThanOrEqual(result[1]?.score ?? 0);
   });
 
   it('preserves INDN: name in normalization for matching', () => {
     const candidates = [
-      makeCandidate({ id: '1', description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:LAURA QUIJANO' }),
+      makeCandidate({ id: '1', description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:SONIA PRADO' }),
     ];
-    const result = runFuzzyMatch(candidates, 'AMERICAN EXPRESS DES:ACH PMT ID:456 INDN:LAURA QUIJANO');
+    const result = runFuzzyMatch(candidates, 'AMERICAN EXPRESS DES:ACH PMT ID:456 INDN:SONIA PRADO');
     expect(result).toHaveLength(1);
     expect(result[0].score).toBeGreaterThanOrEqual(80);
   });

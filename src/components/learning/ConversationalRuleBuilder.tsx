@@ -30,8 +30,8 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { AccountSelector, type GlAccountOption } from '@/components/spa/journal/AccountSelector';
-import { ROLE_ACCOUNT_MAP } from '@/lib/constants/role-account-map';
-import type { EntityRole } from '@/lib/constants/entity-roles';
+
+
 import type { TransactionIntent } from '@/lib/constants/transaction-intent';
 import type { ObservedNameRole } from '@/lib/services/movement-group-interpretation';
 import { logger } from '@/lib/logger';
@@ -93,23 +93,10 @@ function getNextSubAccountCode(parentCode: string, allAccounts: GlAccountOption[
 function resolveSuggestionAccount(
   sug: { role?: string; account: { code: string; name: string; accountType?: string } },
   allGlAccounts: GlAccountOption[],
-  direction: 'debit' | 'credit',
 ): { code: string; name: string; exists: boolean } {
-  let account = allGlAccounts.find((a) => a.code === sug.account.code);
-  if (account) return { code: sug.account.code, name: account.name, exists: true };
-  const mapping = sug.role ? ROLE_ACCOUNT_MAP[sug.role as EntityRole] : undefined;
-  if (mapping) {
-    const heuristicCode = direction === 'debit' ? mapping.debit : mapping.credit;
-    account = allGlAccounts.find((a) => a.code === heuristicCode);
-    if (account) return { code: heuristicCode, name: account.name, exists: true };
-  }
-  if (sug.account.accountType) {
-    account = allGlAccounts.find((a) => a.accountType === sug.account.accountType && !a.parentId);
-    if (account) return { code: account.code, name: account.name, exists: true };
-  }
-  return { code: sug.account.code, name: sug.account.name, exists: false };
+  const account=allGlAccounts.find(a=>a.code===sug.account.code);
+  return account?{code:account.code,name:account.name,exists:true}:{code:'',name:'',exists:false};
 }
-
 function accountTypeLabel(
   type?: string,
   t?: (key: string, params?: Record<string, string>) => string,
@@ -200,7 +187,7 @@ export function resolveClientDirectionEvaluation(params: {
 }): {
   profile?: ClientDirectionProfile;
   threshold: number;
-  lockedDirection: 'credit' | 'debit';
+  lockedDirection: 'credit' | 'debit' | null;
   directionClass: 'credit' | 'debit' | 'mixed';
   isDirectionIncompatible: boolean;
   missingProfileError?: string;
@@ -213,15 +200,10 @@ export function resolveClientDirectionEvaluation(params: {
       : undefined;
 
   const threshold = profile ? profile.deviationThreshold : 1;
-  const directionClass: 'credit' | 'debit' | 'mixed' =
-    params.directionProfile.creditPct >= threshold
-      ? 'credit'
-      : params.directionProfile.debitPct >= threshold
-        ? 'debit'
-        : 'mixed';
-  const lockedDirection: 'credit' | 'debit' =
-    params.directionProfile.creditPct >= threshold ? 'credit' : 'debit';
-
+  // Even one movement of the opposite direction matters. Never invent a
+  // pure debit/credit profile from a majority or from an unknown profile.
+  const directionClass=params.directionProfile.creditPct===1&&params.directionProfile.debitPct===0?'credit':params.directionProfile.debitPct===1&&params.directionProfile.creditPct===0?'debit':'mixed';
+  const lockedDirection=directionClass==='mixed'?null:directionClass;
   let isDirectionIncompatible = false;
   if (profile && profile.allowOpposite !== true && directionClass !== 'mixed') {
     const effectiveNormalBalance =
@@ -546,34 +528,8 @@ function StandaloneRuleBuilder({
 
   const current = candidates[currentIndex];
 
-  // ─── Resolución de cuenta por rol (refleja ROLE_ACCOUNT_MAP del backend) ───
+  // Account preselection requires an actual tenant-owned account.
   // Usado cuando el scan no pudo sugerir cuenta pero conocemos el rol por contexto.
-  const ROLE_ACCOUNT_SUGGESTIONS: Record<string, { fallback: string; isMultiEntity: boolean }> = {
-    SOCIO: { fallback: '3010', isMultiEntity: true },
-    EMPLEADO: { fallback: '6030', isMultiEntity: false },
-    INQUILINO: { fallback: '4020', isMultiEntity: false },
-    CLIENTE: { fallback: '4010', isMultiEntity: false },
-    TARJETA_CREDITO: { fallback: '2020', isMultiEntity: false },
-    PRESTAMO: { fallback: '2040', isMultiEntity: false },
-    PROVEEDOR: { fallback: '6070', isMultiEntity: false },
-    GASTO_OPERATIVO: { fallback: '5000', isMultiEntity: false },
-    INGRESO: { fallback: '4010', isMultiEntity: false },
-  };
-
-  function resolveAccountFromRole(
-    role: string,
-  ): { code: string; isMultiEntity: boolean } | null {
-    const upper = role.toUpperCase();
-    // Exact match
-    const exact = ROLE_ACCOUNT_SUGGESTIONS[upper];
-    if (exact) return { code: exact.fallback, isMultiEntity: exact.isMultiEntity };
-    // Partial match (compound names como "EMPRESA DE LOS SOCIOS")
-    for (const [canonical, mapping] of Object.entries(ROLE_ACCOUNT_SUGGESTIONS)) {
-      if (upper.includes(canonical)) return { code: mapping.fallback, isMultiEntity: mapping.isMultiEntity };
-    }
-    return null;
-  }
-
   // Auto-carga: skip chat when entity has existing context
   useEffect(() => {
     if (!current || !current.hasContext) return;
@@ -625,27 +581,6 @@ function StandaloneRuleBuilder({
     }
   }, [current, allGlAccounts]);
 
-  // Segundo intento: si auto-load no encontró cuenta sugerida pero tenemos rol,
-  // resolver desde ROLE_ACCOUNT_SUGGESTIONS y pre-seleccionar.
-  useEffect(() => {
-    if (!current || !current.hasContext) return;
-    if (suggestion) return; // ya hay sugerencia
-    if (!current.contextRole) return;
-
-    const resolved = resolveAccountFromRole(current.contextRole);
-    if (!resolved) return;
-
-    const account = allGlAccounts.find((a) => a.code === resolved.code);
-    if (!account) return;
-
-    // Pre-seleccionar cuenta y modo
-    setGlAccountId(account.id);
-    setGlAccountCodeInput(account.code);
-    setGlAccountNameInput(account.name);
-    setGlAccountMode(resolved.isMultiEntity ? 'create' : 'link');
-    setLocalSuggestSubAccount(resolved.isMultiEntity);
-  }, [current, suggestion, allGlAccounts]);
-
   // Carga inicial de candidatos desde scan (sin clustering)
   const fetchCandidates = useCallback(async () => {
     try {
@@ -665,6 +600,7 @@ function StandaloneRuleBuilder({
           description: string;
           occurrences: number;
           direction: string;
+          directionProfile?:{creditPct:number;debitPct:number};
           rawDescription: string;
           hasContext?: boolean;
           contextRole?: string;
@@ -677,7 +613,7 @@ function StandaloneRuleBuilder({
           id: p.id,
           canonicalName: p.description,
           occurrences: p.occurrences,
-          directionProfile: {
+          directionProfile: p.directionProfile ?? {
             creditPct: p.direction === 'credit' ? 1 : 0,
             debitPct: p.direction === 'debit' ? 1 : 0,
           },
@@ -765,7 +701,6 @@ function StandaloneRuleBuilder({
           const resolved = resolveSuggestionAccount(
             sug,
             allGlAccounts,
-            directionEval.lockedDirection,
           );
           const resolvedAcc = allGlAccounts.find((a) => a.code === resolved.code);
           sug.account.name = resolved.name;
@@ -774,15 +709,17 @@ function StandaloneRuleBuilder({
             sug.account.normalBalance = resolvedAcc.normalBalance;
           }
 
-          if (sug.suggestSubAccount) {
-            // Preserve parent code — server will create sub-account under it
-            setGlAccountCodeInput(resolved.code);
-          } else {
-            // Standalone account: find next available code
-            const nextCode = getNextCode(resolved.code, allGlAccounts);
-            setGlAccountCodeInput(nextCode);
+          if(resolvedAcc){
+            setGlAccountMode(sug.suggestSubAccount?'create':'link');
+            setGlAccountId(sug.suggestSubAccount?null:resolvedAcc.id);
+            setGlAccountCodeInput(resolvedAcc.code);
+            setGlAccountNameInput(resolvedAcc.name);
+          }else{
+            // No real chart account: the operator chooses, with no fabricated
+            // number or unrelated root account preselected.
+            setGlAccountMode('link');setGlAccountId(null);setGlAccountCodeInput('');setGlAccountNameInput('');
+            sug.account={code:'',name:t('accounts.unclassified'),accountType:undefined,normalBalance:undefined};sug.suggestSubAccount=false;
           }
-          setGlAccountNameInput(sug.account.name);
           setSuggestion(sug);
           // Cache suggestion per session for consistent re-edits
           suggestionCache.current[`${current.canonicalName}::${value.trim()}`] = sug;
@@ -825,6 +762,8 @@ function StandaloneRuleBuilder({
       if (directionEval.missingProfileError) {
         throw new Error(directionEval.missingProfileError);
       }
+      if(glAccountMode==='link'&&!selectedLinkedAccount)throw new Error(t('ruleBuilder.selectExistingAccount'));
+      if(!directionEval.lockedDirection)throw new Error(t('ruleBuilder.mixedDirectionSelect'));
       const code = glAccountCodeInput || suggestion.account.code;
       const name = glAccountNameInput || suggestion.account.name;
 
@@ -934,12 +873,14 @@ function StandaloneRuleBuilder({
     if (!suggestion || !current) return;
     setSavingGlAccount(true);
     try {
+      if(!((current.directionProfile.creditPct===1&&current.directionProfile.debitPct===0)||(current.directionProfile.debitPct===1&&current.directionProfile.creditPct===0)))throw new Error(t('ruleBuilder.mixedDirectionSelect'));
       let finalCode = glAccountCodeInput;
       let createdAccountType: string | undefined;
 
       if (glAccountMode === 'create' && !localSuggestSubAccount) {
         // Standalone account: create via POST /api/accounts
-        createdAccountType = suggestion.account.accountType || 'equity';
+        if(!suggestion.account.accountType||!suggestion.account.normalBalance)throw new Error(t('ruleBuilder.selectExistingAccount'));
+        createdAccountType=suggestion.account.accountType;
         const res = await fetch('/api/accounts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -948,7 +889,7 @@ function StandaloneRuleBuilder({
             code: glAccountCodeInput,
             name: glAccountNameInput,
             accountType: createdAccountType,
-            normalBalance: suggestion.account.normalBalance || 'debit',
+            normalBalance: suggestion.account.normalBalance,
             isActive: true,
           }),
         });
@@ -960,7 +901,8 @@ function StandaloneRuleBuilder({
         }
       } else if (glAccountMode === 'create' && localSuggestSubAccount) {
         // Sub-account: skip POST /api/accounts, backend rules endpoint handles creation
-        createdAccountType = suggestion.account.accountType || 'equity';
+        if(!suggestion.account.accountType||!suggestion.account.normalBalance)throw new Error(t('ruleBuilder.selectExistingAccount'));
+        createdAccountType=suggestion.account.accountType;
       } else {
         const selected = allGlAccounts.find((a) => a.id === glAccountId);
         if (!selected) throw new Error(t('ruleBuilder.selectExistingAccount'));
@@ -982,6 +924,7 @@ function StandaloneRuleBuilder({
         throw new Error(directionEval.missingProfileError);
       }
 
+      if(!directionEval.lockedDirection)throw new Error(t('ruleBuilder.mixedDirectionSelect'));
       const retryRes = await fetch('/api/learning/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1871,11 +1814,12 @@ function StandaloneRuleBuilder({
                 </div>
               </div>
 
+              {!renderDirectionEval.lockedDirection&&<p className="text-sm text-warning" role="status">{t('ruleBuilder.mixedDirectionSelect')}</p>}
               <div className="flex gap-2">
                 <Button
                   onDoubleClick={handleConfirm}
                   onClick={() => setClickCount((c) => c + 1)}
-                  disabled={creatingRule}
+                  disabled={creatingRule||!renderDirectionEval.lockedDirection}
                   className="flex-1 select-none transition-all duration-200"
                 >
                   {creatingRule ? (
@@ -1890,7 +1834,7 @@ function StandaloneRuleBuilder({
                 <Button
                   variant="outline"
                   onClick={() => setSuggestion(null)}
-                  disabled={creatingRule}
+                  disabled={creatingRule||!renderDirectionEval.lockedDirection}
                 >
                   {t('ruleBuilder.editBtn')}
                 </Button>

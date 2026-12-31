@@ -1,3 +1,4 @@
+import { loadCompanyEntityDetectionConfig } from '@/lib/services/entity-detector';
 import { readBankRelationships } from '@/lib/services/assistant-conversation-memory';
 import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler } from '@/lib/api-handler';
@@ -8,8 +9,8 @@ import { loadConfig, extractStatementParticipants, statementParticipantKey } fro
 import { clusterWithConfirmedIdentities } from '@/lib/services/confirmed-identity-grouping';
 import { projectConfirmedRelationship } from '@/lib/services/confirmed-relationship';
 import { toCents } from '@/lib/money';
-import { evaluateTransactionAgainstRules } from '@/lib/services/rule-precedence-engine';
-import { normalizeRuleForPrecedence } from '@/lib/services/rule-precedence-compat';
+import { evaluateBankRuleDecision, validateBankRuleDefinition } from '@/lib/services/bank-rule-decision';
+import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import { requiresMovementBreakdown } from '@/lib/services/movement-breakdown-policy';
 import { publicBusinessLabel } from '@/lib/services/public-business-domain';
 
@@ -82,8 +83,9 @@ export const GET = apiHandler(async (request: NextRequest) => {
       select: { id: true, canonicalName: true, aliases: true, source: true, mergedIntoId: true, relationship: true, metadata: true },
     }).catch(() => []),
   ]);
+  const entityPolicy = await loadEntityFirstContext(companyId);
   const validRules = rules.filter(rule => {
-    try { return normalizeRuleForPrecedence(rule).length > 0; } catch { return false; }
+    try { return validateBankRuleDefinition(rule).length > 0; } catch { return false; }
   });
   // Drafts are evaluated separately only for informational display.
   const readable = validRules.filter(rule => rule.isActive);
@@ -101,7 +103,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
     amount: Number(tx.amount),
     amountCents: toCents(tx.amount),
     date: tx.date.toISOString(),
-  })), loadConfig(), identities, { includeMatchedTransactionIds: true });
+  })), await loadCompanyEntityDetectionConfig(companyId), identities, { includeMatchedTransactionIds: true });
   const participantRows = new Map(summaryOnly ? [] : transactions.map(tx => [tx.id, extractStatementParticipants(tx.description)] as const));
   const participantNames = [...participantRows.values()].flatMap(items => items.map(item => item.name));
   const remembered = summaryOnly ? new Map<string, string>() : await readBankRelationships(companyId, [...new Set([...candidates.flatMap(candidate => [candidate.canonicalName, publicBusinessLabel(candidate.canonicalName)]), ...participantNames])]);
@@ -151,13 +153,13 @@ export const GET = apiHandler(async (request: NextRequest) => {
     if (amount === 0 || tx.isReconciled || tx.journalEntryId || !['unreviewed', 'posted'].includes(tx.status) || requiresMovementBreakdown(tx.description)) {
       return { ...row, state: 'pending' as const };
     }
-    const match = evaluateTransactionAgainstRules({ ...row, date: tx.date, bankAccountId: tx.statement.bankAccountId, companyId }, readable);
+    const match = evaluateBankRuleDecision({ ...row, date: tx.date, bankAccountId: tx.statement.bankAccountId, companyId }, readable, entityPolicy);
     if (match.ambiguous || match.candidates.length > 1) return { ...row, state: 'conflict' as const };
     const rule = match.winner ? byRule.get(match.winner.ruleId) : undefined;
     const destination = rule && (amount < 0 ? rule.debitGlAccountId : rule.creditGlAccountId) || rule?.glAccountId;
     const account = destination ? byAccount.get(destination) : undefined;
     if (account?.isActive) return { ...row, state: 'suggested' as const, account: account.name, accountCode: account.code, rule: rule?.name };
-    const draftMatch = evaluateTransactionAgainstRules({ ...row, date: tx.date, bankAccountId: tx.statement.bankAccountId, companyId }, draftPreview);
+    const draftMatch = evaluateBankRuleDecision({ ...row, date: tx.date, bankAccountId: tx.statement.bankAccountId, companyId }, draftPreview, entityPolicy);
     if (!draftMatch.ambiguous && draftMatch.candidates.length === 1 && draftMatch.winner) {
       const draft = byDraft.get(draftMatch.winner.ruleId);
       const draftDestination = draft && (amount < 0 ? draft.debitGlAccountId : draft.creditGlAccountId) || draft?.glAccountId;

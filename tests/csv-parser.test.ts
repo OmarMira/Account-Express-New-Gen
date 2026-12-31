@@ -11,13 +11,13 @@ describe('parseCSV()', () => {
   it('parses comma-delimited CSV with standard headers', () => {
     const csv = [
       'Date,Description,Amount',
-      '01/15/2025,Zelle payment to LAURA QUIJANO,-500.00',
+      '01/15/2025,Zelle payment to SONIA PRADO,-500.00',
       '01/16/2025,UBER TRIP,25.50',
     ].join('\n');
 
     const result = parseCSV(csv);
     expect(result).toHaveLength(2);
-    expect(result[0].description).toBe('Zelle payment to LAURA QUIJANO');
+    expect(result[0].description).toBe('Zelle payment to SONIA PRADO');
     expect(result[0].amount).toBe(-500.0);
     expect(result[1].description).toBe('UBER TRIP');
     expect(result[1].amount).toBe(25.5);
@@ -50,7 +50,7 @@ describe('parseCSV()', () => {
   it('parses YYYY-MM-DD dates', () => {
     const csv = [
       'Date,Description,Amount',
-      '2025-03-15,Payment to LAURA QUIJANO,500.00',
+      '2025-03-15,Payment to SONIA PRADO,500.00',
     ].join('\n');
 
     const result = parseCSV(csv);
@@ -63,7 +63,7 @@ describe('parseCSV()', () => {
   it('parses MM/DD/YYYY dates', () => {
     const csv = [
       'Date,Description,Amount',
-      '03/15/2025,Payment to LAURA QUIJANO,500.00',
+      '03/15/2025,Payment to SONIA PRADO,500.00',
     ].join('\n');
 
     const result = parseCSV(csv);
@@ -192,11 +192,11 @@ describe('parseCSV()', () => {
   it('handles quoted descriptions containing commas', () => {
     const csv = [
       'Date,Description,Amount',
-      '01/15/2025,"Zelle payment to LAURA QUIJANO, thanks",500.00',
+      '01/15/2025,"Zelle payment to SONIA PRADO, thanks",500.00',
     ].join('\n');
 
     const result = parseCSV(csv);
-    expect(result[0].description).toBe('Zelle payment to LAURA QUIJANO, thanks');
+    expect(result[0].description).toBe('Zelle payment to SONIA PRADO, thanks');
   });
 
   it('handles escaped quotes inside quoted fields', () => {

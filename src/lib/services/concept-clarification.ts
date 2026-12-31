@@ -4,8 +4,8 @@ import type { GuidanceAccount } from '@/lib/services/entity-account-guidance';
 // - a concept is an interpretation aid; the entity never determines the account alone;
 // - when capital and interest coexist without a breakdown, ask — never invent an allocation;
 // - proposed accounts must resolve against the company's ACTIVE Plan de Cuentas,
-//   never against universal codes or fixed name associations (ROLE_ACCOUNT_MAP stays
-//   untouched legacy until a dedicated deprecation task);
+//   never against universal codes or fixed name associations.
+//   A role or unverified identity alone cannot establish an account.
 // - no accuracy percentage is ever claimed here (S9: not measured).
 
 export type ConceptId = 'loan-principal' | 'loan-interest';

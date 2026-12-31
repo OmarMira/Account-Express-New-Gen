@@ -63,7 +63,7 @@ export const AI_CONFIG = {
     MODEL: 'ai_model',
     BASE_URL: 'ai_base_url',
   },
-  STORAGE_KEYS_SET: new Set(['ai_encrypted_key', 'ai_model', 'ai_base_url']),
+  STORAGE_KEYS_SET: new Set(['ai_encrypted_key', 'ai_model', 'ai_base_url', 'ai_local_mode']),
   AVAILABLE_MODELS: [
     { id: 'openrouter/free', name: 'Enrutador Gratis (Recomendado - 100% Gratis)', isFree: true },
     { id: 'qwen/qwen-2.5-72b-instruct', name: 'Qwen 2.5 72B (Pago - Ultra Barato)', isFree: false },

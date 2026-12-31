@@ -41,7 +41,7 @@ npx vitest run tests/services/company-knowledge/
 | 1 | Tests | ✅ 76/76 pass | All 5 test files pass |
 | 2 | TypeScript | ✅ 0 errors | `tsc --noEmit` clean |
 | 3 | Prisma schema | ✅ Valid | `prisma validate` passes |
-| 4 | No hardcoded entity names | ✅ Clear | `OMAR MIRA`, `LAURA QUIJANO`, `AMERICAN EXPRESS`, `TURO`, `KMF`, `SETOYOTA` absent from Company Knowledge module. Existing merchant regex in `src/lib/services/entity-detector.ts` is pre-existing detection code, not Company Knowledge. |
+| 4 | No hardcoded entity names | ✅ Clear | `ALEX RIVAS`, `SONIA PRADO`, `AMERICAN EXPRESS`, `TURO`, `KMF`, `SETOYOTA` absent from Company Knowledge module. Existing merchant regex in `src/lib/services/entity-detector.ts` is pre-existing detection code, not Company Knowledge. |
 | 5 | No accounting fields in CompanyKnowledge | ✅ Verified | `CompanyKnowledge` model (schema.prisma:442-466) has no `glAccountId`, `bankRuleId`, `amount`, `autoApply`. Same for `CompanyKnowledgeRecord` in types.ts. |
 | 6 | EntityContext deferred documented | ✅ Documented | design.md §Architecture Decisions: "adapter contracts; physical sync deferred". design.md line 65: "physical wiring deferred until EntityContext module exists". tasks.md line 48: Task 3.3 marked deferred. verify-pr3-report.md lines 12-14 confirm. |
 | 7 | Explainability payload fields | ✅ All 6 present | `getExplainabilityPayload` (audit/service.ts) returns: `source`, `knowledgeId`, `canonicalName`, `relationship`, `version`, `decisionReason` |

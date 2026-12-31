@@ -30,6 +30,7 @@ export interface ImportStatement {
 }
 
 export interface ImportResult {
+  deferredRuleReviews?:Array<{ruleId:string;ruleName:string;count:number}>;
   statementId: string;
   transactionCount: number;
   autoCategorizedCount: number;

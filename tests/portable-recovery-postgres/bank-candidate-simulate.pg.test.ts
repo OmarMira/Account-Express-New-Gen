@@ -294,7 +294,7 @@ it('BR-02 (b): a candidate matching a unique description wins exactly those rows
 });
 
 // ─── (c) lower numeric priority competitor claims the rows ─────────
-it('BR-02 (c): an existing rule with lower numeric priority keeps the rows and the candidate wins none', async () => {
+it('BR-02 (c): an overlapping existing rule is reported as a conflict regardless of priority', async () => {
   const ctx = await scaffold();
   const row = await seed(ctx, ctx.statementA.id, '2026-09-03', 'BR02-C contender movement', -20);
   const competitor = await activeRule(ctx, {
@@ -319,19 +319,14 @@ it('BR-02 (c): an existing rule with lower numeric priority keeps the rows and t
   expect(result.status).toBe(200);
   expect(result.body.forecast.matchResult.matchedRules).toEqual([]);
   expect(result.body.forecast.matchResult.totalCount).toBe(0);
-  expect(result.body.breakdown).toMatchObject({ candidateWins: 0, claimedByOtherRules: 1 });
-  // The attribution is the winner the engine itself kept in the single resolution.
-  expect(baselineTxIds(result.body)).toEqual([row.id]);
-  expect(result.body.baseline.matchResult.matchedRules.map((entry) => entry.rule.id)).toEqual([competitor.id]);
-  expect(result.body.breakdown.claimedByOtherRulesTxIds).toEqual([row.id]);
-  // Both sets are disjoint: no row is adjudicated twice.
-  expect(forecastTxIds(result.body).filter((id) => baselineTxIds(result.body).includes(id))).toEqual([]);
-  expect(result.body.breakdown).toMatchObject({ eligibleRows: 1, ambiguous: 0, uncovered: 0 });
+  expect(result.body.breakdown).toMatchObject({ eligibleRows: 1, candidateWins: 0, claimedByOtherRules: 0, ambiguous: 1, uncovered: 0 });
+  expect(baselineTxIds(result.body)).toEqual([]);
+  expect(result.body.forecast.matchResult.ambiguousTransactions).toEqual([expect.objectContaining({transactionId:row.id,candidates:expect.arrayContaining([expect.objectContaining({ruleId:competitor.id}),expect.objectContaining({ruleId:result.body.candidate.id})])})]);
   expect(result.body.limitations.join(' ')).toContain('claimedByOtherRules');
 });
 
 // ─── (d) higher numeric priority competitor loses to the candidate ──
-it('BR-02 (d): a candidate with lower numeric priority wins over a weaker existing rule', async () => {
+it('BR-02 (d): candidate priority cannot override the confirmed overlap policy', async () => {
   const ctx = await scaffold();
   const row = await seed(ctx, ctx.statementA.id, '2026-09-04', 'BR02-D precedence movement', -25);
   const competitor = await activeRule(ctx, {
@@ -354,17 +349,11 @@ it('BR-02 (d): a candidate with lower numeric priority wins over a weaker existi
 
   await expectNoWrites(ctx, before, 'after candidate simulation');
   expect(result.status).toBe(200);
-  expect(forecastTxIds(result.body)).toEqual([row.id]);
-  expect(result.body.breakdown).toMatchObject({ candidateWins: 1, claimedByOtherRules: 0 });
-  expect(result.body.forecast.matchResult.totalAmount).toBe(-25);
-  // SINGLE RESOLUTION: the candidate wins the contested row, so the same pass
-  // attributes it to nobody else. A second "without candidate" pass would have
-  // listed it under the weaker rule here — exactly the divergence now forbidden.
+  expect(forecastTxIds(result.body)).toEqual([]);
+  expect(result.body.breakdown).toMatchObject({ eligibleRows: 1, candidateWins: 0, claimedByOtherRules: 0, ambiguous: 1, uncovered: 0 });
+  expect(result.body.forecast.matchResult.totalAmount).toBe(0);
   expect(baselineTxIds(result.body)).toEqual([]);
-  expect(result.body.baseline.matchResult.matchedRules).toEqual([]);
-  expect(result.body.baseline.matchResult.totalCount).toBe(0);
-  expect(result.body.breakdown.claimedByOtherRulesTxIds).toEqual([]);
-  expect(result.body.breakdown).toMatchObject({ eligibleRows: 1, ambiguous: 0, uncovered: 0 });
+  expect(result.body.forecast.matchResult.ambiguousTransactions).toEqual([expect.objectContaining({transactionId:row.id,candidates:expect.arrayContaining([expect.objectContaining({ruleId:competitor.id}),expect.objectContaining({ruleId:result.body.candidate.id})])})]);
   // The weaker rule still exists and still wins that row in a pass without the
   // candidate (non-reviewed flow untouched).
   const plain = await matchTransactions(ctx.company.id);
@@ -587,7 +576,7 @@ it('BR-02 (i): the candidate forecast writes nothing in any of the six audited t
 
   expect(first.status).toBe(200);
   expect(second.status).toBe(200);
-  expect(first.body.breakdown).toMatchObject({ candidateWins: 0, claimedByOtherRules: 1 });
+  expect(first.body.breakdown).toMatchObject({ candidateWins: 0, claimedByOtherRules: 0, ambiguous: 1 });
   expect(second.body.breakdown).toEqual(first.body.breakdown);
   expect(second.body.candidate.id).not.toBe(first.body.candidate.id);
 
@@ -596,11 +585,9 @@ it('BR-02 (i): the candidate forecast writes nothing in any of the six audited t
   await matchTransactions(ctx.company.id);
   await simulateApply(ctx.company.id);
   await expectNoWrites(ctx, before, 'after direct read-only engine calls');
-  expect(baselineTxIds(first.body)).toEqual([(await db.bankTransaction.findFirst({
-    where: { statementId: ctx.statementA.id },
-    select: { id: true },
-  }))!.id]);
-  expect(competitor.id).toBe(first.body.baseline.matchResult.matchedRules[0].rule.id);
+  expect(baselineTxIds(first.body)).toEqual([]);
+  expect(first.body.forecast.matchResult.ambiguousTransactions?.[0].candidates).toEqual(expect.arrayContaining([expect.objectContaining({ruleId:competitor.id}),expect.objectContaining({ruleId:first.body.candidate.id})]));
+
 });
 
 // ─── (j) consistency with the existing read-only paths ───────────
@@ -671,16 +658,18 @@ it('BR-02 (j): the overlay decision is stable and agrees with the active-rules s
   expect(overlaySecond.body.engine).toEqual(overlayFirst.body.engine);
   expect(overlaySecond.body.baseline.matchResult).toEqual(overlayFirst.body.baseline.matchResult);
   expect(forecastTxIds(overlaySecond.body)).toEqual(forecastTxIds(overlayFirst.body));
-  expect(forecastTxIds(overlayFirst.body)).toEqual([row.id]);
+  expect(forecastTxIds(overlayFirst.body)).toEqual([]);
+  expect(overlayFirst.body.forecast.matchResult.ambiguousTransactions?.map(r=>r.transactionId)).toEqual([row.id]);
+  expect(overlaySecond.body.forecast.matchResult.ambiguousTransactions?.map(r=>r.transactionId)).toEqual([row.id]);
   expect(forecastTxIds(overlayFirst.body)).not.toContain(control.id);
-  // SINGLE RESOLUTION: the contested row is reported once, under the candidate.
+  // SINGLE RESOLUTION: the contested row is reported once, as an ambiguity.
   // The other-rule set of the same pass is empty, and the data is untouched.
   expect(baselineTxIds(overlayFirst.body)).toEqual([]);
   expect(overlayFirst.body.baseline.matchResult.matchedRules).toEqual([]);
   expect(project(overlayFirst.body.baseline.matchResult)).toEqual([]);
-  expect(overlayFirst.body.breakdown).toMatchObject({ candidateWins: 1, claimedByOtherRules: 0, uncovered: 1 });
+  expect(overlayFirst.body.breakdown).toMatchObject({ candidateWins: 0, claimedByOtherRules: 0, ambiguous: 1, uncovered: 1 });
   // Adding the candidate did not double count the row: the eligible rows are
-  // fully accounted for by one candidate win plus one uncovered row.
+  // fully accounted for by one ambiguous row plus one uncovered row.
   expect(overlayFirst.body.breakdown.eligibleRows).toBe(2);
   expect(overlayFirst.body.breakdown.candidateWins + overlayFirst.body.breakdown.claimedByOtherRules
     + overlayFirst.body.breakdown.ambiguous + overlayFirst.body.breakdown.uncovered).toBe(2);
@@ -715,9 +704,11 @@ it('BR-02 (k): one resolution attributes each eligible row exactly once (candida
   expect(result.status).toBe(200);
   const candidateIds = forecastTxIds(result.body);
   const otherIds = baselineTxIds(result.body);
-  expect(candidateIds).toEqual([candidateRow.id]);
+  expect(candidateIds).toEqual([]);
+  const ambiguousIds=result.body.forecast.matchResult.ambiguousTransactions?.map(r=>r.transactionId)??[];
+  expect(ambiguousIds).toEqual([candidateRow.id]);
   // The other rule keeps, in the SAME resolution, only the row it still wins;
-  // the contested row the candidate took is never attributed to it.
+  // the contested row is ambiguous and never attributed to it.
   expect(otherIds).toEqual([otherRow.id]);
   expect(result.body.baseline.matchResult.matchedRules.map((entry) => ({ id: entry.rule.id, txIds: [...entry.txIds].sort() })))
     .toEqual([{ id: competitor.id, txIds: [otherRow.id] }]);
@@ -725,7 +716,7 @@ it('BR-02 (k): one resolution attributes each eligible row exactly once (candida
   expect(result.body.baseline.matchResult.totalAmount).toBe(-30);
 
   // No row is adjudicated twice across the candidate set and the other-rule set.
-  const adjudicated = [...candidateIds, ...otherIds];
+  const adjudicated = [...candidateIds, ...otherIds, ...ambiguousIds];
   expect(new Set(adjudicated).size).toBe(adjudicated.length);
   expect(candidateIds.filter((id) => otherIds.includes(id))).toEqual([]);
 
@@ -733,7 +724,7 @@ it('BR-02 (k): one resolution attributes each eligible row exactly once (candida
   // win, an other-rule win, ambiguous, or honestly uncovered.
   const { eligibleRows, candidateWins, claimedByOtherRules, ambiguous, uncovered } = result.body.breakdown;
   expect({ eligibleRows, candidateWins, claimedByOtherRules, ambiguous, uncovered })
-    .toEqual({ eligibleRows: 2, candidateWins: 1, claimedByOtherRules: 1, ambiguous: 0, uncovered: 0 });
+    .toEqual({ eligibleRows: 2, candidateWins: 0, claimedByOtherRules: 1, ambiguous: 1, uncovered: 0 });
   expect(candidateWins + claimedByOtherRules + ambiguous + uncovered).toBe(eligibleRows);
   expect(result.body.breakdown.claimedByOtherRulesTxIds).toEqual([otherRow.id]);
   expect(adjudicated.sort()).toEqual([candidateRow.id, otherRow.id].sort());

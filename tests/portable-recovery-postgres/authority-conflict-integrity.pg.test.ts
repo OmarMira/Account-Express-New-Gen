@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { executeApplyAllUseCase } from '@/lib/services/apply-all-use-case';
 import { createSession } from '@/lib/sessions';
 import { verifyAuditChain } from '@/lib/journal-hash';
 import { FINAL_DECISION_SOURCE_ACTION } from '@/lib/final-decision-trace';
@@ -334,9 +335,10 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
     const cleanCreditTx = await db.bankTransaction.findFirstOrThrow({
       where: { statementId: imp.statementId, description: 'CLEAN VENDOR REFUND' },
     });
-    expect(cleanCreditTx.glAccountId).toBe(h.glRuleCreditId);
-    expect(cleanCreditTx.matchedRuleId).toBe(normalRule.id);
-    expect(cleanCreditTx.journalEntryId).not.toBeNull();
+    expect(cleanCreditTx.glAccountId).toBeNull();
+    expect(imp.deferredRuleReviews?.some(r=>r.ruleId===normalRule.id)).toBe(true);
+    expect(cleanCreditTx.matchedRuleId).toBeNull();
+    expect(cleanCreditTx.journalEntryId).toBeNull();
 
     const br04Tx = await db.bankTransaction.findFirstOrThrow({
       where: { statementId: imp.statementId, description: 'TOYOTA LOAN 55' },
@@ -376,7 +378,7 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
         where: { companyId: h.companyId, action: 'IMPORT_AUTHORITY_CONFLICT', entityId: conflictTx.id },
       }),
     ).toBe(1);
-    expect(await verifyAuditChain({ companyId: h.companyId })).toMatchObject({ valid: true });
+    {const chain=await verifyAuditChain({companyId:h.companyId});expect(chain,JSON.stringify(chain)).toMatchObject({valid:true});}
 
     // I: Re-importing exact same CSV creates ZERO duplicate BankTransactions or PendingApprovals
     const retryImp = await importCsv({
@@ -417,7 +419,7 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
     const applyRes = await db.$transaction((tx) =>
       executeApplyAll(h.companyId, tx, matchRes, { userId: h.userId, origin: 'batch' }),
     );
-    expect(applyRes.appliedCount).toBe(1);
+    expect(applyRes.appliedCount).toBe(2);
     const conflictAfterApplyAll = await db.bankTransaction.findUniqueOrThrow({ where: { id: conflictTx.id } });
     expect(conflictAfterApplyAll.glAccountId).toBeNull();
     expect(conflictAfterApplyAll.matchedRuleId).toBeNull();
@@ -477,7 +479,7 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
     expect(reloadedOld.glAccountId).toBe(h.glRuleDebitId);
     expect(reloadedOld.journalEntryId).toBe(oldJeId);
 
-    // J: Locked fiscal period aborts import with conflict atomically (0 orphan PendingApprovals, valid AuditChain)
+    // J: Locked fiscal period may preserve raw evidence, but blocks all posting before confirmation
     await db.fiscalPeriod.create({
       data: {
         companyId: h.companyId,
@@ -487,15 +489,10 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
         isLocked: true,
       },
     });
-    const countsBeforeLock = await Promise.all([
-      db.bankStatement.count({ where: { companyId: h.companyId } }),
-      db.bankTransaction.count({ where: { statement: { companyId: h.companyId } } }),
-      db.pendingApproval.count({ where: { companyId: h.companyId } }),
-      db.auditLog.count({ where: { companyId: h.companyId } }),
-    ]);
 
-    await expect(
-      importCsv({
+    const beforeEntries=await db.journalEntry.count({where:{companyId:h.companyId}});
+    const beforeLines=await db.journalLine.count({where:{entry:{companyId:h.companyId}}});
+    const lockedImport=await importCsv({
         companyId: h.companyId,
         bankAccountId: h.bankAccountId,
         userId: h.userId,
@@ -504,17 +501,19 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
           { date: '2025-05-10', description: 'APEX LOAN 999', amount: -300 },
           { date: '2025-05-11', description: 'CLEAN VENDOR MAY', amount: -50 },
         ],
-      }),
-    ).rejects.toThrow();
-
-    const countsAfterLock = await Promise.all([
-      db.bankStatement.count({ where: { companyId: h.companyId } }),
-      db.bankTransaction.count({ where: { statement: { companyId: h.companyId } } }),
-      db.pendingApproval.count({ where: { companyId: h.companyId } }),
-      db.auditLog.count({ where: { companyId: h.companyId } }),
-    ]);
-    expect(countsAfterLock).toEqual(countsBeforeLock);
-    expect(await verifyAuditChain({ companyId: h.companyId })).toMatchObject({ valid: true });
+    });
+    expect(lockedImport.transactionCount).toBe(2);
+    expect(lockedImport.authorityConflicts).toHaveLength(1);
+    expect(lockedImport.deferredRuleReviews).toHaveLength(1);
+    const lockedRows=await db.bankTransaction.findMany({where:{statementId:lockedImport.statementId}});
+    expect(lockedRows.every(t=>!t.glAccountId&&!t.matchedRuleId&&!t.journalEntryId)).toBe(true);
+    expect(await db.journalEntry.count({where:{companyId:h.companyId}})).toBe(beforeEntries);
+    expect(await db.journalLine.count({where:{entry:{companyId:h.companyId}}})).toBe(beforeLines);
+    const preview=await executeApplyAllUseCase(h.companyId,{userId:h.userId,requirePostingReview:true});
+    expect(preview.enforcement?.status).toBe('BLOCKED');
+    expect(preview.postingReview?.rows.some(row=>row.reasons.includes('fiscal_period_locked'))).toBe(true);
+    expect(await db.journalEntry.count({where:{companyId:h.companyId}})).toBe(beforeEntries);
+    {const chain=await verifyAuditChain({companyId:h.companyId});expect(chain,JSON.stringify(chain)).toMatchObject({valid:true});}
   });
 
   it('H (same GL) & legacy certain divergence & S10 without rule: attributes same-GL to RULE, rule over legacy certain with divergence log, preserves S10 no-rule', async () => {
@@ -615,14 +614,18 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
     const agreeTx = await db.bankTransaction.findFirstOrThrow({
       where: { statementId: imp.statementId, description: 'AGREE FEE 99' },
     });
-    expect(agreeTx.glAccountId).toBe(h.glRuleDebitId);
-    expect(agreeTx.matchedRuleId).toBe(agreeRule.id);
+    expect(agreeTx.glAccountId).toBeNull();
+    expect(imp.deferredRuleReviews?.some(r=>r.ruleId===agreeRule.id)).toBe(true);
+    expect(agreeTx.matchedRuleId).toBeNull();
+    expect(agreeTx.journalEntryId).toBeNull();
 
     const overrideTx = await db.bankTransaction.findFirstOrThrow({
       where: { statementId: imp.statementId, description: 'LEGACY OVERRIDE PAYMENT' },
     });
-    expect(overrideTx.glAccountId).toBe(h.glRuleDebitId);
-    expect(overrideTx.matchedRuleId).toBe(overrideRule.id);
+    expect(overrideTx.glAccountId).toBeNull();
+    expect(imp.deferredRuleReviews?.some(r=>r.ruleId===overrideRule.id)).toBe(true);
+    expect(overrideTx.matchedRuleId).toBeNull();
+    expect(overrideTx.journalEntryId).toBeNull();
     expect(
       await db.auditLog.count({
         where: {
@@ -631,7 +634,7 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
           entityId: overrideTx.id,
         },
       }),
-    ).toBe(1);
+    ).toBe(0);
     const legacyKeStillActive = await db.memoryItem.findUniqueOrThrow({ where: { id: legacyItem.id } });
     expect(legacyKeStillActive.status).toBe('active');
 
@@ -641,7 +644,7 @@ describe('Etapa 2B-1 — Conflict persistence, atomic AuditLog, and concurrency 
     expect(s10Tx.glAccountId).toBe(h.glPatternId);
     expect(s10Tx.matchedRuleId).toBeNull();
     expect(s10Tx.journalEntryId).not.toBeNull();
-    expect(await verifyAuditChain({ companyId: h.companyId })).toMatchObject({ valid: true });
+    {const chain=await verifyAuditChain({companyId:h.companyId});expect(chain,JSON.stringify(chain)).toMatchObject({valid:true});}
   });
 
   it('E, F, G, H: Real PostgreSQL concurrency — dual apply, Order A (conflict -> apply), Order B (apply -> attempt conflict), and dual resolution race', async () => {

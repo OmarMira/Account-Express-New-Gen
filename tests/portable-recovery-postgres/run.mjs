@@ -269,6 +269,7 @@ async function main() {
         run('docker', ['--host', host, 'rm', '-f', containerId], { timeout: 60_000 });
         console.log(`PORTABLE_RECOVERY_PG_CONTAINER_REMOVED ${containerId.slice(0, 12)}`);
       } catch (error) {
+        failure ??= 'disposable container cleanup not confirmed';
         console.error(`PORTABLE_RECOVERY_PG_CONTAINER_KEPT ${containerId}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
@@ -287,4 +288,19 @@ async function main() {
   console.log('PORTABLE_RECOVERY_PG_GREEN');
 }
 
-await main();
+// Full runs isolate each PG suite in its own migrations-built disposable
+// database. Per-file selection retains the same runner and ownership guard.
+// This prevents a previous suite's audit chain or tenants contaminating another.
+const requested=parsePgTestSelection(process.env.PORTABLE_RECOVERY_PG_TEST,here);
+if(requested){await main();}else{
+  const tests=discoverPgTests(here);if(!tests.length)throw new Error('No portable PostgreSQL suites discovered');
+  const results=[];
+  for(const test of tests){
+    const child=spawn(process.execPath,[fileURLToPath(import.meta.url)],{cwd:root,env:{...process.env,PORTABLE_RECOVERY_PG_TEST:test},stdio:'inherit',windowsHide:true});
+    const code=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',(value,signal)=>resolve(signal?1:value??1));});
+    results.push({test,code});console.log(`PORTABLE_RECOVERY_PG_SUITE_RESULT ${test} exit=${code}`);
+  }
+  const failed=results.filter(r=>r.code!==0);
+  console.log(`PORTABLE_RECOVERY_PG_ISOLATED_SUMMARY ${results.length-failed.length}/${results.length} suites passed`);
+  process.exitCode=failed.length?1:0;
+}

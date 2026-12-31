@@ -526,6 +526,153 @@ const es = {
       'Se detectó una cuenta bancaria en el extracto. Por favor, confírmela y vincúlela a una cuenta contable antes de importar.',
   },
   bankRules: {
+    postingReview: {
+      ruleMode: "Acción de la regla",
+      movement_breakdown_required: "Falta verificar el desglose antes de generar un asiento.",
+      classifyOnly: "Solo clasificar (sin asiento)",
+      createEntry: "Generar asiento",
+      previewSelected: "Revisar reglas seleccionadas",
+      drafts: "Asientos en borrador pendientes de contabilizar",
+      reconciliationPending: "La aplicación fue guardada. Todavía falta la conciliación.",
+      importPending: "Hay reglas coincidentes pendientes de confirmar. No se generaron sus imputaciones autom\u00e1ticamente.",
+      blocked: "La imputaci\u00f3n est\u00e1 bloqueada: revis\u00e1 estas reglas.",
+      ready: "Vista previa de las imputaciones.",
+      description: "Revis\u00e1 los movimientos, las reglas y las cuentas asignadas antes de confirmar. No se registrar\u00e1 nada sin tu confirmaci\u00f3n.",
+      reviewRule: "Revisar regla",
+      viewUsedRule: "Ver regla utilizada",
+      historicalLocked: "La regla tiene imputaciones anteriores. No se cambian asientos registrados.",
+      movements: "Ver movimientos y montos",
+      rule_not_postable: "La regla est\u00e1 inactiva o solo permite clasificar.",
+      fiscal_period_locked: "El movimiento pertenece a un per\u00edodo fiscal cerrado. No puede imputarse.",
+      bank_counterparty_same: "La cuenta de contrapartida coincide con la cuenta bancaria; no genera una imputaci\u00f3n v\u00e1lida.",
+      already_assigned: "El movimiento ya tiene una asignaci\u00f3n; no se puede volver a imputar.",
+      preview: "Revisar antes de imputar",
+    },
+    audit: {
+      all: 'Reanalizar todas',
+      selected: 'Reanalizar ({count})',
+      title: "Reanalizar reglas",
+      description: "Revis\u00e1 qu\u00e9 reglas est\u00e1n respaldadas y qu\u00e9 falta resolver. No se contabiliza nada desde esta ventana.",
+      error: "No se pudo completar el rean\u00e1lisis.",
+      retry: "Reintentar",
+      loading: "Verificando reglas y respuestas anteriores\u2026",
+      risk: "Riesgo detectado",
+      review: "Requiere revisi\u00f3n",
+      checks_passed: "Controles superados",
+      empty: "No hay reglas para reanalizar.",
+      active: "Activa",
+      inactive: "Inactiva",
+      incoming: "Entradas coincidentes",
+      outgoing: "Salidas coincidentes",
+      assigned: "Ya asociados",
+      debit: "Salida",
+      credit: "Entrada",
+      any: "Entrada o salida",
+      intent: "Concepto registrado",
+      invalid_conditions: "Condiciones o direcci\u00f3n inv\u00e1lidas.",
+      invalid_account_or_direction: "Cuenta faltante, inactiva o incompatible con el perfil contable.",
+      invalid_bank_scope: "La cuenta bancaria de origen no es v\u00e1lida.",
+      intent_direction: "La intenci\u00f3n registrada contradice la direcci\u00f3n.",
+      assigned_mismatch: "Movimientos ya asociados que no coinciden con la regla actual o su cuenta.",
+      overlap: "Coincidencias con otras reglas activas que usan una cuenta diferente.",
+      no_matches: "No hay movimientos hist\u00f3ricos coincidentes.",
+      missing_intent: "El concepto del movimiento todavía no está guardado en la regla. Revisá la evidencia disponible.",
+      already_posted: "Con asientos generados",
+      already_posted_explanation: "Las reglas con asientos borrador o contabilizados se muestran bloqueadas. Las imputaciones hist\u00f3ricas no se reanalizan para modificarlas.",
+      workflow_ready: "Cuentas respaldadas",
+      workflow_action: "Necesitan una acci\u00f3n",
+      workflow_manual: "Revisi\u00f3n manual",
+      workflow_protected: "Con asientos",
+      workflow_protected_detail: "Esta regla ya tiene {count} movimientos con asientos. No se modifica desde aqu\u00ed.",
+      workflow_reason: "Por qu\u00e9 est\u00e1 en este estado",
+      workflow_reanalyze: "Reanalizar ficha",
+      workflow_edit_answer: "Correg\u00ed la aclaraci\u00f3n anterior que no describe el movimiento. Despu\u00e9s guard\u00e1 y reanaliz\u00e1.",
+      workflow_edit_rule: "Corregir regla",
+      workflow_manual_split: "El concepto est\u00e1 identificado, pero una regla no puede repartir una cuota entre varias cuentas. Revis\u00e1 los movimientos cuando tengas el desglose; la imputaci\u00f3n debe hacerse por separado. No hay otra pregunta pendiente.",
+      workflow_manual_reason: "El sistema no puede confirmar la cuenta con la evidencia disponible. Revis\u00e1 el motivo y las respuestas guardadas antes de cambiar la regla.",
+      workflow_saved_ready: "Respuesta guardada. La cuenta qued\u00f3 respaldada.",
+      workflow_saved_action: "Respuesta guardada. Queda una acci\u00f3n pendiente; revis\u00e1 la ficha.",
+      workflow_saved_manual: "Respuesta guardada. La ficha pas\u00f3 a revisi\u00f3n manual; no se contabiliz\u00f3 nada.",
+      workflow_saved_protected: "Respuesta guardada. Se detectaron asientos y la regla qued\u00f3 protegida.",
+      workflow_refreshed_ready: "Rean\u00e1lisis completado. La cuenta est\u00e1 respaldada.",
+      workflow_refreshed_action: "Rean\u00e1lisis completado. Queda una acci\u00f3n pendiente.",
+      workflow_refreshed_manual: "Rean\u00e1lisis completado. Sigue pendiente de revisi\u00f3n manual; no falta volver a responder.",
+      workflow_refreshed_protected: "Rean\u00e1lisis completado. La regla tiene asientos y est\u00e1 protegida.",
+      workflow_matched_movements: "Ver movimientos coincidentes",
+      workflow_open_journal: "Abrir Diario (registro manual)",
+      technical_title: "Controles t\u00e9cnicos",
+      intent_pending: "Concepto sin guardar",
+      recovered_rent_receipt: "Cobro de alquiler",
+      recovered_customer_receipt: "Cobro de cliente",
+      intent_recovery_available: "Encontramos {count} conceptos que ya confirmaste. No hace falta volver a responder.",
+      intent_recovery_prepare: "Revisar conceptos recuperados",
+      intent_recovery_title: "Conceptos recuperados de tus respuestas",
+      intent_recovery_explanation: "Al guardar, solo queda registrado qu\u00e9 significa cada regla. No se modifican cuentas ni movimientos, no se activan reglas y no se genera ning\u00fan asiento.",
+      intent_recovery_unknown: "Concepto no demostrado",
+      intent_recovery_review_remains: "Todav\u00eda no se puede imputar",
+      intent_recovery_confirm: "Guardar {count} conceptos",
+      intent_recovery_saved: "Se guardaron {count} conceptos. No se cambi\u00f3 ninguna cuenta ni movimiento.",
+      intent_recovery_stale: "La evidencia cambi\u00f3. Revis\u00e1 la propuesta actualizada; no se guard\u00f3 nada.",
+      intent_recovery_error: "No se pudo consolidar la intenci\u00f3n. No se aplican cambios contables.",
+      intent_recovery_candidate: "Concepto confirmado, todav\u00eda sin guardar",
+      intent_recovery_reason_historical_locked: "La regla ya gener\u00f3 asientos.",
+      intent_recovery_reason_existing_intent: "La intenci\u00f3n ya est\u00e1 registrada.",
+      intent_recovery_reason_missing_confirmed_intent: "No hay evidencia suficiente para proponer una intenci\u00f3n.",
+      intent_recovery_reason_incompatible_rule: "La regla tiene una incompatibilidad pendiente.",
+      intent_pending_explanation: "El concepto indica para qué fue el movimiento (por ejemplo, un alquiler o una cuota). Si aún no está guardado, la cuenta puede igualmente estar respaldada.",
+      intent_pending_supported_detail: "La cuenta tiene respaldo histórico. Solo falta guardar el concepto ya confirmado; no hace falta volver a preguntarlo.",
+      economic_title: "Validaci\u00f3n econ\u00f3mica (independiente de los controles t\u00e9cnicos)",
+      economic_supported: "Cuenta respaldada por la evidencia",
+      economic_conflict: "Cuenta incompatible con la evidencia",
+      economic_review: "Cuenta pendiente de revisión",
+      economic_unverified: "Todavía falta comprobar que esa cuenta refleja correctamente el movimiento.",
+      economic_reason_exact_account: "La aclaraci\u00f3n hist\u00f3rica coincide con la cuenta del plan; no certifica un asiento.",
+      economic_reason_compatible_branch: "La familia de cuentas es compatible; falta comprobar la cuenta espec\u00edfica.",
+      economic_reason_account_mismatch: "La evidencia apunta a otra cuenta o familia de cuentas.",
+      economic_reason_intent_mismatch: "La intenci\u00f3n registrada contradice la direcci\u00f3n o la familia contable.",
+      economic_reason_scope_mismatch: "No se pudo comprobar que la subcuenta corresponde a la misma contraparte.",
+      economic_reason_split_required: "La operaci\u00f3n contiene componentes distintos; hace falta el desglose de importes.",
+      economic_reason_missing_purpose: "No hay una aclaraci\u00f3n vinculada a estos movimientos.",
+      economic_reason_incomplete_history: "No existe aclaraci\u00f3n exacta para todos los grupos coincidentes.",
+      economic_reason_conflicting_evidence: "La evidencia no permite una \u00fanica conclusi\u00f3n sin resolver diferencias.",
+      economic_reason_account_not_resolved: "No se pudo demostrar una cuenta concreta con la evidencia recuperada.",
+      economic_reason_intent_only: "La intenci\u00f3n registrada no alcanza para comprobar la cuenta espec\u00edfica.",
+      economic_reason_owner_disposition: "Falta determinar si el dinero es un retiro definitivo o un importe que se debe devolver.",
+      economic_reason_financing_breakdown: "La financiaci\u00f3n est\u00e1 respaldada por datos; falta distinguir capital, intereses y otros cargos antes de confirmar la imputaci\u00f3n total.",
+      economic_reason_recognition_basis: "Falta comprobar si el cobro cancela un saldo ya contabilizado, es un anticipo o reconoce un ingreso.",
+      missing_evidence: "No se encontr\u00f3 evidencia hist\u00f3rica vinculada.",
+      relationships: "Relaci\u00f3n registrada",
+      history: "Aclaraciones anteriores de los movimientos exactos",
+      clarify: "Solo si falta confirmar",
+      question: "Para esta {direction} registrada en {account}, \u00bfqu\u00e9 obligaci\u00f3n, ingreso o concepto concreto representa el movimiento?",
+      no_account: "una cuenta sin asignar",
+      view_detail: "Ver detalle",
+      hide_detail: "Ocultar detalle",
+      correction_edit: "Editar respuesta",
+      correction_answer: "Corrección de la respuesta",
+      correction_previous: "Ver respuestas anteriores",
+      correction_explanation: "Escribí el dato concreto y pulsá Enter o Guardar y reanalizar. Se conserva la respuesta anterior; no se cambian cuentas, reglas ni movimientos.",
+      correction_save: "Guardar y reanalizar",
+      correction_saved: "Respuesta guardada. La ficha se volvió a analizar sin cambiar cuentas ni movimientos.",
+      correction_saved_pending: "Respuesta guardada. No se pudo actualizar el análisis; volvé a analizar esta ficha.",
+      correction_retry: "Reanalizar esta ficha",
+      correction_error: "No se pudo confirmar la corrección. Revisá el resultado antes de intentar de nuevo.",
+      correction_evidence_unavailable: "Respuesta guardada: no disponés del desglose. La regla sigue pendiente de esa evidencia; no se contabilizó nada.",
+      correction_breakdown_recorded: "Respuesta registrada. Falta el desglose para verificar la cuenta; pod\u00e9s actualizar la respuesta cuando tengas el respaldo. No hace falta responder de nuevo.",
+      correction_evidence_hint: "Si no tenés el desglose, respondé No. Podés editar la respuesta cuando lo consigas.",
+      correction_incomplete: "Describí el hecho concreto, no solo sí o no.",
+      correction_stale: "La respuesta o los movimientos cambiaron. Reanalizá antes de corregir.",
+      correction_unchanged: "La respuesta no cambió.",
+      correction_followup_title: "Todavía falta confirmar",
+      correction_followup_answer: "Responder",
+      movements_label: "movimientos",
+      followup_owner_disposition: "¿Este dinero fue un retiro definitivo de los socios o un adelanto que tienen que devolver a la empresa? Indicá quién debe devolverlo, si corresponde.",
+      followup_missing_purpose: "¿A qué corresponden estos movimientos? Explicá qué pagó o cobró la empresa.",
+      followup_recognition_basis: "¿El cobro corresponde a un ingreso por un servicio ya prestado, a un anticipo por un servicio futuro o a la cancelación de un saldo por cobrar previamente contabilizado?",
+      followup_financing_breakdown: "¿Tenés el desglose verificable de capital, intereses y otros cargos de cada cuota? Indicá los importes o el documento que los demuestra.",
+      followup_split_required: "¿Qué conceptos distintos componen estos movimientos y cuál es el importe de cada uno? Indicá un desglose verificable.",
+      correction_refreshed: "Ficha actualizada con la evidencia registrada. No se guardo una nueva respuesta durante este reanalisis.",
+    },
     scopedEditHint: 'Podés activar o desactivar esta regla aquí. Para cambiar su alcance, condiciones o cuenta, prepará una regla desde Analizar extracto.',
     title: 'Reglas Bancarias',
     processing: {
@@ -802,7 +949,8 @@ const es = {
     editRuleDesc: 'Modifica esta regla bancaria.',
     ruleNamePlaceholder: 'ej., Pago de Renta',
     deleteWarning: 'Esto eliminará permanentemente la regla',
-    deleteWarning2: ' Las transacciones coincidentes serán desvinculadas.',
+    deleteWarning2: ' Solo se pueden eliminar reglas sin historial. Si ya fue utilizada, desactivala para proteger los registros.',
+    historyProtected: 'No se eliminó ninguna regla: hay historial contable ({count} movimientos vinculados actualmente). Desactivá las reglas utilizadas.',
     duplicateRuleError: 'Ya existe una regla con condiciones y dirección idénticas.',
     bulkActivate: "Activar ({count})",
     bulkDeactivate: "Desactivar ({count})",
@@ -1202,16 +1350,16 @@ const es = {
     wrongPassword: 'La contraseña actual es incorrecta.',
     userProfile: 'Perfil de Usuario',
     userProfileTooltip: 'Datos personales y contraseña de tu acceso',
-    companyDataTooltip: 'Información legal y fiscal de tu empresa',
+    companyDataTooltip: "Datos legales, fiscales y preferencias de fecha de la empresa",
     userManagementTooltip: 'Creá y administrá las cuentas del equipo',
     rolesPermissionsTooltip: 'Permisos y niveles de acceso de cada usuario',
     modulesTabTooltip: 'Activá o desactivá las funcionalidades del sistema',
-    entityManagementTooltip: 'Proveedores, clientes y otras entidades',
+    entityManagementTooltip: "Entidades conocidas, relaciones guardadas y grupos pendientes de identificar",
     knowledgeEngineTooltip: 'Aprendizaje automático de tu contabilidad',
     fiscalPeriodsTabTooltip: 'Ejercicios y períodos contables',
     systemBackupTooltip: 'Copias de seguridad y restauración',
     diagnosticsTabTooltip: 'Estado y salud del sistema',
-    aiConfigTabTooltip: 'Configuración del asistente inteligente',
+    aiConfigTabTooltip: "Seleccionar, verificar y activar IA local disponible o proveedor externo",
     memberCount: 'Miembros',
     accountCount: 'Cuentas Contables',
     periodCount: 'Períodos Fiscales',
@@ -2070,6 +2218,7 @@ const es = {
     occurrences: 'ocurrencias',
     directionCredit: 'Solo Ingresos (Crédito)',
     directionDebit: 'Solo Gastos (Débito)',
+    mixedDirectionSelect: 'Hay entradas y salidas o no se conoce la dirección. Revisá los movimientos por separado antes de crear la regla.',
     directionMixed: 'Mixto (Requiere revisión)',
     question: '¿Quién o qué es "{entity}" para tu negocio?',
     questionContext: 'Anteriormente identificamos "{entity}" como {role}. ¿Cambió algo?',
@@ -2498,6 +2647,14 @@ const es = {
       }
     },
     "imports": {
+      "authorityConflict": {
+        "title": "Conflicto de clasificación",
+        "body": "Revisá las alternativas cuando una regla y otra sugerencia no coinciden. Si elegís aplicar una regla, el sistema primero revisa movimientos y cuentas; solo se ejecuta después de confirmar y si no hay bloqueos."
+      },
+      "deferredRules": {
+        "title": "Reglas pendientes tras importar",
+        "body": "El extracto ya fue importado, pero las coincidencias que requerían imputación se dejaron pendientes. Revisá la regla mediante el enlace y confirmá una vista previa antes de imputar. No se perdió el movimiento."
+      },
       "heading": {
         "title": "Importar extractos",
         "body": "Selecciona archivos bancarios para detectar cuenta, formato y movimientos. La importación requiere la acción correspondiente."
@@ -2520,7 +2677,7 @@ const es = {
       },
       "run": {
         "title": "Importar",
-        "body": "Inicia el procesamiento de los archivos seleccionados y las validaciones antes de registrar los movimientos."
+        "body": "Procesa los archivos seleccionados, valida el formato, fechas, duplicados y registra los movimientos admitidos. Una regla que propone imputar queda pendiente de revisión antes de crear asientos."
       },
       "history": {
         "title": "Historial de importaciones",
@@ -2572,7 +2729,7 @@ const es = {
       },
       "result": {
         "title": "Resultado de importación",
-        "body": "Resume el resultado de los archivos procesados y los movimientos registrados o pendientes."
+        "body": "Resume archivos procesados, movimientos registrados y pendientes. Las reglas que proponen imputar pueden quedar diferidas: revisalas antes de autorizar la contabilización."
       },
       "review": {
         "title": "Revisar sin clasificación",
@@ -2626,7 +2783,7 @@ const es = {
       },
       "auto": {
         "title": "Conciliar automáticamente",
-        "body": "Abre la confirmación de coincidencias disponibles; no crea reglas nuevas."
+        "body": "Revisa las coincidencias disponibles. Solo vincula asientos existentes elegibles; no reutiliza uno vinculado a otro movimiento. Las reglas que crearían asientos requieren la misma vista previa y confirmación. Solo clasificar no concilia ni contabiliza."
       },
       "classified": {
         "title": "Clasificados",
@@ -2977,6 +3134,22 @@ const es = {
       }
     },
     "settings": {
+      "entityMemory": {
+        "title": "Guardar relación confirmada",
+        "body": "Confirma el significado o relación escrito para esta entidad en la empresa activa. No cambia las cuentas ni ejecuta reglas. Cancelá si la información no es correcta."
+      },
+      "entityLookup": {
+        "title": "Buscar identidad de empresa",
+        "body": "Revisa primero la información guardada. Si hace falta, busca únicamente el nombre comercial en una fuente pública; no envía importes ni descripciones bancarias. Confirmá la coincidencia y la relación."
+      },
+      "pendingEntities": {
+        "title": "Entidades pendientes",
+        "body": "Muestra grupos todavía no identificados o sin relación confirmada. El número de grupos no equivale al número de movimientos. Revisá cada caso sin modificar automáticamente sus reglas."
+      },
+      "localAI": {
+        "title": "IA local experimental",
+        "body": "E5 se ejecuta en el equipo cuando está disponible. No necesita clave API ni cupo de un proveedor externo. Puede tardar al cargar o no resolver algunas preguntas; revisá siempre sus propuestas."
+      },
       "heading": {
         "title": "Configuración",
         "body": "Administra el perfil, la empresa, usuarios, permisos, períodos fiscales, respaldos y herramientas disponibles. La ayuda no modifica la configuración."
@@ -3035,7 +3208,7 @@ const es = {
       },
       "dateFormat": {
         "title": "Formato de fechas",
-        "body": "Selecciona cómo se presentan las fechas de la empresa; no cambia la fecha contable almacenada."
+        "body": "Elegí mes/día/año, día/mes/año o ISO para la empresa activa. Cambia la presentación, no las fechas contables, filtros válidos ni saldos. Si el extracto tiene fechas ambiguas, se confirma su formato por separado."
       },
       "companies": {
         "title": "Empresas registradas",
@@ -3139,11 +3312,11 @@ const es = {
       },
       "provider": {
         "title": "Proveedor de IA",
-        "body": "Proveedor que se desea configurar. Las condiciones y límites dependen del proveedor."
+        "body": "Elegí el proveedor externo o la opción E5 local, si está disponible en tu equipo. Un proveedor externo tiene sus propias claves, permisos y cupos. E5 local es experimental y no requiere clave API."
       },
       "model": {
         "title": "Modelo",
-        "body": "Identificador del modelo elegido, sujeto a disponibilidad y cuota."
+        "body": "En proveedores externos seleccioná un modelo que tu cuenta pueda utilizar. E5 local usa el modelo instalado; no depende de una clave ni de un modelo remoto."
       },
       "key": {
         "title": "Clave de API",
@@ -3155,11 +3328,11 @@ const es = {
       },
       "verify": {
         "title": "Verificar conexión",
-        "body": "Comprueba las credenciales y acceso del proveedor; puede efectuar una consulta al proveedor."
+        "body": "Comprueba que la IA configurada pueda responder. Un proveedor externo puede consumir su cuota; E5 local comprueba el modelo instalado sin pedir clave API. Verificar no activa la configuración."
       },
       "activateAI": {
         "title": "Guardar y activar IA",
-        "body": "Solicita guardar y activar la configuración seleccionada."
+        "body": "Activa la configuración verificada. Si cambiás proveedor, modelo o clave, volvé a comprobar. La IA es opcional: las operaciones manuales y los controles contables siguen disponibles."
       },
       "connectAI": {
         "title": "Conectar proveedor",
@@ -3167,7 +3340,7 @@ const es = {
       },
       "entity": {
         "title": "Entidades",
-        "body": "Administra la información guardada de entidades; no equivale a contabilizar movimientos."
+        "body": "Administra personas y empresas conocidas, la relación confirmada y los recuerdos de la empresa. Identificar una entidad no asigna una cuenta ni contabiliza movimientos."
       },
       "newEntity": {
         "title": "Nueva entidad",
@@ -3226,12 +3399,15 @@ const es = {
     },
     "structure": {
       "summary": {"title":"Resumen de estructura","body":"Presenta los mismos datos confirmados del diagrama, sin inferir relaciones adicionales."},
-      "summaryCounts": {"title":"Entidades y categorías","body":"Cuenta entidades únicas y categorías con datos; una entidad puede pertenecer a más de un grupo."},
+      "summaryCounts": {
+        "title": "Entidades y categorías",
+        "body": "Cuenta entidades únicas y categorías con datos confirmados, incluidas categorías propias de cada empresa. Una entidad puede pertenecer a más de un grupo: no sumes los grupos para obtener el total."
+      },
       "summaryGroup": {"title":"Detalle por categoría","body":"Muestra la cantidad y los nombres de las entidades registradas bajo esta relación. Los grupos no son necesariamente excluyentes."},
       "summaryGuide": {"title":"Cómo leer el diagrama","body":"Explica el significado de las tarjetas y ramas. No representa porcentajes de propiedad ni movimientos de dinero."},
       "heading": {
         "title": "Estructura de empresa",
-        "body": "Representa la empresa activa y las entidades conocidas agrupadas por su relación registrada."
+        "body": "Muestra personas y empresas conocidas según entidades y relaciones confirmadas de la empresa activa. Los recuentos se basan en esa misma información, no en suposiciones ni roles fijos."
       },
       "company": {
         "title": "Empresa activa",
@@ -3251,17 +3427,30 @@ const es = {
       }
     },
     "assistant": {
+      "ruleWorkflow": {
+        "title": "Cómo crear una regla: Reglas Bancarias",
+        "body": "Abrí Asistente IA y elegí Crear Regla, o entrá en Reglas Bancarias para revisar un movimiento. Entender y guardar el significado no imputa nada.",
+        "unavailable": "La creación de reglas bancarias no está habilitada en esta empresa. Revisá sus módulos y permisos."
+      },
+      "processing": {
+        "title": "Analizando",
+        "body": "El cerebro animado indica que se está procesando la consulta. Desaparece al terminar; no significa que se haya guardado información ni imputado un movimiento."
+      },
+      "activeEngine": {
+        "title": "IA conectada",
+        "body": "Muestra el proveedor y modelo activo. El saludo no depende de su nombre. Si es local, no utiliza la cuota de un proveedor externo; es experimental y puede no resolver algunas consultas."
+      },
       "heading": {
         "title": "Asistente IA",
-        "body": "Permite consultar al asistente y preparar reglas. El modo F1 es ayuda local y no realiza consultas a inteligencia artificial."
+        "body": "Consultá información de la empresa activa o prepará una regla. Arriba se indica la IA conectada. Sus respuestas requieren revisión; no genera asientos por conversar. F1 es ayuda local sin IA."
       },
       "chat": {
         "title": "Conversación",
-        "body": "Abre la conversación con el asistente de la empresa activa."
+        "body": "Preguntá en lenguaje natural sobre la empresa activa, por ejemplo reglas, movimientos, cuentas y entidades. El asistente usa las herramientas habilitadas y puede pedir una aclaración o no resolver la consulta."
       },
       "rule": {
         "title": "Crear regla",
-        "body": "Abre la sección de preparación de reglas por conversación. No activa ni aplica una regla por sí sola."
+        "body": "Prepara un borrador por conversación. En IA local, indicá texto exacto, criterio, dirección y cuenta existente si la propuesta no puede inferirlos. Revisá el resultado; no activa ni aplica reglas automáticamente."
       },
       "message": {
         "title": "Escribir consulta",
@@ -3281,7 +3470,7 @@ const es = {
       },
       "memory": {
         "title": "Propuesta de memoria",
-        "body": "Información propuesta para registrar en la memoria; revisá el contenido antes de confirmarla."
+        "body": "Muestra información para recordar en esta empresa. Revisá su contenido antes de guardar; recordar no crea una cuenta, no activa una regla ni imputa movimientos."
       },
       "saveMemory": {
         "title": "Guardar memoria",
@@ -3293,15 +3482,15 @@ const es = {
       },
       "saveRule": {
         "title": "Guardar regla",
-        "body": "Guarda la regla preparada; la activación y aplicación al historial son decisiones separadas."
+        "body": "Guarda el borrador revisado, sin activarlo ni aplicarlo al historial por esa sola acción. Comprobá condiciones, dirección, cuentas y concepto."
       },
       "activate": {
         "title": "Activar regla",
-        "body": "Solicita activar la regla para nuevas coincidencias; no aplica al historial por sí solo."
+        "body": "Activa la regla revisada para futuras coincidencias. No aplica al historial ni genera asientos. Para aplicar al historial necesitás una nueva vista previa real."
       },
       "apply": {
         "title": "Aplicar al historial",
-        "body": "Solicita aplicar al período y movimientos revisados, sujeto a las validaciones del sistema."
+        "body": "Seleccioná el período y revisá los movimientos exactos, importes y cuentas. Si no hay movimientos, evidencia o vista previa válida, Aplicar queda deshabilitado. Solo una confirmación válida autoriza contabilizar."
       },
       "period": {
         "title": "Período revisado",
@@ -4081,9 +4270,53 @@ const es = {
       }
     },
     "rules": {
+      "correctClarification": {
+        "title": "Corregir una aclaración",
+        "body": "Usá Editar o Responder para corregir o completar el dato. Enter guarda la aclaración y reanaliza la ficha; una respuesta idéntica solo reanaliza. Se conserva el historial confirmado de la regla y su alcance. No cambia cuentas ni asientos."
+      },
+      "subaccountCreate": {
+        "title": "Crear subcuenta",
+        "body": "Revisá el código, nombre y cuenta madre. Confirmar crea la subcuenta en el plan cuando corresponda, pero no aplica reglas ni registra movimientos."
+      },
+      "subaccountParent": {
+        "title": "Cuenta madre de la subcuenta",
+        "body": "Elegí el nivel correcto del plan de cuentas. La cuenta resaltada es la madre de la nueva subcuenta; no confundas otra cuenta relacionada con la madre elegida."
+      },
+      "subaccountChoice": {
+        "title": "Elegir subcuenta",
+        "body": "Revisá el código y nombre de la cuenta existente, y el nivel del árbol. Elegir una cuenta no imputa ni crea una regla."
+      },
+      "postingMovements": {
+        "title": "Ver movimientos y montos",
+        "body": "Despliega los movimientos exactos de esta propuesta. Compará importes, fechas y dirección antes de confirmar. Consultar el detalle no cambia datos."
+      },
+      "reviewRule": {
+        "title": "Revisar regla",
+        "body": "Abre la regla indicada para verificar su cuenta y condiciones. Si ya generó asientos, solo se permite consultar su contrato protegido. El enlace no cambia ni ejecuta nada."
+      },
+      "postingReview": {
+        "title": "Revisión antes de imputar",
+        "body": "Revisa los movimientos exactos, cuentas, importes y razones de bloqueo. Si cambia la selección o la evidencia, generá otra vista previa. Solo clasificar no crea asientos; contabilizar requiere confirmación."
+      },
+      "saveConcepts": {
+        "title": "Guardar conceptos",
+        "body": "Confirma solo el significado mostrado de cada regla. No modifica cuentas, movimientos, estados ni asientos. Si quedan verificaciones, seguís sin poder imputar hasta resolverlas."
+      },
+      "recoverConcepts": {
+        "title": "Revisar conceptos recuperados",
+        "body": "Muestra únicamente conceptos ya confirmados en el historial y vinculados a las reglas seleccionadas. No guarda nada al abrir. Un concepto recuperado no garantiza que la cuenta esté lista para imputar."
+      },
+      "auditResult": {
+        "title": "Resultado del reanálisis",
+        "body": "Verde: cuenta respaldada. Ámbar: falta verificar un dato decisivo. Rojo: conflicto comprobado. Azul: concepto sin guardar o regla con asientos protegidos. La etiqueta combina ambos estados; pulsá Ver detalle para leer las razones."
+      },
+      "audit": {
+        "title": "Reanalizar reglas",
+        "body": "Revisa con datos del sistema las reglas marcadas, o todas si no marcaste ninguna. Usa historial, condiciones, dirección, cuentas y coincidencias; no llama a la IA ni cambia registros."
+      },
       "heading": {
         "title": "Reglas Bancarias",
-        "body": "Administrá los criterios que reconocen movimientos y proponen o asignan cuentas contables. Una regla no es un asiento."
+        "body": "Administrá reglas que reconocen movimientos y proponen una cuenta. Revisá sus condiciones y el concepto antes de imputar; una regla no es un asiento."
       },
       "description": {
         "title": "Finalidad de esta pantalla",
@@ -4095,7 +4328,7 @@ const es = {
       },
       "apply": {
         "title": "Aplicar todas",
-        "body": "Revisa las coincidencias de las reglas activas. La vista previa y la confirmación determinan el alcance antes de aplicar cambios."
+        "body": "Seleccioná las reglas que querés revisar y comprobá movimientos y cuentas antes de confirmar. Los conflictos o evidencia insuficiente bloquean la imputación. No se generan asientos en modo solo clasificar."
       },
       "create": {
         "title": "Nueva regla",
@@ -4111,7 +4344,7 @@ const es = {
       },
       "bulkActivate": {
         "title": "Activar seleccionadas",
-        "body": "Prepara la activación de las reglas inactivas marcadas. No aplica el historial por sí solo."
+        "body": "Habilita las reglas marcadas para futuras coincidencias después de confirmar; no aplica movimientos anteriores ni omite la revisión previa a imputar."
       },
       "bulkDeactivate": {
         "title": "Desactivar seleccionadas",
@@ -4135,7 +4368,7 @@ const es = {
       },
       "condition": {
         "title": "Condición de la regla",
-        "body": "Criterio configurado para reconocer movimientos, por ejemplo texto, dirección o importe. No debe confundirse con la cuenta de destino."
+        "body": "La regla reconoce movimientos que cumplen todas las condiciones configuradas, incluida la dirección y, cuando se elige, la cuenta bancaria de origen. Una coincidencia no equivale a imputar."
       },
       "account": {
         "title": "Cuenta de destino",
@@ -4143,7 +4376,7 @@ const es = {
       },
       "status": {
         "title": "Estado de la regla",
-        "body": "Activa: puede participar en la evaluación. Inactiva: permanece guardada sin participar mientras esté deshabilitada."
+        "body": "Activa: puede participar en coincidencias. Inactiva: queda guardada sin participar. La activación no equivale a contabilizar, y una regla utilizada conserva su historial."
       },
       "matches": {
         "title": "Auto-coincidencias",
@@ -4155,11 +4388,11 @@ const es = {
       },
       "edit": {
         "title": "Editar regla",
-        "body": "Abre la edición de esta regla para revisar los datos modificables. No cambia nada hasta confirmar el guardado."
+        "body": "Revisa los datos modificables de una regla sin uso. Si ya generó asientos no anulados, su contrato contable queda protegido contra cambios históricos. No se guarda nada al abrir."
       },
       "delete": {
         "title": "Eliminar regla",
-        "body": "Solicita confirmación para eliminar la regla. No equivale a deshacer asientos o movimientos contabilizados."
+        "body": "Una regla sin historial puede eliminarse con confirmación. Una regla que ya se utilizó conserva su trazabilidad: desactivala para que no se use nuevamente. Eliminar no revierte asientos."
       },
       "empty": {
         "title": "Sin reglas",
@@ -4183,7 +4416,7 @@ const es = {
       },
       "undo": {
         "title": "Deshacer aplicación",
-        "body": "Solicita confirmación para revertir una aplicación cuando sus movimientos lo permiten. Las operaciones conciliadas están protegidas."
+        "body": "Devuelve a pendiente únicamente las operaciones de esa aplicación que pueden revertirse. Los asientos originales se conservan anulados. La conciliación, un período cerrado o un cambio posterior impiden la reversión automática."
       },
       "conflicts": {
         "title": "Conflictos de reglas",
@@ -4238,12 +4471,12 @@ const es = {
         "body": "Movimientos agrupados por la entidad reconocida. Revisalos en conjunto o por separado cuando el concepto difiere."
       },
       "relation": {
-        "title": "Relación con la empresa",
-        "body": "Permite aclarar qué relación tiene la entidad con la empresa, sin asumir su significado contable."
+        "title": "Identidad y relación",
+        "body": "Primero confirmá quién es la persona o empresa y su relación con tu empresa. Si se busca una empresa en fuentes públicas, se envía solo el nombre comercial. Identidad no equivale a concepto ni cuenta."
       },
       "suggestAccount": {
         "title": "Sugerir cuentas",
-        "body": "Solicita orientación de cuentas según la información revisada. No confirma una asignación por sí sola."
+        "body": "Usa los movimientos seleccionados, su dirección, relaciones, historial confirmado y plan de cuentas. Revisá la propuesta; solo se pregunta un dato faltante decisivo. Sugerir no imputa."
       },
       "selectGroupMovements": {
         "title": "Seleccionar grupo",
@@ -4259,7 +4492,7 @@ const es = {
       },
       "suggestRule": {
         "title": "Sugerir regla",
-        "body": "Prepara una propuesta basada en los movimientos seleccionados. No ejecuta una regla automáticamente."
+        "body": "Prepara una regla para los movimientos seleccionados que comparten concepto y cuenta. Revisá coincidencias y excluidos; guardado, activación e imputación son acciones separadas."
       },
       "transaction": {
         "title": "Movimiento de extracto",
@@ -4267,7 +4500,7 @@ const es = {
       },
       "assign": {
         "title": "Asignar cuenta",
-        "body": "Selecciona o prepara la cuenta para este movimiento según el flujo de revisión. Consultar este botón no guarda ni contabiliza."
+        "body": "Guarda o prepara la cuenta indicada según el flujo de revisión. Una cuenta asignada no equivale a un asiento publicado. Revisá el concepto y la dirección antes de crear una regla."
       },
       "form": {
         "title": "Formulario de regla",
@@ -4295,23 +4528,23 @@ const es = {
       },
       "priority": {
         "title": "Prioridad",
-        "body": "Valor utilizado por el motor junto con la especificidad y calidad de coincidencia para ordenar las reglas."
+        "body": "Ordena las propuestas para revisar. Si varias reglas coinciden, se muestra un conflicto; la prioridad no elige una regla a escondidas."
       },
       "preview": {
         "title": "Vista previa",
-        "body": "Muestra el resultado previsto de los criterios antes de guardar o aplicar. No crea asientos por sí misma."
+        "body": "Muestra las coincidencias de todos los criterios. La vista previa del historial no cambia datos. Tras activar, pedí una vista previa nueva; Aplicar queda deshabilitado si no hay movimientos elegibles o la revisión está bloqueada."
       },
       "save": {
         "title": "Guardar regla",
-        "body": "Confirma los cambios configurados de la regla. No aplica automáticamente todos los movimientos históricos."
+        "body": "Guarda condiciones, dirección y cuenta, y el concepto confirmado cuando está disponible. Una propuesta se guarda inactiva; al elegir activar una regla se requiere confirmación. Guardar no aplica el historial; los asientos previos están protegidos."
       },
       "cancel": {
         "title": "Cancelar",
         "body": "Cierra la operación sin confirmar los cambios pendientes."
       },
       "confirmation": {
-        "title": "Confirmación",
-        "body": "Muestra el alcance y las consecuencias de la operación. No se ejecuta hasta confirmar fuera de la ayuda."
+        "title": "Confirmar imputación",
+        "body": "La vista previa identifica qué movimientos y cuentas se usarán. Si hay bloqueos, revisá la regla indicada y volvé a comprobar. Cancelar no imputa nada; confirmar exige una vista previa vigente."
       }
     }
   },
@@ -4495,19 +4728,19 @@ const es = {
   },
   sidebar: {
     logoTooltip: 'Visualización del flujo contable de la empresa',
-    dashboard: 'Panel principal con el flujo contable de la empresa',
-    financialDashboard: 'Movimientos y saldos bancarios, con filtros por cuenta y año',
-    accounts: 'Plan de cuentas contables de la empresa',
-    journal: 'Registro de movimientos y asientos contables',
-    banks: 'Cuentas bancarias conectadas y sus saldos',
-    bankRules: 'Reglas automáticas para categorizar transacciones',
-    reconciliation: 'Conciliación entre movimientos bancarios y contables',
-    movementSummary: 'Resumen y análisis de movimientos por período',
-    reports: 'Reportes financieros: balance, P&L y flujo de caja',
-    export: 'Exportar datos contables a Excel, CSV o PDF',
-    entityManagement: 'Gestiona entidades detectadas y sus clasificaciones',
-    settings: 'Configuración de la cuenta y preferencias del sistema',
-    aiAssistantTooltip: 'Asistente de IA para consultas y generación de reglas contables',
+    dashboard: "Panel principal: flujo contable, avance y accesos de la empresa activa",
+    financialDashboard: "Entradas, salidas y saldos bancarios por cuenta y año; no son resultados contables",
+    accounts: "Plan de cuentas por niveles: revisar cuentas, subcuentas y sus saldos",
+    journal: "Registro de asientos: revisar borradores y contabilizarlos mediante confirmación",
+    banks: "Cuentas bancarias, extractos y movimientos importados; importar no equivale a imputar",
+    bankRules: "Crear, reanalizar y revisar reglas antes de imputar movimientos a cuentas",
+    reconciliation: "Revisar coincidencias banco-contabilidad; conciliar no publica un asiento",
+    movementSummary: "Consultar movimientos y saldos por período y cuenta, sin modificar registros",
+    reports: "Informes financieros y de conciliación; pueden ser parciales si quedan pendientes",
+    export: "Exportar información de la empresa y período elegidos; no modifica registros",
+    entityManagement: "Personas, empresas y relaciones confirmadas; revisar las entidades pendientes",
+    settings: "Preferencias de empresa, usuarios, permisos, respaldo e IA",
+    aiAssistantTooltip: "Consultar datos y preparar propuestas con la IA activa; no contabiliza automáticamente",
     logoutTooltip: 'Cerrar sesión y salir del sistema',
   },
   userProfile: {

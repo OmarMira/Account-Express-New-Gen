@@ -27,8 +27,8 @@ import { useLanguageStore } from '@/store/language-store';
 import { toast } from 'sonner';
 import { logger } from '@/lib/logger';
 import entityRoles from '../../../rules/entity-roles.json';
-import { ROLE_ACCOUNT_MAP } from '@/lib/constants/role-account-map';
-import type { EntityRole } from '@/lib/constants/entity-roles';
+
+
 
 const DEFAULT_ROLES = entityRoles;
 
@@ -49,7 +49,7 @@ export function ContextClarificationModal({
 }: ContextClarificationModalProps) {
   const t = useLanguageStore((s) => s.t);
 
-  const [role, setRole] = useState<string>('PROVEEDOR');
+  const [role, setRole] = useState<string>('');
   const [customRole, setCustomRole] = useState<string>('');
   const [accounts, setAccounts] = useState<GlAccountOption[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
@@ -74,14 +74,6 @@ export function ContextClarificationModal({
           const accs: GlAccountOption[] = data.data ?? data;
           setAccounts(accs);
 
-          // Pre-select GL Account based on default role mapping
-          const defaultCode = ROLE_ACCOUNT_MAP[role as EntityRole]?.fallback;
-          if (defaultCode) {
-            const matched = accs.find((a) => a.code === defaultCode);
-            if (matched) {
-              setSelectedAccountId(matched.id);
-            }
-          }
         }
       } catch (err) {
         logger.error('Error fetching accounts for context', { error: String(err) });
@@ -92,22 +84,6 @@ export function ContextClarificationModal({
 
     fetchAccounts();
   }, [companyId, isOpen, role]);
-
-  // Update selected account when role changes
-  useEffect(() => {
-    if (!accounts.length) return;
-    const defaultCode = ROLE_ACCOUNT_MAP[role as EntityRole]?.fallback;
-    if (defaultCode) {
-      const matched = accounts.find((a) => a.code === defaultCode);
-      if (matched) {
-        setSelectedAccountId(matched.id);
-      } else {
-        setSelectedAccountId(null);
-      }
-    } else {
-      setSelectedAccountId(null);
-    }
-  }, [role, accounts]);
 
   const handleConversationalParse = async () => {
     if (!userInput.trim()) return;
@@ -129,9 +105,10 @@ export function ContextClarificationModal({
           const parsedData = result.data;
 
           // Set role
-          const newRole = parsedData.role || 'PROVEEDOR';
+          const newRole = parsedData.role || 'OTRO';
           setRole(newRole);
 
+          setSelectedAccountId(null);
           // Set account
           if (parsedData.glAccountId) {
             setSelectedAccountId(parsedData.glAccountId);
@@ -263,7 +240,7 @@ export function ContextClarificationModal({
               {/* Role selector */}
               <div className="space-y-2">
                 <Label htmlFor="role-select">{t('learning.roleLabel')}</Label>
-                <Select value={role} onValueChange={setRole}>
+                <Select value={role} onValueChange={value=>{setRole(value);setSelectedAccountId(null)}}>
                   <SelectTrigger id="role-select">
                     <SelectValue placeholder={t('learning.rolePlaceholder')} />
                   </SelectTrigger>
@@ -327,7 +304,7 @@ export function ContextClarificationModal({
           </Button>
           <Button
             onClick={handleSave}
-            disabled={saving || parsing || (role === 'OTRO' && !customRole.trim())}
+            disabled={saving || parsing || !role || (role === 'OTRO' && !customRole.trim())}
             className="gap-2 bg-violet-600 hover:bg-violet-700 text-white"
           >
             {saving && <Loader2 className="size-4 animate-spin" />}

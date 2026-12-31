@@ -94,10 +94,12 @@ export default function AiConfigTab() {
   const t = useLanguageStore((s) => s.t);
   const isEn = language === 'en';
 
-  const [provider, setProvider] = useState<ProviderId>('openrouter');
+  const [provider, setProvider] = useState<ProviderId | 'e5-local'>('openrouter');
+  const [localAvailable,setLocalAvailable]=useState(false);
+  const local = provider==='e5-local';
   const [apiKey, setApiKey] = useState('');
   const [savedKeyDisplay, setSavedKeyDisplay] = useState<string | null>(null);
-  const [activeProvider, setActiveProvider] = useState<ProviderId | null>(null);
+  const [activeProvider, setActiveProvider] = useState<ProviderId | 'e5-local' | null>(null);
   const [profiles, setProfiles] = useState<Partial<Record<ProviderId, {apiKey: string; model: string}>>>({});
   const [model, setModel] = useState<string>(AI_PROVIDERS[0].defaultModel);
   const [status, setStatus] = useState('');
@@ -110,9 +112,9 @@ export default function AiConfigTab() {
   const [needsReconfiguration, setNeedsReconfiguration] = useState(false);
   const revision = useRef(0);
   const verifiedRevision = useRef<number | null>(null);
-  const selectedProvider = AI_PROVIDERS.find(item => item.id === provider)!;
-  const recommendation = selectedProvider.defaultModel;
-  const instructions = getProviderInstructions(isEn)[provider] ?? {
+  const selectedProvider = AI_PROVIDERS.find(item => item.id === provider) ?? AI_PROVIDERS[0];
+  const recommendation = local ? 'Account Express E5 v2' : selectedProvider.defaultModel;
+  const instructions = getProviderInstructions(isEn)[selectedProvider.id] ?? {
     steps: isEn ? ['Open the provider console and create an API key for your account.']
       : ['Abrí la consola del proveedor y creá una clave para tu cuenta.'],
     link: 'keyUrl' in selectedProvider ? selectedProvider.keyUrl : '',
@@ -129,6 +131,7 @@ export default function AiConfigTab() {
     }).then(data => {
       if (!active || revision.current !== 0) return;
       setIsSaved(data.isSaved === true);
+      setLocalAvailable(data.localAvailable===true);
       setNeedsReconfiguration(data.needsReconfiguration === true);
       const savedProfiles: typeof profiles = {};
       for (const item of Array.isArray(data.profiles) ? data.profiles : []) {
@@ -148,6 +151,7 @@ export default function AiConfigTab() {
         if (typeof data.apiKey === 'string') { setApiKey(data.apiKey); setSavedKeyDisplay(data.apiKey); }
         if (typeof data.model === 'string' && data.model.trim()) setModel(data.model);
       }
+      if(data.localActive===true){setProvider('e5-local');setActiveProvider('e5-local');setApiKey('');setSavedKeyDisplay(null);setModel('Account Express E5 v2');}
       setProfiles(savedProfiles);
     }).catch(() => {
       if (active) setStatus(isEn ? '❌ Could not load saved settings. Retry before editing.' : '❌ No se pudo cargar la configuración guardada. Reintentá antes de editar.');
@@ -162,9 +166,10 @@ export default function AiConfigTab() {
     setLoading(false);
   }
 
-  function handleProviderChange(id: ProviderId) {
+  function handleProviderChange(id: ProviderId | 'e5-local') {
     invalidateVerification();
     setProvider(id);
+    if(id==='e5-local'){setModel('Account Express E5 v2');setApiKey('');setSavedKeyDisplay(null);setShowKey(false);return;}
     const profile = profiles[id];
     setModel(profile?.model ?? AI_PROVIDERS.find(item => item.id === id)!.defaultModel);
     setApiKey(profile?.apiKey ?? '');
@@ -195,14 +200,14 @@ export default function AiConfigTab() {
   }
 
   async function verifySelection(version: number) {
-    if (!apiKey.trim() || !model.trim()) {
+    if (!local && (!apiKey.trim() || !model.trim())) {
       setStatus(isEn ? '❌ Enter an API key and model.' : '❌ Ingresá una clave de API y un modelo.');
       return false;
     }
     try {
       const response = await fetch('/api/config/ai/verify', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ providerId: provider, model: model.trim(),
+        body: JSON.stringify(local ? {providerId:'e5-local'} : { providerId: provider, model: model.trim(),
           ...(keyUnchanged ? { useSavedKey: true } : { apiKey: apiKey.trim() }) }),
       });
       const data = await response.json();
@@ -238,7 +243,7 @@ export default function AiConfigTab() {
       setSaving(true);
       const response = await fetch('/api/config/ai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: apiKey.trim(), model: model.trim(), providerId: provider }),
+        body: JSON.stringify(local ? {providerId:'e5-local'} : { apiKey: apiKey.trim(), model: model.trim(), providerId: provider }),
       });
       const data = await response.json();
       if (version !== revision.current) return;
@@ -246,6 +251,7 @@ export default function AiConfigTab() {
         setStatus(failureMessage(data.code, response.status));
         return;
       }
+      if(provider==='e5-local'){setActiveProvider(provider);setIsSaved(true);setNeedsReconfiguration(false);setStatus(isEn?'\u2705 Local AI activated. Experimental.':'\u2705 IA local activada. Experimental.');return;}
       const normalizedKey = apiKey.trim();
       const mask = keyUnchanged ? normalizedKey : normalizedKey.slice(0, 4) + '...' + normalizedKey.slice(-4);
       setApiKey(mask); setSavedKeyDisplay(mask); setActiveProvider(provider); setShowKey(false);
@@ -300,7 +306,7 @@ export default function AiConfigTab() {
               aria-label={isEn ? 'AI provider' : 'Proveedor de IA'}
               disabled={saving || configLoading}
               data-context-help="settings.provider" value={provider}
-              onChange={(e) => handleProviderChange(e.target.value as ProviderId)}
+              onChange={(e) => handleProviderChange(e.target.value as ProviderId | 'e5-local')}
             >
               {AI_PROVIDERS.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -308,6 +314,7 @@ export default function AiConfigTab() {
                     : profiles[p.id] ? (isEn ? ' (saved)' : ' (guardado)') : ''}
                 </option>
               ))}
+              {localAvailable && <option value="e5-local">Account Express AI (E5 local){activeProvider==='e5-local' ? (isEn?' (active)':' (activo)') : ''}</option>}
             </select>
           </div>
 
@@ -332,7 +339,7 @@ export default function AiConfigTab() {
           )}
 
           {/* Instrucciones paso a paso */}
-          {instructions.steps.length > 0 && (
+          {!local && instructions.steps.length > 0 && (
             <div className="p-4 bg-primary/15 rounded-lg border border-primary/40">
               <h3 className="font-semibold text-primary-text mb-2 text-sm">
                 {isEn ? 'How to get your API key' : 'Cómo obtener tu clave de API'}
@@ -353,8 +360,9 @@ export default function AiConfigTab() {
             </div>
           )}
 
+          {local && <div data-context-help="settings.localAI" className="p-4 bg-muted rounded-lg border border-border">{isEn?'Experimental local model. No API key or external AI quota.':'Modelo local experimental. Sin clave API ni cupos de IA externos.'}</div>}
           {/* Info del modelo seleccionado */}
-          <div className="p-3 bg-warning/15 border border-warning/40 rounded-lg text-xs text-warning">
+          {!local && <div className="p-3 bg-warning/15 border border-warning/40 rounded-lg text-xs text-warning">
             <label htmlFor="ai-model" className="block font-semibold mb-2">{isEn ? 'Model' : 'Modelo'}</label>
             <input data-context-help="settings.model" id="ai-model" value={model} disabled={saving || configLoading}
               onChange={event => { invalidateVerification(); setModel(event.target.value); }}
@@ -372,13 +380,13 @@ export default function AiConfigTab() {
                   : 'OpenRouter elige un modelo gratuito disponible; la disponibilidad y los límites varían.'}
               </span>
             )}
-          </div>
+          </div>}
         </div>
 
         {/* Columna derecha: Key + Botones */}
         <div className="lg:col-span-5 flex flex-col justify-between space-y-5">
           {/* API Key */}
-          <div className="p-4 bg-muted rounded-lg border border-border">
+          {!local && <div className="p-4 bg-muted rounded-lg border border-border">
             <label className="text-xs font-bold text-foreground uppercase tracking-wider block mb-1.5">
               {provider === 'openrouter'
                 ? (isEn ? 'Alternative: use an API key' : 'Alternativa: usar una clave de API')
@@ -403,7 +411,7 @@ export default function AiConfigTab() {
                 {showKey ? t('aiAssistant.hide') : t('aiAssistant.show')}
               </button>
             </div>
-          </div>
+          </div>}
 
           {/* Botones */}
           <div className="p-4 bg-muted rounded-lg border border-border">
@@ -412,14 +420,14 @@ export default function AiConfigTab() {
             </label>
             <div className="flex gap-3">
               <button
-                disabled={loading || saving || configLoading || !apiKey.trim() || !model.trim()}
+                disabled={loading || saving || configLoading || (!local && (!apiKey.trim() || !model.trim()))}
                 className="flex-1 bg-secondary hover:bg-secondary/70 disabled:opacity-50 text-foreground text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
                 data-context-help="settings.verify" onClick={handleVerify}
               >
                 {t('aiAssistant.verifyConnection')}
               </button>
               <button
-                disabled={loading || saving || configLoading || !apiKey.trim() || !model.trim()}
+                disabled={loading || saving || configLoading || (!local && (!apiKey.trim() || !model.trim()))}
                 className="flex-1 bg-success hover:bg-success/90 disabled:opacity-50 text-white text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
                 data-context-help="settings.activateAI" onClick={handleSave}
               >

@@ -1,4 +1,6 @@
 'use client';
+import {PostingReviewPanel} from '@/components/spa/PostingReviewPanel';
+import type {PostingReview} from '@/lib/services/bank-rule-posting-review';
 import { CompanyDateInput } from '@/components/ui/company-date-input';
 import { CompanyDate } from '@/components/ui/company-date';
 
@@ -201,7 +203,11 @@ interface AutoMatchDialogProps {
     total: number;
     matchedByRule: number;
     matchedByAmount: number;
+    status?:string;journalEntriesCreated?:number;draftEntriesCreated?:number;classifiedOnlyCount?:number;unresolvedRuleMatches?:number;
   } | null;
+  postingReview?:PostingReview|null;
+  onReviewRule?:(id:string,locked:boolean)=>void;
+  onPreviewSelected?:(ids:string[])=>void;
   createJournalEntries: boolean;
   onConfirm: () => void;
 }
@@ -211,6 +217,7 @@ export function AutoMatchDialog({
   onOpenChange,
   autoMatching,
   autoMatchResult,
+  postingReview,onReviewRule,onPreviewSelected,
   createJournalEntries,
   onConfirm,
 }: AutoMatchDialogProps) {
@@ -231,7 +238,7 @@ export function AutoMatchDialog({
             </p>
           </div>
         )}
-        {autoMatchResult ? (
+        {postingReview&&onReviewRule?(<div className="space-y-3"><PostingReviewPanel review={postingReview} onReviewRule={onReviewRule} onPreviewSelected={onPreviewSelected}/><DialogFooter><Button variant="outline" onClick={()=>onOpenChange(false)}>{t('common.cancel')}</Button><Button disabled={autoMatching||postingReview.blocked} onClick={onConfirm}>{t('common.confirm')}</Button></DialogFooter></div>):autoMatchResult ? (
           <div className="space-y-4">
             <Card className="bg-success/15 border-success/40">
               <CardContent className="p-4 text-center">
@@ -249,6 +256,10 @@ export function AutoMatchDialog({
                     {t('reconciliation.matchedByAmount')}: {autoMatchResult.matchedByAmount}
                   </span>
                 </div>
+                {(autoMatchResult.classifiedOnlyCount??0)>0&&<p className="text-sm">{t('bankRules.postingReview.classifyOnly')}: {autoMatchResult.classifiedOnlyCount}</p>}
+                {(autoMatchResult.journalEntriesCreated??0)>0&&<p className="text-sm">{t('bankRules.postingReview.createEntry')}: {autoMatchResult.journalEntriesCreated}</p>}
+                {(autoMatchResult.draftEntriesCreated??0)>0&&<p className="text-sm text-warning">{t('bankRules.postingReview.drafts')}: {autoMatchResult.draftEntriesCreated}</p>}
+                {autoMatchResult.status==='RECONCILIATION_PENDING'&&<p className="text-sm text-warning">{t('bankRules.postingReview.reconciliationPending')}</p>}
                 {autoMatchResult.total > autoMatchResult.matched && (
                   <p className="text-xs text-muted-foreground mt-1">
                     {autoMatchResult.total - autoMatchResult.matched}{' '}
@@ -269,7 +280,7 @@ export function AutoMatchDialog({
             <Button data-context-help="reconcile.auto" onClick={onConfirm} disabled={autoMatching} className="gap-2">
               {autoMatching && <Loader2 className="size-4 animate-spin" />}
               <Play className="size-4" />
-              {t('reconciliation.autoMatch')}
+              {t(createJournalEntries?'bankRules.postingReview.preview':'reconciliation.autoMatch')}
             </Button>
           </DialogFooter>
         )}

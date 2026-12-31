@@ -34,7 +34,7 @@ vi.mock('@/lib/ai-config', () => ({
   clearAiConfigCache: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({
-  db: {
+  db:{companyModuleEntitlement:{findFirst:vi.fn(async ({where}:{where:{moduleKey:string}})=>({enabled:['accounting','banking'].includes(where.moduleKey)}))},
     user: { findUnique: mockDbUserFindUnique },
     company: { findUnique: mockDbCompanyFindUnique },
     companyMember: {

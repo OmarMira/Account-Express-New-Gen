@@ -68,7 +68,7 @@ vi.mock('@/components/spa/BankStatementAnalysisPanel', () => ({
   BankStatementAnalysisPanel: ({ onSuggestRule }: {
     onSuggestRule: (draft: import('@/components/spa/BankStatementAnalysisPanel').StatementRuleSuggestion, onSaved: () => void) => void;
   }) => <button type="button" onClick={() => onSuggestRule({
-    companyId: 'test-company', name: 'Example card payments', role: 'Card issuer',
+    companyId: 'test-company', name: 'Example card payments', role: 'Card issuer', intent: 'CREDIT_CARD_PAYMENT',
     bankAccountId: 'bank-example', bankAccount: 'Example bank', exampleCount: 2,
     direction: 'debit', account: { id: 'acc-1', code: '5010', name: 'Card payments', accountType: 'expense', normalBalance: 'debit', parentId: null },
     conditionType: 'starts_with', conditionValue: 'EXAMPLE CARDS', requiredDescription: 'INDN:JANE SAMPLE CO ID:',
@@ -225,7 +225,7 @@ describe('BankRulesPage', () => {
     async function clickApplyAllInDialog() {
       const user = userEvent.setup();
       const dialog = screen.getByRole('dialog');
-      const applyBtn = within(dialog).getByText('bankRules.applyAll');
+      const applyBtn = within(dialog).getByText('bankRules.postingReview.preview');
       await user.click(applyBtn);
     }
 
@@ -395,7 +395,7 @@ describe('BankRulesPage', () => {
       await user.click(headerBtn);
       await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
       const dialog = screen.getByRole('dialog');
-      const applyBtn = within(dialog).getByText(realT('bankRules.applyAll'));
+      const applyBtn = within(dialog).getByText(realT('bankRules.postingReview.preview'));
       await user.click(applyBtn);
     }
 
@@ -560,6 +560,33 @@ describe('BankRulesPage', () => {
       });
     });
 
+    it('blocked posting names the account and opens the exact rule without a write',async()=>{
+      setupApplyAllFetch({status:'BLOCKED',reasonCode:'RULE_REVIEW_BLOCKED',summary:'Review',postingReview:{snapshot:'abc',blocked:true,rows:[
+        {ruleId:'r1',ruleName:'Walmart purchases',direction:'debit',account:{code:'5010',name:'Cost of Goods'},transactionIds:['t1'],
+        movements:[{id:'t1',date:'2026-03-01',description:'Fictitious purchase',amount:-50}],reasons:['economic_reason_account_mismatch'],historicalUse:false}
+      ]}});
+      render(<BankRulesPage/>);await waitFor(()=>expect(screen.getByText('Walmart purchases')).toBeInTheDocument());
+      await openApplyAllDialog();await clickApplyAllInDialog();
+      const dialog=await screen.findByTestId('posting-review');
+      expect(dialog).toHaveTextContent('5010');expect(dialog).toHaveTextContent('economic_reason_account_mismatch');
+      await userEvent.setup().click(within(dialog).getByText('bankRules.postingReview.reviewRule'));
+      const writes=mockFetch.mock.calls.filter(([url,init])=>String(url).includes('/api/bank-rules/r1')&&['PUT','DELETE','POST'].includes(init?.method??'GET'));
+      expect(writes).toHaveLength(0);
+      expect(screen.getByDisplayValue('Walmart purchases')).toBeVisible();
+    });
+    it('confirmation sends the exact snapshot returned by the server; cancel does not confirm',async()=>{
+      const preview={status:'CONFIRMATION_REQUIRED',decision:{reasonCode:'RULE_POSTING_REVIEW_REQUIRED',summary:'Review',profileId:'review',profileVersion:'1',readinessStatus:'READY'},context:{transactionCount:1,matchedRuleCount:1},postingReview:{snapshot:'a'.repeat(64),blocked:false,rows:[{ruleId:'r1',ruleName:'Walmart purchases',direction:'debit',account:{code:'5010',name:'Cost of Goods'},transactionIds:['t1'],movements:[{id:'t1',date:'2026-03-01',description:'Fictitious purchase',amount:-50}],reasons:[],historicalUse:false}]}};
+      setupApplyAllFetch(preview);
+      render(<BankRulesPage/>);await waitFor(()=>expect(screen.getByText('Walmart purchases')).toBeInTheDocument());
+      await openApplyAllDialog();await clickApplyAllInDialog();await screen.findByTestId('posting-review');
+      let calls=mockFetch.mock.calls.filter(([url])=>String(url).includes('/api/bank-rules/apply-all'));
+      expect(calls).toHaveLength(1);expect(JSON.parse(calls[0][1].body)).not.toHaveProperty('confirmed');
+      await userEvent.setup().click(within(screen.getByRole('dialog')).getByText('common.cancel'));
+      calls=mockFetch.mock.calls.filter(([url])=>String(url).includes('/api/bank-rules/apply-all'));expect(calls).toHaveLength(1);
+      await openApplyAllDialog();await clickApplyAllInDialog();await screen.findByTestId('posting-review');
+      await userEvent.setup().click(within(screen.getByRole('dialog')).getByText('common.confirm'));
+      await waitFor(()=>{const latest=mockFetch.mock.calls.filter(([url])=>String(url).includes('/api/bank-rules/apply-all')).at(-1)!;expect(JSON.parse(latest[1].body)).toMatchObject({confirmed:true,reviewSnapshot:'a'.repeat(64)});});
+    });
     it('BLOCKED shows blocked error with reason', async () => {
       setupApplyAllFetch({
         status: 'BLOCKED',
@@ -668,7 +695,7 @@ describe('BankRulesPage', () => {
 
   describe('Fase 3 — activation is explicit and separate from applying to history', () => {
 
-    it.each(['inactive', 'active', 'activation fails'] as const)(
+    it.each(['inactive', 'active', 'activation fails', 'changed condition'] as const)(
       'saves a suggested rule as requested: %s',
       async (outcome) => {
         setupFetchSuccess();
@@ -694,9 +721,10 @@ describe('BankRulesPage', () => {
         expect(status).not.toBeChecked();
         expect(status).toBeEnabled();
         await within(dialog).findByTestId('rule-draft-preview-count');
-        if (outcome !== 'inactive') await user.click(status);
+        if (outcome === 'changed condition') { const input = within(dialog).getByPlaceholderText('WALMART'); await user.clear(input); await user.type(input, 'Different payment'); }
+        if (outcome === 'active' || outcome === 'activation fails') await user.click(status);
         await user.click(within(dialog).getByText('common.save'));
-        if (outcome !== 'inactive') {
+        if (outcome === 'active' || outcome === 'activation fails') {
           const confirmation = await screen.findByTestId('activate-rule-confirm');
           expect(writes).toEqual([]);
           await user.click(within(confirmation).getByRole('button', { name: 'accounts.activate' }));
@@ -705,13 +733,14 @@ describe('BankRulesPage', () => {
         expect(suggestionSaved).toHaveBeenCalledOnce();
         expect(writes[0]).toMatchObject({
           url: '/api/bank-rules?companyId=test-company',
-          body: { isActive: false, conditions: [
-            { field: 'description', operator: 'starts_with', value: 'EXAMPLE CARDS' },
+          body: { isActive: false, ...(outcome === 'changed condition' ? {} : { intent: 'CREDIT_CARD_PAYMENT' }), conditions: [
+            { field: 'description', operator: 'starts_with', value: outcome === 'changed condition' ? 'Different payment' : 'EXAMPLE CARDS' },
             { field: 'description', operator: 'contains', value: 'INDN:JANE SAMPLE CO ID:' },
             { field: 'bankAccountId', operator: 'equals', value: 'bank-example' },
           ] },
         });
-        expect(writes.map(call => call.url)).toEqual(outcome === 'inactive'
+        if (outcome === 'changed condition') expect(writes[0].body).not.toHaveProperty('intent');
+        expect(writes.map(call => call.url)).toEqual(outcome === 'inactive' || outcome === 'changed condition'
           ? ['/api/bank-rules?companyId=test-company']
           : ['/api/bank-rules?companyId=test-company', '/api/bank-rules/created-draft/activate?companyId=test-company']);
         if (outcome === 'activation fails') {
@@ -1790,7 +1819,7 @@ describe('BankRulesPage', () => {
       const user = userEvent.setup();
       await user.click(screen.getByText('bankRules.applyAll'));
       const dialog = await screen.findByRole('dialog');
-      await user.click(within(dialog).getByText('bankRules.applyAll'));
+      await user.click(within(dialog).getByText('bankRules.postingReview.preview'));
       await waitFor(() =>
         expect(within(dialog).getByText('bankRules.transactionsCategorized')).toBeInTheDocument(),
       );

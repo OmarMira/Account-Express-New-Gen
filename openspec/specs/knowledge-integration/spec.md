@@ -74,7 +74,7 @@ Before creating an entity, check existing entries: exact canonicalName/alias mat
 
 #### Scenario: Medium similarity warns but allows
 
-- GIVEN existing "OMAR MIRA"
+- GIVEN existing "ALEX RIVAS"
 - WHEN attempting "OMAR MORA"
 - THEN warning displayed with candidates; user may proceed
 

@@ -43,11 +43,11 @@ describe('saveContext()', () => {
   it('normalizes the pattern (lowercase, strips prefixes)', async () => {
     const ctx = await saveContext({
       companyId,
-      pattern: 'Zelle payment to LAURA QUIJANO',
+      pattern: 'Zelle payment to SONIA PRADO',
       role: 'SOCIO',
     });
 
-    expect(ctx.pattern).toBe('laura quijano');
+    expect(ctx.pattern).toBe('sonia prado');
   });
 
   it('serializes roles array as JSON string', async () => {

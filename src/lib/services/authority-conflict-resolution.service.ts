@@ -1,4 +1,8 @@
+import { runRuleWriteTransaction } from '@/lib/services/rule-write-transaction';
+import { executeApplyAll } from './apply-all-engine';
 import { z } from 'zod';
+import { buildPostingReview, postingReviewDecision, type PostingReview } from './bank-rule-posting-review';
+import { lockPostingRules } from './bank-rule-posting-lock';
 import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { createAuditLogWithRetry } from '@/lib/audit';
@@ -21,7 +25,7 @@ export const IMPORT_AUTHORITY_CONFLICT_RESOLVED_AUDIT_ACTION =
   'IMPORT_AUTHORITY_CONFLICT_RESOLVED' as const;
 
 export const resolveAuthorityConflictBodySchema = z.discriminatedUnion('decision', [
-  z.object({ decision: z.literal('APPLY_RULE') }).strict(),
+  z.object({ decision: z.literal('APPLY_RULE'), confirmed: z.boolean().optional(), reviewSnapshot: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
   z.object({ decision: z.literal('APPLY_PATTERN') }).strict(),
   z
     .object({
@@ -68,6 +72,7 @@ export type AuthorityConflictView = {
 };
 
 export type ResolveAuthorityConflictResult =
+  | { status: 'POSTING_REVIEW_REQUIRED' | 'POSTING_REVIEW_BLOCKED'; postingReview: PostingReview }
   | {
       status: 'OK';
       decision: ResolveAuthorityConflictInput['decision'];
@@ -460,7 +465,7 @@ export async function resolveAuthorityConflict(params: {
 }): Promise<ResolveAuthorityConflictResult> {
   const { companyId, userId, approvalId, input } = params;
 
-  return db.$transaction(async (rawTx) => {
+  return runRuleWriteTransaction(async (rawTx) => {
     const tx = rawTx as unknown as Prisma.TransactionClient;
 
     const approval = await tx.pendingApproval.findFirst({
@@ -481,6 +486,9 @@ export async function resolveAuthorityConflict(params: {
       return { status: 'TENANT_MISMATCH' };
     }
 
+    if (input.decision === 'APPLY_RULE' && payload.ruleCandidate.matchedRuleId) {
+      await lockPostingRules(tx, companyId, [payload.ruleCandidate.matchedRuleId]);
+    }
     // Level 1 + Level 2 lock on the governed movement BEFORE re-reading approval/movement state.
     await lockBankTransactionsForDecision(tx, companyId, [payload.transactionId]);
 
@@ -545,6 +553,12 @@ export async function resolveAuthorityConflict(params: {
       targetGlAccountId = check.glAccountId;
       targetMatchedRuleId = check.matchedRuleId;
       traceDecisionSource = 'RULE';
+      const review = await buildPostingReview(companyId, userId, {
+        matchedRules: [{rule:{id:check.matchedRuleId,name:'',priority:null},txIds:[bt.id],confidenceDistribution:{high:1,medium:0,low:0}}],
+        transactions:[{id:bt.id,amount:Number(bt.amount),description:bt.description}],totalAmount:Number(bt.amount),totalCount:1,remaining:0,
+      }, rawTx);
+      const decision = postingReviewDecision(review,input.confirmed,input.reviewSnapshot);
+      if(decision !== 'EXECUTED')return {status:decision==='BLOCKED'?'POSTING_REVIEW_BLOCKED':'POSTING_REVIEW_REQUIRED',postingReview:review};
     } else if (input.decision === 'APPLY_PATTERN') {
       const check = await checkApplyPatternValidity(tx, companyId, payload, bt);
       if (!check.valid || !check.glAccountId) {
@@ -592,6 +606,16 @@ export async function resolveAuthorityConflict(params: {
       return { status: 'NOT_PENDING' };
     }
 
+    let appliedTransaction: Extract<ResolveAuthorityConflictResult,{status:'OK'}>['transaction'];
+    if(input.decision==='APPLY_RULE'&&targetMatchedRuleId){
+      const applied=await executeApplyAll(companyId,rawTx,{
+        matchedRules:[{rule:{id:targetMatchedRuleId,name:'',priority:null},txIds:[bt.id],confidenceDistribution:{high:1,medium:0,low:0}}],
+        transactions:[{id:bt.id,amount:Number(bt.amount),description:bt.description}],totalAmount:Number(bt.amount),totalCount:1,remaining:0,
+      },{userId,origin:'single',ruleId:targetMatchedRuleId});
+      if(applied.appliedCount!==1)throw Error('Reviewed rule was not acquired');
+      const saved=await tx.bankTransaction.findUniqueOrThrow({where:{id:bt.id},select:{id:true,date:true,amount:true,description:true,glAccountId:true,matchedRuleId:true,journalEntryId:true}});
+      appliedTransaction={...saved,amount:Number(saved.amount)};
+    } else {
     bindAuthorityConflictResolutionGrant(tx, {
       approvalId,
       companyId,
@@ -624,6 +648,9 @@ export async function resolveAuthorityConflict(params: {
     if (reclassified.status !== 'OK') {
       throw new Error(`Authority conflict accounting failed: ${reclassified.status}`);
     }
+    appliedTransaction=reclassified.transaction;
+
+    }
 
     // Level 4 chained AuditLog sealed inside the same atomic transaction.
     await createAuditLogWithRetry(
@@ -648,7 +675,7 @@ export async function resolveAuthorityConflict(params: {
       status: 'OK',
       decision: input.decision,
       approval: { id: approvalId, status: 'resolved' },
-      transaction: reclassified.transaction,
+      transaction: appliedTransaction,
     };
   });
 }

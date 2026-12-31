@@ -1,4 +1,6 @@
 'use client';
+import { PostingReviewPanel } from '@/components/spa/PostingReviewPanel';
+import type { ReviewedApplyPreviewResult } from '@/lib/services/reviewed-activation-service';
 import { CompanyDate } from '@/components/ui/company-date';
 
 import { useRef, useEffect, useCallback, useState } from 'react';
@@ -37,14 +39,7 @@ interface RuleViewProps {
   ruleIsComplete: boolean;
   handleSaveRule: () => void;
   createdRuleId: string | null;
-  reviewPreview: {
-    totalCount: number;
-    totalAmount: number;
-    remaining: number;
-    matchedRules: Array<{ id: string; name: string; txIds: string[] }>;
-    movements: Array<{ id: string; date: string; description: string; amount: number }>;
-    period: string | null;
-  } | null;
+  reviewPreview: ReviewedApplyPreviewResult | null;
   reviewActivated: boolean;
   reviewApplied: boolean;
   reviewLoading: boolean;
@@ -59,6 +54,7 @@ interface RuleViewProps {
   onReviewPreview: () => void;
   onReviewActivate: () => void;
   onReviewApply: () => void;
+  onPostingReviewRule?: (id:string,locked:boolean)=>void;
 }
 
 export function RuleView({
@@ -88,6 +84,7 @@ export function RuleView({
   onReviewPreview,
   onReviewActivate,
   onReviewApply,
+  onPostingReviewRule,
 }: RuleViewProps) {
   const t = useLanguageStore.getState().t;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -511,10 +508,11 @@ export function RuleView({
                   {reviewLoading ? <Loader2 className="size-4 animate-spin mr-1" /> : <Zap className="size-4 mr-1" />}
                   {reviewActivated ? 'Activada' : 'Activar'}
                 </Button>
-                <Button size="sm" className="bg-success hover:bg-success/90 text-white" data-context-help="assistant.apply" onClick={onReviewApply} disabled={reviewLoading || !reviewActivated || !reviewPreview}>
+                <Button size="sm" className="bg-success hover:bg-success/90 text-white" data-context-help="assistant.apply" onClick={onReviewApply} disabled={reviewLoading || !reviewActivated || !reviewPreview?.previewSnapshot || !reviewPreview.postingReview || reviewPreview.postingReview.blocked || reviewPreview.totalCount===0}>
                   {reviewLoading ? <Loader2 className="size-4 animate-spin mr-1" /> : <CheckCircle className="size-4 mr-1" />}
                   Aplicar
                 </Button>
+                {reviewPreview?.postingReview&&onPostingReviewRule&&<PostingReviewPanel review={reviewPreview.postingReview} onReviewRule={onPostingReviewRule}/>}
                 {reviewPreview && (
                   <div className="w-full rounded-lg bg-white/5 border border-white/10 px-3 py-2 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground">

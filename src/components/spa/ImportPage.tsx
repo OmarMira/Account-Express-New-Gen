@@ -521,6 +521,11 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
         result.statementId = data.statementId;
         result.transactionCount += data.transactionCount;
         result.autoCategorizedCount += data.autoCategorizedCount;
+        if(data.deferredRuleReviews?.length){
+          const combined=new Map((result.deferredRuleReviews??[]).map(r=>[r.ruleId,{...r}]));
+          for(const rule of data.deferredRuleReviews){const existing=combined.get(rule.ruleId);if(existing)existing.count+=rule.count;else combined.set(rule.ruleId,{...rule})}
+          result.deferredRuleReviews=[...combined.values()];
+        }
         result.duplicatesSkipped += data.duplicatesSkipped;
         if (data.newAccountCreated) result.newAccountCreated = true;
         if (data.suspiciousInstruction) result.suspiciousInstruction = true;
@@ -827,6 +832,11 @@ function CompanyImportPage({ activeCompany }: { activeCompany: Company | null })
         open={resultOpen}
         onOpenChange={setResultOpen}
         result={importResult}
+        onReviewRule={(id)=>{
+          if(!companyId)return;
+          useAuthStore.getState().setRuleReviewTarget({companyId,ruleId:id,locked:true});
+          setResultOpen(false);setCurrentView('bank-rules');
+        }}
         onClassifyEntities={() => {
           setResultOpen(false);
           setEntityOnboardingOpen(true);

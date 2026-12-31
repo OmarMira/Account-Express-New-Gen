@@ -6,8 +6,8 @@ import { logger } from '@/lib/logger';
 import { checkPromptInjection, addSystemDelimiter } from '@/lib/guardrails';
 import { normalizeConfidence, toConfidenceLabel } from '@/lib/confidence';
 import { findContext } from '@/lib/services/entity-context-service';
-import { ROLE_ACCOUNT_MAP } from '@/lib/constants/role-account-map';
-import type { EntityRole } from '@/lib/constants/entity-roles';
+
+
 import { serverT } from '@/lib/server-i18n';
 import { getAiConfig } from '@/lib/ai-config';
 import { assertAiCallAllowed, extractTotalTokens } from '@/lib/ai-quota';
@@ -63,23 +63,6 @@ export interface SuggestedGlAccount {
  * System accounts the classifier may propose when they are missing. Proposing
  * is a suggestion only — nothing is written from this module (S21c).
  */
-const SUGGESTED_SYSTEM_ACCOUNTS: Record<string, SuggestedGlAccount> = {
-  '3010': {
-    code: '3010',
-    name: 'Partner Contributions / Capital',
-    accountType: 'equity',
-    normalBalance: 'credit',
-    parentCode: '3000',
-  },
-  '3040': {
-    code: '3040',
-    name: "Owner's Draw / Partner Withdrawals",
-    accountType: 'equity',
-    normalBalance: 'debit',
-    parentCode: '3000',
-  },
-};
-
 /** Compact, log-safe provider error summary (no prompt/PII payloads). */
 function aiErrorSummary(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -219,7 +202,7 @@ export async function parseWithAI(
       const parsed = JSON.parse(content);
 
       // Validate that we have the minimum required fields
-      if (!parsed.role || !parsed.glAccountCode) {
+      if (typeof parsed.role !== 'string' || !parsed.role.trim()) {
         throw new Error('AI returned incomplete result');
       }
 
@@ -244,7 +227,7 @@ export async function parseWithAI(
       // Success — return parsed data
       return {
         role: parsed.role,
-        glAccountCode: parsed.glAccountCode,
+        glAccountCode: typeof parsed.glAccountCode === 'string' ? parsed.glAccountCode.trim() : '',
         conditions: parsed.conditions,
         suggestSubAccount: Boolean(parsed.suggestSubAccount),
         subAccountName: parsed.subAccountName ? String(parsed.subAccountName) : null,
@@ -308,31 +291,11 @@ export async function resolveGLAccount(
       };
     }
 
-    // Code not in DB — derive accountType from the thousand-range parent
-    const num = parseInt(glAccountCode, 10);
-    let hintType: string | undefined;
-    let hintBalance: string | undefined;
-    if (!isNaN(num)) {
-      const rangeBase = String(Math.floor(num / 1000) * 1000);
-      const parent = await dbClient.glAccount.findFirst({
-        where: { companyId, code: rangeBase, isActive: true },
-        select: { accountType: true, normalBalance: true },
-      });
-      hintType = parent?.accountType;
-      hintBalance = parent?.normalBalance;
-    }
-    return {
-      glAccountId: null,
-      account: {
-        code: glAccountCode,
-        name: unclassifiedName,
-        accountType: hintType,
-        normalBalance: hintBalance,
-      },
-    };
+    // Missing company account: no invented numeric parent or account class.
+    return {glAccountId:null,account:{code:'',name:unclassifiedName}};
   } catch (dbErr) {
     logger.warn('GL_ACCOUNT_QUERY_FAIL', { companyId, glAccountCode, error: String(dbErr) });
-    return { glAccountId: null, account: { code: glAccountCode, name: unclassifiedName } };
+    return { glAccountId: null, account: { code: '', name: unclassifiedName } };
   }
 }
 
@@ -482,7 +445,7 @@ export async function parseConversationalContext(
         const existingContext = await findContext(companyId, pattern, direction).catch(() => null);
         const role = existingContext?.role?.toUpperCase() ?? '';
 
-        const suggestSubAccount = role === 'SOCIO';
+        const suggestSubAccount = Boolean(glAccountId)&&role === 'SOCIO';
         const subAccountName = suggestSubAccount
           ? pattern.trim().split(/\s+/).map((w: string) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
           : null;
@@ -656,7 +619,7 @@ export async function parseConversationalContext(
   const flattenedRules = rawRules.map((r: any) => ({
     keywords: [...(r.keywords?.es ?? []), ...(r.keywords?.en ?? [])],
     role: r.role,
-    glAccountCode: r.glAccountCode,
+    glAccountCode: '', // A role keyword is not a chart-of-accounts decision.
     direction: 'any' as const,
   }));
   const engineConfig = { heuristics: flattenedRules };
@@ -718,14 +681,9 @@ export async function parseConversationalContext(
         const existingAccount = await (prismaClient ?? db).glAccount.findFirst({
           where: { companyId, code: String(parsed.glAccountCode).trim(), isActive: true },
         });
-        if (existingAccount) {
-          aiResponse = { role: parsed.role, glAccountCode: parsed.glAccountCode, proposedEntity: parsed.proposedEntity };
-        } else {
-          logger.warn('[AI SUGGESTED CODE NOT FOUND IN DB]', {
-            code: parsed.glAccountCode,
-            companyId,
-          });
-        }
+        // An unsupported or omitted code is not an account. Retain the role
+        // as advisory without treating it as authorization to invent an account.
+        aiResponse={role:parsed.role,glAccountCode:existingAccount?.code??'',proposedEntity:parsed.proposedEntity};
       }
     } catch (aiError) {
       // No silent failures (S21e): a provider/quota failure is logged with a
@@ -755,37 +713,12 @@ export async function parseConversationalContext(
     let role = String(result.selected.role ?? '').toUpperCase().trim();
     let glAccountCode = String(result.selected.glAccountCode ?? '').trim();
 
-    // ROLE_ACCOUNT_MAP fallback when no GL from signal
-    if (!glAccountCode && existingContext) {
-      const mapping = ROLE_ACCOUNT_MAP[role as EntityRole];
-      if (mapping) {
-        glAccountCode = direction === 'debit' ? mapping.debit
-          : direction === 'credit' ? mapping.credit
-          : mapping.fallback;
-      }
-    }
-
-    let { glAccountId, account } = await resolveGLAccount(companyId, glAccountCode, {
-      db: prismaClient,
-    });
-
-    // S21c: a read path never creates GL accounts. A missing well-known system
-    // account is returned as a structured suggestion instead of being written.
-    let suggestedGlAccount: SuggestedGlAccount | null = null;
-    if (!glAccountId) {
-      const def = SUGGESTED_SYSTEM_ACCOUNTS[glAccountCode];
-      if (def) {
-        suggestedGlAccount = { ...def };
-        account = {
-          code: def.code,
-          name: def.name,
-          accountType: def.accountType,
-          normalBalance: def.normalBalance,
-        };
-      }
-    }
-
-    const suggestSubAccount = role === 'SOCIO';
+    // Resolve only a real company-owned code. An economic role alone cannot
+    // establish the account, and a missing code never authorizes creating one.
+    const {glAccountId,account}=await resolveGLAccount(companyId,glAccountCode,{db:prismaClient},locale);
+    glAccountCode=glAccountId?account.code:'';
+    const suggestedGlAccount:SuggestedGlAccount|null=null;
+    const suggestSubAccount = Boolean(glAccountId)&&role === 'SOCIO';
     const subAccountName = suggestSubAccount
       ? pattern
           .trim()

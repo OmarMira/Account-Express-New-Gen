@@ -24,6 +24,10 @@ vi.mock('@/lib/services/rule-matching-engine',async importOriginal=>{
   loadEntityFirstContext:vi.fn(async()=>({knownSocioPatterns:[],entityFirstMode:false})),
   loadRolePriorities:vi.fn(async()=>({})),evaluateWinningRule:m.winner};
 });
+vi.mock('@/lib/services/bank-rule-decision',async importOriginal=>{
+ const actual=await importOriginal<typeof import('@/lib/services/bank-rule-decision')>();
+ return {...actual,evaluateBankRuleDecision:vi.fn(actual.evaluateBankRuleDecision)};
+});
 const rule=()=>({id:'r1',companyId:'c1',name:'Payment',isActive:true,priority:10,
  conditionType:'equals',conditionValue:'PAYMENT',transactionDirection:'debit',glAccountId:'gl-1',
  debitGlAccountId:'gl-1',creditGlAccountId:null,
@@ -39,7 +43,7 @@ vi.mock('@/lib/db',()=>({db:{
  $executeRaw:vi.fn(async()=>1),$transaction:m.transaction,
 }}));
 import { db } from '@/lib/db';
-import { transactionMatchesRule } from '@/lib/services/rule-matching-engine';
+import { evaluateBankRuleDecision } from '@/lib/services/bank-rule-decision';
 import { POST as apply } from '@/app/api/bank-rules/[id]/route';
 import { POST as auto } from '@/app/api/reconciliation/auto/route';
 import { POST as preview } from '@/app/api/reconciliation/auto-preview/route';
@@ -81,9 +85,9 @@ describe('source-account forwarding through actual public HTTP loaders',()=>{
     const r=await handler(request({bankAccountId:account,companyId:'foreign',matchByAmount:false,createJournalEntries:false}),context);
     expect(r.status).toBe(200);expect(await r.json()).toMatchObject({success:true,matched,matchedByRule:matched,matchedByAmount:0});
     expect(m.bankRead).toHaveBeenCalledWith(expect.objectContaining({where:{id:account,companyId:'c1'}}));
-    expect(vi.mocked(transactionMatchesRule).mock.calls[0][0]).toMatchObject({id:'t-current',bankAccountId:account});
+    expect(vi.mocked(evaluateBankRuleDecision).mock.calls[0][0]).toMatchObject({id:'t-current',bankAccountId:account});
     if(name==='auto'&&matched){
-     expect(m.winner.mock.calls[0][1]).toMatchObject({id:'t-current',bankAccountId:account});
+     expect(m.winner).not.toHaveBeenCalled();
      expect(m.write).toHaveBeenCalledExactlyOnceWith({where:{id:'t-current'},data:expect.objectContaining({matchedRuleId:'r1',glAccountId:'gl-1'})});
     }else expect(m.write).not.toHaveBeenCalled();
     expect(m.acquire).not.toHaveBeenCalled();
@@ -97,7 +101,7 @@ describe('source-account forwarding through actual public HTTP loaders',()=>{
   it(`${name} rejects a missing account without matching or movement writes`,async()=>{
    m.bankId=null;const r=await handler(request({bankAccountId:'missing',matchByAmount:false}),context);
    expect(r.status).toBe(404);expect(await r.json()).toEqual({error:'Bank account not found'});
-   expect(transactionMatchesRule).not.toHaveBeenCalled();expect(m.write).not.toHaveBeenCalled();expect(m.acquire).not.toHaveBeenCalled();
+   expect(evaluateBankRuleDecision).not.toHaveBeenCalled();expect(m.write).not.toHaveBeenCalled();expect(m.acquire).not.toHaveBeenCalled();
   });
  }
 });

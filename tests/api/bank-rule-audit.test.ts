@@ -1,0 +1,16 @@
+import {NextRequest} from 'next/server';
+import {beforeEach,expect,it,vi} from 'vitest';
+const m=vi.hoisted(()=>({context:vi.fn(),role:vi.fn(),entitlement:vi.fn(),audit:vi.fn()}));
+vi.mock('@/lib/api-handler',()=>({apiHandler:(handler:unknown)=>handler}));
+vi.mock('@/lib/context-storage',()=>({requireCompanyContext:m.context}));
+vi.mock('@/lib/rbac',()=>({requireCompanyRole:m.role}));
+vi.mock('@/lib/module-entitlement-guard',()=>({requireModuleEntitlement:m.entitlement}));
+vi.mock('@/lib/services/bank-rule-audit',()=>({auditBankRules:m.audit,BankRuleAuditScopeError:class extends Error{}}));
+import {GET,POST} from '@/app/api/bank-rules/audit/route';
+beforeEach(()=>{vi.resetAllMocks();m.context.mockReturnValue({companyId:'authenticated',userId:'operator'});m.role.mockResolvedValue(undefined);m.entitlement.mockResolvedValue(undefined);m.audit.mockResolvedValue([]);});
+it('uses authenticated company context, administrator role and banking module before reading',async()=>{const result=await (GET as unknown as ()=>Promise<Response>)();expect(await result.json()).toEqual({data:[]});expect(m.role).toHaveBeenCalledWith('authenticated',['company_admin']);expect(m.entitlement).toHaveBeenCalledWith('banking');expect(m.audit).toHaveBeenCalledWith('authenticated','operator')});
+it('does not read history when role access is denied',async()=>{m.role.mockRejectedValue(new Error('Forbidden'));await expect((GET as unknown as ()=>Promise<Response>)()).rejects.toThrow('Forbidden');expect(m.audit).not.toHaveBeenCalled()});
+it('does not read history when banking entitlement is denied',async()=>{m.entitlement.mockRejectedValue(new Error('Forbidden'));await expect((GET as unknown as ()=>Promise<Response>)()).rejects.toThrow('Forbidden');expect(m.audit).not.toHaveBeenCalled()});
+const selected=(ids:unknown)=> (POST as unknown as (request:NextRequest)=>Promise<Response>)(new NextRequest('http://localhost/api/bank-rules/audit',{method:'POST',body:JSON.stringify({ruleIds:ids})}));
+it('passes selected IDs within authenticated tenant',async()=>{expect((await selected(['r1','r2'])).status).toBe(200);expect(m.audit).toHaveBeenCalledWith('authenticated','operator',['r1','r2'])});
+it('rejects duplicate or empty selected IDs before reading history',async()=>{expect((await selected(['r1','r1'])).status).toBe(400);expect((await selected([])).status).toBe(400);expect(m.audit).not.toHaveBeenCalled()});

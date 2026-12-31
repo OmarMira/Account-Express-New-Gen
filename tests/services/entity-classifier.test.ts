@@ -813,14 +813,14 @@ describe('detectConflictSync()', () => {
     (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue({});
     (extractComponents as ReturnType<typeof vi.fn>).mockReturnValue({
       merchant: null,
-      indnName: 'LAURA QUIJANO',
+      indnName: 'SONIA PRADO',
     });
 
-    const result = detectConflictSync('payment INDN:LAURA QUIJANO', ['laura quijano']);
+    const result = detectConflictSync('payment INDN:SONIA PRADO', ['sonia prado']);
 
     expect(result.hasMerchant).toBe(false);
     expect(result.hasSocioInIndn).toBe(true);
-    expect(result.socioIndnName).toBe('LAURA QUIJANO');
+    expect(result.socioIndnName).toBe('SONIA PRADO');
   });
 
   it('returns hasSocioInIndn false when known patterns do not match', () => {
@@ -830,7 +830,7 @@ describe('detectConflictSync()', () => {
       indnName: 'MARIA GOMEZ',
     });
 
-    const result = detectConflictSync('payment INDN:MARIA GOMEZ', ['laura quijano', 'juan perez']);
+    const result = detectConflictSync('payment INDN:MARIA GOMEZ', ['sonia prado', 'juan perez']);
 
     expect(result.hasSocioInIndn).toBe(false);
     expect(result.socioIndnName).toBe('MARIA GOMEZ');

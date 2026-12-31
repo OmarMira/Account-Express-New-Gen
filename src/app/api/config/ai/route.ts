@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireCurrentUserId } from '@/lib/context-storage';
 import { requireGlobalAdminRole } from '@/lib/rbac';
-import { activateAiProviderProfile, getAiConfig, listSavedAiProviders, isMaskedKeyPayload, maskAiApiKey } from '@/lib/ai-config';
+import { activateAiProviderProfile, getAiConfig, listSavedAiProviders, isMaskedKeyPayload, maskAiApiKey, e5LabAvailable, isLocalE5Selected, activateLocalE5 } from '@/lib/ai-config';
+import { e5LabPreview } from '@/lib/services/e5-lab-preview';
 import {
   AI_CONFIG,
   AiProviderReconfigurationError,
@@ -17,8 +18,16 @@ export const GET = apiHandler(
     const userId = requireCurrentUserId();
     await requireGlobalAdminRole(userId);
 
+    const lab = process.env.AE_E5_LAB === '1';
+    const localAvailable = lab && e5LabAvailable();
+    const localActive = lab && await isLocalE5Selected();
+    if(localActive){
+      // Local selection requires no remote key. Saved remote profiles remain available to switch back.
+      const profiles=await listSavedAiProviders();
+      return NextResponse.json({isSaved:true,providerId:'e5-local',model:'Account Express E5 local',profiles,localAvailable,localActive:true});
+    }
     try {
-      const config = await getAiConfig();
+      const config = await getAiConfig(localActive);
       const maskedKey = maskAiApiKey(config.apiKey);
       const profiles = await listSavedAiProviders();
 
@@ -31,6 +40,7 @@ export const GET = apiHandler(
         baseUrl: config.baseUrl,
         providerId: config.providerId,
         profiles,
+        ...(lab ? { localAvailable, localActive } : {}),
       });
     } catch (err) {
       if (err instanceof AiProviderReconfigurationError) {
@@ -42,7 +52,7 @@ export const GET = apiHandler(
         });
       }
       logger.error('[AI CONFIG GET] Failed to load config', { error: err instanceof Error ? err.message : String(err) });
-      return NextResponse.json({ isSaved: false });
+      return NextResponse.json({ isSaved: localActive, ...(lab ? { localAvailable, localActive } : {}) });
     }
   },
   { requireMembership: false },
@@ -55,6 +65,12 @@ export const POST = apiHandler(
 
     try {
       const { apiKey, model, baseUrl, providerId } = await request.json();
+      if (providerId === 'e5-local') {
+        if (process.env.AE_E5_LAB !== '1' || !e5LabAvailable() || apiKey || baseUrl) return NextResponse.json({code:'AI_NOT_CONFIGURED'}, {status:400});
+        const health=await e5LabPreview(['Bank debit for installment on financed equipment, principal and interest.'],'out','en');
+        if (!health.includes('loan principal') || !health.includes('loan interest') || !await activateLocalE5()) return NextResponse.json({code:'AI_PROVIDER_UNAVAILABLE'}, {status:502});
+        return NextResponse.json({success:true,providerId:'e5-local'});
+      }
       if (!apiKey) {
         return NextResponse.json({ error: 'La clave no puede estar vacía' }, { status: 400 });
       }

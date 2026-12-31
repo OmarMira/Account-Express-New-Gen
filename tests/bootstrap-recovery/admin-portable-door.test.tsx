@@ -115,7 +115,7 @@ describe('AdminCompaniesPage — portable owner door (S23)', () => {
     const email = await screen.findByLabelText('adminCompanies.restoreOwnerEmailLabel');
     expect(email).toHaveValue('owner@example.test');
     fireEvent.change(screen.getByLabelText('adminCompanies.restoreCompanyNameLabel'), {
-      target: { value: 'LQ & OM LLC' },
+      target: { value: 'SP & AR LLC' },
     });
     fireEvent.change(screen.getByLabelText('adminCompanies.restoreOwnerPasswordLabel'), {
       target: { value: 'clave-propietario-1' },
@@ -130,7 +130,7 @@ describe('AdminCompaniesPage — portable owner door (S23)', () => {
       String(url) === '/api/backup/restore?mode=portable&door=admin')!;
     const form = (init as RequestInit).body as FormData;
     expect(form.get('ownerEmail')).toBe('owner@example.test');
-    expect(form.get('companyName')).toBe('LQ & OM LLC');
+    expect(form.get('companyName')).toBe('SP & AR LLC');
     expect(form.get('token')).toBeNull();
 
     // Stage 2: the emailed code completes the restore.
@@ -157,7 +157,7 @@ describe('AdminCompaniesPage — portable owner door (S23)', () => {
 
     choosePortableFile();
     fireEvent.change(await screen.findByLabelText('adminCompanies.restoreCompanyNameLabel'), {
-      target: { value: 'LQ & OM LLC' },
+      target: { value: 'SP & AR LLC' },
     });
     fireEvent.change(screen.getByLabelText('adminCompanies.restoreOwnerPasswordLabel'), {
       target: { value: 'clave-propietario-1' },

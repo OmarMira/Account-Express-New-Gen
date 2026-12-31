@@ -82,8 +82,8 @@ Hechos de comportamiento (frontera del fixture):
 ### Regla real: control only
 
 La regla real `cms9aa0g20005c758adkkcbah` (debit + `description_contains` + priority 10, valor
-`omar mira`) es **solo control estructural** de forma (mismo shape que R-CTRL), **no una muestra
-estadística**. **Nunca** se usa su id ni su valor `omar mira` en los fixtures. El dataset del protocolo
+`alex rivas`) es **solo control estructural** de forma (mismo shape que R-CTRL), **no una muestra
+estadística**. **Nunca** se usa su id ni su valor `alex rivas` en los fixtures. El dataset del protocolo
 es 100 % sintético.
 
 ---

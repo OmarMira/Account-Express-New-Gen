@@ -47,7 +47,7 @@ export function collectHeuristicSignal(
       return {
         source: 'heuristic',
         role: rule.role,
-        glAccountCode: rule.glAccountCode,
+        glAccountCode: null, // Evidence of a role does not identify its economic account.
         confidence,
         reasoning: `${serverT(locale, 'reasoning.heuristicMatch').replace('{role}', rule.role).replace('{matchedKeyword}', matchedKeyword).replace('{confidence}', String(Math.round(confidence * 100)))}`,
         metadata: { matchedKeyword },

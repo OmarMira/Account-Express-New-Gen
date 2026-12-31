@@ -532,7 +532,7 @@ export function EntityManagementPage() {
       <Tabs value={tab} onValueChange={handleTabChange}>
         <TabsList className="h-auto flex-wrap gap-2 bg-transparent p-0">
           <TabsTrigger className="h-10 rounded-md border border-border bg-background px-4 text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground" value="all">{t('entityManagement.allEntities')}</TabsTrigger>
-          <TabsTrigger className="h-10 rounded-md border border-border bg-background px-4 text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground" value="otros">{t('entityManagement.otrosReview')}</TabsTrigger>
+          <TabsTrigger className="h-10 rounded-md border border-border bg-background px-4 text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground" data-context-help="settings.pendingEntities" value="otros">{t('entityManagement.otrosReview')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all" className="space-y-4">
@@ -772,7 +772,7 @@ export function EntityManagementPage() {
             <Textarea aria-label={t('entityManagement.edit.roleLabel')} rows={3} value={memoryText} maxLength={400} disabled={memoryBusy} onChange={event => setMemoryText(event.target.value)} />
           </label>
           {editor && !editor.id && <div className="space-y-2">
-            <Button type="button" size="sm" className="bg-orange-700 text-white hover:bg-orange-800 font-semibold" disabled={analysisBusy || memoryBusy || !searchName.trim()} onClick={() => void analyzePending(editor)}>{analysisBusy && <Loader2 className="mr-2 size-4 animate-spin" />}{t('entityManagement.pendingAnalyze')}</Button>
+            <Button type="button" size="sm" className="bg-orange-700 text-white hover:bg-orange-800 font-semibold" disabled={analysisBusy || memoryBusy || !searchName.trim()} data-context-help="settings.entityLookup" onClick={() => void analyzePending(editor)}>{analysisBusy && <Loader2 className="mr-2 size-4 animate-spin" />}{t('entityManagement.pendingAnalyze')}</Button>
             <p className="text-xs text-muted-foreground">{t('entityManagement.pendingAnalyzePrivacy')}</p>
             {analysisMessage && <p role="status" className="text-sm">{t(analysisMessage)}</p>}
             {analysisMessage && !localEvidence && !analysisBusy && publicMatches.length === 0 && <div className="space-y-2">
@@ -802,7 +802,7 @@ export function EntityManagementPage() {
             })}
           </div>}
           <p className="text-sm text-muted-foreground">{t('entityManagement.memoryDeleteWarning')}</p>
-          <DialogFooter><Button variant="outline" disabled={memoryBusy} onClick={closeMemory}>{t('common.cancel')}</Button><Button disabled={memoryBusy || analysisBusy || !memoryText.trim()} onClick={() => editor && void saveMemory(editor)}>{t('entityManagement.edit.save')}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" disabled={memoryBusy} onClick={closeMemory}>{t('common.cancel')}</Button><Button disabled={memoryBusy || analysisBusy || !memoryText.trim()} data-context-help="settings.entityMemory" onClick={() => editor && void saveMemory(editor)}>{t('entityManagement.edit.save')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

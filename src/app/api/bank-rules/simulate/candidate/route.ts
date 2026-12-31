@@ -224,16 +224,14 @@ function parseCandidate(input: unknown): ParseOutcome {
 function toCandidateRecord(companyId: string, candidate: CandidateSpec, id: string): RuleRecord {
   // V1 mirror of the first non-scope condition, exactly as the write path
   // persists it (legacy resolution reads these fields for unscoped rules).
-  const primary = candidate.conditions.find((condition) => condition.field !== 'bankAccountId')
-    ?? candidate.conditions[0];
   return {
     id,
     name: candidate.name,
     companyId,
     priority: candidate.priority,
     conditions: candidate.conditions as unknown as RuleRecord['conditions'],
-    conditionType: primary.operator,
-    conditionValue: String(primary.value),
+    conditionType: null,
+    conditionValue: null,
     transactionDirection: candidate.transactionDirection,
     glAccountId: candidate.glAccountId,
     debitGlAccountId: candidate.debitGlAccountId,
@@ -302,7 +300,7 @@ export const POST = apiHandler(async (request: NextRequest) => {
   // returns the rows the other active rules keep (snapshot.otherWinners), so the
   // forecast and the other-rule attribution can never come from two runs that
   // disagree (read-only).
-  const { match, snapshot } = await matchReviewedRuleCandidate(db, companyId, candidateRecord);
+  const { match, snapshot } = await matchReviewedRuleCandidate(db, companyId, candidateRecord, { forecastOnly: true });
 
   const candidateTxIds = new Set(match.transactions.map((transaction) => transaction.id));
   const ambiguous = match.ambiguousTransactions ?? [];

@@ -9,7 +9,7 @@ vi.mock('@/lib/security/safe-fetch', () => ({ safeFetch: mocks.fetch }));
 vi.mock('@/lib/ai-quota', () => ({ assertAiCallAllowed: mocks.gate, recordAiTokenUsage: mocks.record, reserveAiCall: mocks.reserve, settleAiCall: mocks.settle, extractTotalTokens: () => 12 }));
 vi.mock('@/lib/config-loader', () => ({ readJsonConfig: vi.fn().mockResolvedValue({ maxMemoriesToInject: 5 }) }));
 vi.mock('@/lib/memory/keyword-extractor', () => ({ extractKeywords: () => ['synthetic'] }));
-vi.mock('@/lib/db', () => ({ db: { systemMemory: { findMany: mocks.find, updateMany: mocks.updateMany, create: mocks.create, update: mocks.update, findFirst: vi.fn() }, bankTransaction: { findMany: mocks.transactions } } }));
+vi.mock('@/lib/db', () => ({ db:{companyModuleEntitlement:{findFirst:vi.fn(async ({where}:{where:{moduleKey:string}})=>({enabled:['accounting','banking'].includes(where.moduleKey)}))}, systemMemory: { findMany: mocks.find, updateMany: mocks.updateMany, create: mocks.create, update: mocks.update, findFirst: vi.fn() }, bankTransaction: { findMany: mocks.transactions } } }));
 import { POST } from '@/app/api/ai-assistant/route';
 import { AppError } from '@/lib/api-error';
 const call = () => POST(new NextRequest('http://localhost/api/ai-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'Review synthetic transactions', companyId: 'synthetic-company' }) }), { params: Promise.resolve({}) });
@@ -84,4 +84,20 @@ describe('assistant memory trust boundary', () => {
     expect(body.messages[0].content).not.toContain(text);
     expect(body.messages.some((message: { role: string; content: string }) => message.role === 'user' && message.content.includes(text))).toBe(true);
   });
+});
+
+it('remote provider cannot execute a tool outside the active company capabilities even when it requests it anyway',async()=>{
+  const {db}=await import('@/lib/db');
+  const entitlements=vi.mocked(db.companyModuleEntitlement.findFirst);
+  entitlements.mockImplementation(async args=>({enabled:args?.where?.moduleKey==='accounting'} as never));
+  try{
+    mocks.fetch.mockResolvedValueOnce(new Response(JSON.stringify(tool('get_bank_transactions',{})),{status:200})).mockResolvedValueOnce(new Response(JSON.stringify(reply),{status:200}));
+    const result=await call();expect(result.status).toBe(200);
+    const offered=JSON.parse(mocks.fetch.mock.calls[0][1].body as string);
+    expect(offered.tools.some((t:{function:{name:string}})=>t.function.name==='get_bank_transactions')).toBe(false);
+    expect(offered.messages[0].content).toContain('banking=AVAILABLE/not enabled');
+    const followup=JSON.parse(mocks.fetch.mock.calls[1][1].body as string);
+    expect(JSON.stringify(followup.messages)).toContain('TOOL_CAPABILITY_UNAVAILABLE');
+    expect(mocks.transactions).not.toHaveBeenCalled();
+  }finally{entitlements.mockImplementation(async args=>({enabled:['accounting','banking'].includes(String(args?.where?.moduleKey))} as never));}
 });

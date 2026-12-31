@@ -1,3 +1,5 @@
+import {loadCompanyEntityDetectionConfig} from '@/lib/services/entity-detector';
+import { projectLegacyRuleFields, validateBankRuleDefinition } from './bank-rule-definition';
 import { db } from '@/lib/db';
 import { loadConfig, clusterCandidates, extractComponents } from '@/lib/services/entity-detector';
 import { saveContext } from '@/lib/services/entity-context-service';
@@ -147,6 +149,10 @@ export async function autoCreateRule(
   const client = tx || db;
   const normalizedPattern = normalizePattern(dto.pattern);
   const newConditions = dto.conditions ?? [];
+  const legacyProjection = newConditions.length
+    ? projectLegacyRuleFields(newConditions)
+    : {conditionType:'contains', conditionValue:normalizedPattern};
+  validateBankRuleDefinition({id:'new-entity-rule',conditions:newConditions,...legacyProjection,transactionDirection:direction,priority:5,isActive:false});
 
   const newSig = conditionsSig(newConditions);
   const incomingNameRole = observedNameRole ?? null;
@@ -216,8 +222,7 @@ export async function autoCreateRule(
     data: {
       companyId,
       name: `Auto: ${dto.pattern}${intent ? ` (${intent})` : ''}`,
-      conditionType: 'contains',
-      conditionValue: normalizedPattern,
+      ...legacyProjection,
       conditions: newConditions.length > 0 ? newConditions : undefined,
       glAccountId: dto.glAccountId,
       transactionDirection: direction,
@@ -416,7 +421,7 @@ export async function getEntityCandidates(companyId: string): Promise<EntityCand
 
   if (transactions.length === 0) return [];
 
-  const config = loadConfig();
+  const config = await loadCompanyEntityDetectionConfig(companyId);
   const raw = transactions.map((t) => ({
     description: t.description,
     amount: t.amount,

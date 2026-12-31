@@ -41,6 +41,9 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
   });
 
   switch (result.status) {
+    case 'POSTING_REVIEW_REQUIRED':
+    case 'POSTING_REVIEW_BLOCKED':
+      return NextResponse.json({code:result.status,postingReview:result.postingReview},{status:409});
     case 'OK':
       return NextResponse.json({
         decision: result.decision,

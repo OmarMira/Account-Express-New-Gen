@@ -1,4 +1,5 @@
 'use client';
+import type { PostingReview } from '@/lib/services/bank-rule-posting-review';
 import { CompanyDateInput } from '@/components/ui/company-date-input';
 import { useCompanyDates } from '@/hooks/use-company-dates';
 import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
@@ -125,11 +126,14 @@ export function ReconciliationPage() {
   // Dialogs
   const [autoMatchDialogOpen, setAutoMatchDialogOpen] = useState(false);
   const [autoMatching, setAutoMatching] = useState(false);
+  const [autoPostingReview,setAutoPostingReview]=useState<PostingReview|null>(null);
+  const [autoSelectedRules,setAutoSelectedRules]=useState<string[]|undefined>();
   const [autoMatchResult, setAutoMatchResult] = useState<{
     matched: number;
     total: number;
     matchedByRule: number;
     matchedByAmount: number;
+    status?:string;journalEntriesCreated?:number;draftEntriesCreated?:number;classifiedOnlyCount?:number;unresolvedRuleMatches?:number;
   } | null>(null);
   const [autoMatchPreviewCount, setAutoMatchPreviewCount] = useState<number | null>(null);
 
@@ -314,13 +318,13 @@ export function ReconciliationPage() {
           body: JSON.stringify({
             companyId: activeCompany.id,
             bankAccountId: selectedAccountId,
-            matchByAmount: true,
+            matchByAmount: true,createJournalEntries,periodId:openPeriod?.id,
           }),
         });
         if (res.ok) {
           const data = await res.json();
           if (isMounted && data.success) {
-            setAutoMatchPreviewCount(data.matched);
+            setAutoMatchPreviewCount(data.matched+(data.pendingRuleCount??0));
           }
         }
       } catch (err) {
@@ -331,7 +335,7 @@ export function ReconciliationPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeCompany?.id, selectedAccountId, summary]);
+  }, [activeCompany?.id, selectedAccountId, summary,createJournalEntries,openPeriod?.id]);
 
   // Toggle transaction selection
   const toggleTx = (id: string) => {
@@ -378,10 +382,11 @@ export function ReconciliationPage() {
   };
 
   // Auto-match
-  const handleAutoMatch = async () => {
+  const handleAutoMatch = async (confirmed=false,selectedRules=autoSelectedRules) => {
     if (!activeCompany?.id || !selectedAccountId) return;
     setAutoMatching(true);
     setAutoMatchResult(null);
+    if(!confirmed)setAutoPostingReview(null);if(selectedRules)setAutoSelectedRules(selectedRules);
     startProcessing('Emparejando transacciones automáticamente...');
     try {
       const res = await fetch('/api/reconciliation/auto', {
@@ -393,12 +398,14 @@ export function ReconciliationPage() {
           createJournalEntries,
           periodId: openPeriod?.id,
           matchByAmount: true,
+          ...(selectedRules?{selectedRuleIds:selectedRules}:{}),
+          ...(confirmed&&autoPostingReview?{confirmed:true,reviewSnapshot:autoPostingReview.snapshot}:{}),
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        setAutoMatchResult(data);
-        fetchReconciliation();
+        if(data.postingReview&&(data.status==='CONFIRMATION_REQUIRED'||data.status==='BLOCKED')){setAutoPostingReview(data.postingReview);}
+        else{setAutoPostingReview(null);setAutoMatchResult(data);fetchReconciliation();}
       } else {
         const err = await res.json().catch(() => ({}));
         toast.error(err.error || err.message || t('reconciliation.autoMatchError'));
@@ -1464,11 +1471,14 @@ export function ReconciliationPage() {
 
       <AutoMatchDialog
         open={autoMatchDialogOpen}
-        onOpenChange={setAutoMatchDialogOpen}
+        onOpenChange={open=>{setAutoMatchDialogOpen(open);if(!open){setAutoPostingReview(null);setAutoSelectedRules(undefined);setAutoMatchResult(null);}}}
         autoMatching={autoMatching}
+        postingReview={autoPostingReview}
+        onReviewRule={(ruleId,locked)=>{if(activeCompany?.id){useAuthStore.getState().setRuleReviewTarget({companyId:activeCompany.id,ruleId,locked});setCurrentView('bank-rules');}}}
+        onPreviewSelected={ids=>handleAutoMatch(false,ids)}
         autoMatchResult={autoMatchResult}
         createJournalEntries={createJournalEntries}
-        onConfirm={handleAutoMatch}
+        onConfirm={()=>handleAutoMatch(Boolean(autoPostingReview&&!autoPostingReview.blocked))}
       />
 
       <ReconcileDialog

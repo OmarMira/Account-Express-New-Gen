@@ -1,6 +1,6 @@
 # Guía técnica y funcional — Account Express New Gen
 
-**Revisión:** 25 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Este es el documento de referencia actual. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
+**Revisión:** 30 de diciembre de 2026. **Alcance:** producto Prisma 7, repositorio privado, operación local y criterios de entrega. Describe la copia de desarrollo local actual, que incluye mejoras aún no publicadas. Las pruebas y decisiones históricas no sustituyen las verificaciones de la versión que se distribuye.
 
 ## Cómo usar esta guía
 
@@ -11,11 +11,11 @@
 | Distribuir una instalación nueva | [Instalación Windows](#7-instalación-windows-y-operación-del-cliente), [identidad y correo](#8-identidad-correo-y-privacidad) y [criterios de entrega](#10-verificación-y-criterios-de-entrega) |
 | Auditar una decisión o un cambio | [Seguridad y control de cambios](#9-seguridad-respaldo-y-control-de-cambios) y [acta de línea base](releases/2026-12-24-prisma7-baseline.md) |
 
-**Estado comprobado:** [CI integral aprobada](https://github.com/OmarMira/Account-Express-New-Gen/actions/runs/51832689075), 7.330 pruebas aprobadas, cero fallos, 29 omitidas; instalación nativa aislada y correo real aprobados. Ver [evidencia vigente](ci-verification.md).
+**Estado de entrega:** la versión publicada 0.2.2 se documenta en [su acta de aceptación](releases/2026-12-27-v0.2.2.md). Esta revisión incluye cambios locales posteriores: no equivale a una nueva entrega, certificación integral o publicación. Ver [evidencia de CI](ci-verification.md) y [control preventivo](implementation/bank-rule-preventive-review.md).
 
 ## 1. Identidad, alcance y objetivo
 
-1.1. **Producto:** Account Express New Gen; paquete account-express-new-gen, versión 0.2.0.  
+1.1. **Producto:** Account Express New Gen; paquete account-express-new-gen, versión 0.2.2 (cambios locales posteriores sin publicar).
 1.2. **Origen de trabajo:** carpeta AccountExpress, separada de Sistema1. Account Express utiliza Prisma 7.10.1; Sistema1 permanece como respaldo independiente con Prisma 6.19.3. No mezclar repositorios, migraciones, instalaciones, bases de datos ni archivos de configuración.  
 1.3. **Objetivo:** reducir la carga manual al preparar información bancaria y contable de una empresa; conservar evidencia y permitir que una persona sin conocimientos técnicos entienda y controle el proceso.  
 1.4. **Límite:** no sustituye al profesional contable, no presenta declaraciones fiscales ni garantiza tratamiento tributario. Los informes son información de trabajo; las decisiones y la aprobación profesional permanecen fuera de la automatización.  
@@ -43,7 +43,7 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 3.3. BankStatement conserva el período del extracto y sus saldos; BankTransaction conserva fecha, descripción, importe, cuenta asignada, regla y estado de conciliación.  
 3.4. BankRule representa las condiciones que reconocen movimientos y proponen su cuenta; la relación con una entidad y el propósito económico son datos diferentes. La memoria y el contexto se circunscriben a la empresa.  
 3.5. JournalEntry y JournalLine representan asientos y sus líneas. Un asiento en borrador no es un asiento contabilizado. La publicación es una acción separada; las líneas deben equilibrar débito y crédito.  
-3.6. El esquema PostgreSQL se encuentra en prisma/schema.prisma. Al cierre de esta revisión hay 38 carpetas de migración. Las migraciones pertenecen a este proyecto, se revisan y aplican con un destino explícito. No usar db push o db:reset para reparar una base con datos.
+3.6. El esquema PostgreSQL se encuentra en prisma/schema.prisma. Las migraciones vigentes se verifican en prisma/migrations. Las migraciones pertenecen a este proyecto, se revisan y aplican con un destino explícito. No usar db push o db:reset para reparar una base con datos.
 3.7. Identidad, auditoría, períodos bloqueados, respaldos y recuperación tienen contratos propios. Las verificaciones de aislamiento, permisos y restauración deben seguir formando parte de la prueba integral.
 
 ## 4. Recorrido del usuario: del extracto al informe
@@ -52,19 +52,52 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 
 1. Crear o seleccionar una empresa y su período fiscal.
 2. Configurar su plan de cuentas y cuenta bancaria.
-3. Importar y revisar extractos. El sistema conserva la fecha original, dirección del dinero, descripción y referencias; revisa duplicados y períodos. Importar no equivale a contabilizar.
+3. Importar y revisar extractos. El sistema conserva la fecha original, dirección del dinero, descripción y referencias; revisa duplicados y períodos. Si una regla en modo de imputación coincide, se deja pendiente de revisión y el resultado de importación ofrece acceso a la regla; no se contabiliza automáticamente. El modo de solo clasificación no crea asientos.
 
 ### Interpretar y definir el destino
 
 4. En Reglas Bancarias, abrir Analizar extracto. Los movimientos se agrupan por entidad y se distinguen los patrones ya cubiertos de las operaciones pendientes.
-5. Confirmar la relación de la entidad con la empresa. La estructura de empresa se alimenta de relaciones confirmadas y permite distinguir categorías, sin convertirlas por sí solas en una imputación.
+5. Confirmar primero la identidad y después la relación de la entidad con la empresa. Se consulta la información conocida; para identificar una empresa en fuentes públicas solo se envía su nombre comercial. Revisar coincidencias ambiguas o corregir el nombre antes de confirmar. La estructura y sus recuentos usan las entidades y relaciones confirmadas, con categorías propias de cada empresa; no equivalen a cuentas ni asientos. En Configuración → Entidades, las pestañas separan los registros conocidos de los grupos pendientes de identificar; una entidad puede estar en más de una categoría.
 6. Seleccionar los movimientos que comparten un propósito; usar Sugerir cuentas. La interpretación debe partir de toda la descripción bancaria disponible, identificar origen, destinatario, dirección y concepto y conservar las respuestas ya dadas. Cuando falta un hecho que cambiaría el tratamiento, preguntar sólo ese hecho.
 7. Revisar la cuenta sugerida: utilizar una cuenta adecuada existente o elegir crear una subcuenta. El selector muestra el árbol por niveles, con líneas y sangría; sólo la madre seleccionada es el destino de la nueva subcuenta. Antes de confirmar, se muestra el código y nombre completo. Nunca seleccionar automáticamente la cuenta de otra persona ni anidar por accidente.
 
 ### Preparar, aplicar y revisar reglas
 
-8. Preparar y guardar una regla. Guardarla inactiva no la aplica ni registra operaciones. Activarla es una decisión diferente; cuando se requiere revisión, la interfaz informa el paso necesario en el idioma seleccionado.
-9. Aplicar reglas al conjunto permitido y revisar su resultado. Las coincidencias que quedaron fuera de una regla siguen visibles dentro de la entidad. En el recorrido validado de diciembre, aplicar reglas produjo cuentas asignadas y asientos en borrador.
+8. Preparar y guardar una regla. Revisar el concepto, condiciones, dirección y cuentas. Cuando se conoce el concepto confirmado, se conserva junto a la regla. Guardarla inactiva no la aplica ni registra operaciones. Activarla es una decisión diferente y habilita futuras coincidencias; no autoriza por sí sola la imputación histórica.
+9. Antes de aplicar reglas, abrir la revisión previa. Muestra los movimientos concretos, dirección, importes, cuentas y motivos. Si falta evidencia, hay una cuenta incompatible o un período bloqueado, la imputación se bloquea. Abrir Revisar regla, resolver la causa y volver a obtener la vista previa. Confirmar solo cuando se haya revisado el conjunto completo; cancelar no aplica nada. Esta protección cubre aplicación masiva, individual, histórica y conflictos que eligen una regla. Las coincidencias excluidas siguen visibles. Un resultado con asiento en borrador no significa que esté publicado.
+
+**Contrato de reglas y revisión.** Todas las condiciones configuradas se evalúan juntas en importación, vista previa, simulación, aplicación y conciliación. Un banco de origen es un alcance opcional, no una cuenta de destino. La prioridad solo ordena la revisión: si coinciden varias reglas no se elige una a escondidas. La evidencia confirmada se vincula al alcance de la regla, no a un operador; se conserva cuando se agregan movimientos del mismo grupo, y se exige otra revisión si cambia la definición o se contradicen las respuestas anteriores.
+
+**Clasificar, activar y contabilizar son tres acciones distintas.** Una regla puede estar sin activar y conservar un borrador. Activar explícitamente solo habilita futuras coincidencias. Para aplicar al historial, seleccioná las reglas y el período, solicitá una nueva vista previa y revisá los movimientos exactos, importes y cuentas. No se habilita Aplicar sin movimientos elegibles, una revisión válida y evidencia suficiente. Solo clasificar conserva la asignación sin asiento; contabilizar necesita confirmación. Una segunda confirmación simultánea no repite la operación.
+
+**Conciliación y correcciones.** La conciliación automática vincula un asiento existente elegible sin modificar sus líneas ni reutilizar un asiento asociado a otro movimiento. Una imputación mediante regla usa el mismo control preventivo. Si una regla tiene historial, desactivala: no puede eliminarse perdiendo su trazabilidad. La reversión de una aplicación devuelve a pendiente únicamente los movimientos elegibles, conserva los asientos anulados y se bloquea ante conciliación, período cerrado o cambios posteriores.
+
+**English — Bank rules quick guide**
+
+- Prepare a draft using your company's evidence, direction, conditions and actual chart of accounts. All conditions must match. Competing rules require review; priority does not choose a hidden winner.
+- Saving retains the draft and confirmed explanation without activating or posting. Another authorized operator can continue from the same verified rule scope. Changed conditions, accounts or conflicting explanations require another review.
+- Explicit activation affects future matches only. To apply to history, select rules and a period, request a fresh preview, review exact movements and confirm. Apply stays disabled without eligible movements and a valid review. Classify only does not create journals or mark transactions reconciled.
+- Link only eligible existing journal entries during reconciliation. Rule-driven postings require the same preventive review. Deactivate used rules to retain history; reversal affects only eligible movements of the reviewed application, keeping original journals voided.
+
+### Reanalizar reglas y recuperar conceptos anteriores
+
+El resultado distingue cuatro grupos sin duplicar reglas: cuentas respaldadas, requieren una acción, revisión manual y reglas con asientos. Una respuesta ya registrada no vuelve a generar la misma tarea. Si no la modificás, Enter vuelve a analizar la ficha sin guardar una copia. Si la cuenta es incompatible, Corregir regla abre el editor existente y vuelve a la revisión. Una cuota que debe repartirse entre varias cuentas requiere contabilización manual; la regla simple no tiene esa capacidad. Podés consultar los movimientos exactos sin alterar ninguno.
+
+- En Reglas Bancarias, marcá una o varias reglas y pulsá **Reanalizar**. Sin marcar ninguna, **Reanalizar todas** revisa el listado. Usa datos ya registrados, historial confirmado, movimientos, cuentas y condiciones; no consulta a una IA ni cambia datos.
+- Verde significa que la cuenta está respaldada por evidencia; ámbar que falta una comprobación decisiva; rojo que hay un conflicto comprobado. Azul identifica información de la regla aún sin guardar o reglas protegidas porque ya generaron asientos. Cada regla muestra una sola etiqueta informativa con ambos estados si corresponde; pulsá Ver detalle para leer el motivo. Un aviso pendiente no significa necesariamente que la cuenta esté mal.
+- Si el sistema encuentra conceptos ya confirmados en tus respuestas, **Revisar conceptos recuperados** muestra una propuesta. Leé qué significa cada regla y qué verificación sigue pendiente. **Guardar conceptos** registra solo esos significados; no cambia cuentas ni movimientos, no activa reglas y no genera asientos. No hace falta contestar nuevamente una pregunta cuyo dato ya está respaldado.
+- Una regla que generó asientos no anulados (incluidos borradores) conserva su contrato contable. No se reescriben registros históricos al cambiar una regla; una equivocación histórica exige revisión contable independiente. Podés desactivar para futuros usos según los permisos y preparar otra regla.
+- Una cuota de un préstamo puede incluir capital, intereses y cargos. Aunque se confirme que es financiación, el importe total no se asigna automáticamente a la deuda si falta ese desglose. El signo indica entrada o salida, pero no determina por sí solo si corresponde a ingresos, gastos, activos, pasivos o patrimonio.
+
+- Si una aclaración anterior es incorrecta, desde Ver detalle usá el botón violeta Editar: escribí el dato concreto y pulsá Enter o Guardar y reanalizar. Solo se guarda la aclaración vinculada a ese grupo exacto; la respuesta anterior queda consultable y se vuelve a analizar esa ficha. Si falta una primera aclaración, incluso sin historial, o persiste un dato decisivo, aparece Responder con una pregunta concreta. Enter guarda esa respuesta y vuelve a analizar la ficha. Si no disponés de un desglose solicitado, podés responder No o explicarlo con tus propias palabras. La respuesta queda guardada y el concepto económico se conserva; el estado explica qué evidencia sigue faltando, sin repetir la pregunta ni contabilizar. Las preguntas del historial reconocidas por el sistema se muestran en el idioma de la interfaz sin modificar lo registrado. La pregunta se ajusta a las capacidades reales del sistema y no presupone módulos de facturación, compras o ventas no habilitados. No se repite una pregunta ya respondida. Si no hay evidencia suficiente, el resultado sigue pendiente. No se modifican cuentas, entidades, reglas, movimientos ni asientos. Las reglas y movimientos con asientos no anulados permanecen protegidos.
+
+### Consultar el asistente y configurar IA
+
+- En Configuración, elegí el proveedor y verificá la conexión antes de guardar y activar. La opción local E5 solo aparece si la instalación la tiene habilitada y dispone del modelo; no requiere clave API. Un proveedor remoto sí puede consumir cuota y debe estar autorizado.
+- El encabezado del asistente identifica el proveedor y modelo activo. El robot es un elemento visual; el cerebro animado indica una consulta en proceso y desaparece al terminar. Una respuesta no guarda información, aplica reglas ni genera asientos por sí sola.
+- Escribí preguntas de forma natural sobre los datos que registra la empresa activa: entidades y categorías, reglas, movimientos, cuentas, saldos y conciliación. Podés pedir conteos, filtros por fechas o importes, y detalles de una regla. El arnés comparte el catálogo de módulos y capacidades efectivamente habilitadas con todas las IA y el reanalizador; el ejecutor bloquea herramientas de módulos no habilitados. Las preguntas de reconocimiento utilizan el libro diario, no documentos de módulos inexistentes. El sistema debe consultar sus fuentes oficiales; la IA local es experimental y no está garantizado que comprenda todas las formulaciones o conceptos. Las consultas fiscales requieren el año y formulario cuando sean necesarios; no reemplazan al contador.
+- La conversación, propuesta de memoria, creación de cuentas, borrador de regla, activación y aplicación histórica son acciones separadas. Revisá siempre lo que se confirma.
+- Con **F1** podés consultar explicaciones del modelo activo, revisión de reglas, vista previa, recuperación de conceptos, importación, entidades y selección de cuentas sin ejecutar esos controles.
 
 ### Conciliar y contabilizar
 
@@ -75,6 +108,14 @@ Recorrido técnico: navegador → componentes React → API → validaciones y s
 ### Obtener información para revisión profesional
 
 13. Consultar saldos de libros, resumen de movimientos e informes. Las diferencias de saldo requieren entender los cortes y las operaciones pendientes; no crear ajustes sólo para hacer coincidir cifras. Entregar al contador información por empresa y período.
+
+### Preferencias, orden, respaldo y privacidad
+
+- En Configuración → Datos de la Empresa → Formato de fecha, un administrador puede elegir mes/día/año, día/mes/año o ISO. La preferencia se conserva por empresa; cambia la presentación, no las fechas contables, importes ni saldos. El formato del extracto se interpreta independientemente y, si es ambiguo, se pide confirmación para ese archivo. Más detalles: [formato de fecha por empresa](company-date-format.md).
+- Los encabezados de listados que muestran una flecha permiten ordenar, e invertir el orden con otro clic. El orden es visual y no cambia prioridades operativas de reglas, selección, movimientos ni historiales. Ver [pantallas y columnas ordenables](sortable-lists.md).
+- Las pantallas de conciliación, movimientos, diario, reportes y exportación mantienen separados los estados de clasificación, borrador, contabilización y conciliación; un informe parcial no indica cierre fiscal. No crear un ajuste sin evidencia para hacer coincidir saldos.
+- Antes de actualizar, recuperar o desinstalar, verificá un respaldo válido; el instalador debe preservar el programa y los datos anteriores cuando no pueda completar una actualización segura. Las versiones históricas de respaldo y recuperación tienen sus procedimientos propios: [actualización segura](windows-safe-upgrade.md), [recuperación de empresa](company-backup-recovery.md).
+- El diagnóstico remoto de errores, si está configurado, no sustituye la auditoría contable local ni debe enviar extractos, cuentas, contraseñas, pantallas o conversaciones de IA. El sistema funciona sin ese servicio. Ver [privacidad de diagnóstico](sentry-privacidad.md).
 
 ### 4.1. Estados que no deben confundirse
 
@@ -100,7 +141,7 @@ Un extracto contiene varios pagos a un mismo proveedor, uno de los cuales tiene 
 |---|---|---|
 | Sugerir cuenta | Explicación a partir del destinatario, concepto y plan real | Inventar una cuenta o confundir la contraparte con un socio |
 | Preparar regla | Coincidencias y excluidos visibles | Ocultar el movimiento diferente o aplicar sin confirmar |
-| Aplicar regla confirmada | Destinos y estados de asientos claramente identificados | Duplicar asientos o marcar como publicado un borrador |
+| Revisar antes de imputar | Movimientos exactos, cuentas y bloqueos visibles; confirmación separada | Aplicar sin revisión, duplicar asientos o marcar como publicado un borrador |
 | Conciliar y revisar borradores | Próxima acción visible, con acceso al registro existente | Publicar asientos al abrir la revisión |
 | Contabilizar después de revisar | Confirmación y estado actualizado | Contabilizar operaciones no elegidas |
 
@@ -112,7 +153,7 @@ El ejemplo es un criterio de aceptación, no un dato de cliente ni una recomenda
 5.2. Interpretación: separar identidad de intención. Una misma contraparte puede tener varios motivos y tratamientos distintos; no crear una regla excesivamente amplia cuando el concepto diferencia los movimientos.  
 5.3. Selección: consultar cuentas existentes y su jerarquía; proponer una cuenta o solicitar la precisión necesaria. No inventar cuentas ni convertir una suposición en una deuda.  
 5.4. Regla: vista previa y alcance explícito, distinguir aplicación al historial de activación para operaciones futuras, y preservar la revisión de coincidencias.  
-5.5. IA opcional: si no existe proveedor configurado, conservar el texto y ofrecer acceso directo a Configurar IA. El selector no elimina el control humano. Proveedor local o externo según configuración elegida por el operador; el uso externo puede implicar transferencia de datos y costos o cuotas.  
+5.5. IA opcional: si no existe proveedor configurado, conservar el texto y ofrecer acceso directo a Configurar IA. Los proveedores externos necesitan una clave propia, acceso al modelo y pueden implicar transferencia de datos, costos o cuotas. Cuando está disponible la opción Account Express AI (E5 local), el modelo experimental corre en el equipo sin clave API ni cupo de proveedor externo. Verificar y activar son pasos diferentes. La disponibilidad depende de la instalación y del modelo instalado; no es una promesa de que todos los equipos lo admitan. El motor interpreta consultas y propuestas, mientras los servicios del sistema consultan datos y validan permisos. Si falta información o no entiende la consulta, debe reconocerlo. La IA no elimina el control humano.
 5.6. Referencias: [motor de reglas](architecture/rule-engine.md), [decisión IA](architecture/ai-decision-model.md), [configuración](ai-provider-configuration.md), [seguridad de análisis bancario](bank-statement-ai-security.md), [motor de sugerencias](../src/app/api/learning/suggest-role/route.ts).
 
 ## 6. Instalación de desarrollo (Windows)
@@ -183,7 +224,7 @@ Este criterio de legibilidad adopta las ideas de cognitive-doc-design (Gentleman
 10.1. Comandos de comprobación local: npm run typecheck; npm run lint; node --test scripts/check-private-files.test.cjs; para esta interfaz, node node_modules/vitest/vitest.mjs run --config vitest.reconciliation-clarity.config.ts.  
 10.2. La suite integral usa scripts/ci-test-isolated.mjs --run y requiere un entorno PostgreSQL de pruebas aislado y variables explícitas. Consultar [CI](../.github/workflows/ci.yml) y [verificación](ci-verification.md). No ejecutarla usando la base real. Las pruebas automáticas emplean PDF ficticios generados en memoria. El corpus privado queda como una comprobación local opcional, no como dependencia de CI.
 10.3. Una pasada de pruebas dirigida no demuestra calidad global ni instalación real. Separar tipo/parseo, pruebas de unidad, integración, navegador, instalador, aceptación y envío de correo.  
-### 10.4. Evidencia actual y límites
+### 10.4. Evidencia histórica y límites
 
 | Comprobación sobre 12a8ee59 | Resultado |
 |---|---|

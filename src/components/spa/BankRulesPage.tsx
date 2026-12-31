@@ -1,4 +1,6 @@
 'use client';
+import { PostingReviewPanel } from './PostingReviewPanel';
+import type { PostingReview } from '@/lib/services/bank-rule-posting-review';
 import { SortableTableHead, sortListRows, useListSort } from '@/components/ui/sortable-table-head';
 import { useCompanyDates } from '@/hooks/use-company-dates';
 
@@ -64,6 +66,7 @@ import { AccountSelector, type GlAccountOption } from '@/components/spa/journal/
 import { BankStatementAnalysisPanel, type StatementRuleSuggestion } from './BankStatementAnalysisPanel';
 import { hasBankAccountScope } from '@/lib/rule-engine/bank-account-scope';
 import { AppliedBatchesPanel } from '@/components/rules/AppliedBatchesPanel';
+import { BankRuleAuditPanel } from './BankRuleAuditPanel';
 import { RuleConflictsPanel, type RuleConflict } from '@/components/rules/RuleConflictsPanel';
 
 /* ─── Types ─── */
@@ -86,6 +89,7 @@ interface ApplyAllExecuted {
   status: 'EXECUTED';
   success: boolean;
   matched: number;
+  journalEntryCount?:number;classifyOnlyCount?:number;draftEntryCount?:number;
   total: number;
   remaining: number;
   rulesApplied: Array<{
@@ -103,6 +107,7 @@ interface ApplyAllExecuted {
 }
 
 interface ApplyAllConfirmation {
+  postingReview?: PostingReview;
   status: 'CONFIRMATION_REQUIRED';
   decision: { reasonCode: string; summary: string; profileId: string; profileVersion: string; readinessStatus: string };
   context: { transactionCount: number; matchedRuleCount: number };
@@ -110,6 +115,7 @@ interface ApplyAllConfirmation {
 }
 
 interface ApplyAllBlocked {
+  postingReview?: PostingReview;
   status: 'BLOCKED';
   reasonCode: string;
   summary: string;
@@ -127,6 +133,7 @@ interface GlAccount {
 }
 
 interface BankRule {
+  postingMode?:'post'|'classify_only';
   id: string;
   companyId: string;
   name: string;
@@ -147,6 +154,7 @@ interface BankRule {
 }
 
 interface RuleForm {
+  postingMode:'post'|'classify_only';
   name: string;
   conditionType: string;
   conditionValue: string;
@@ -185,13 +193,14 @@ function buildFormConditions(
 }
 
 const defaultForm: RuleForm = {
+  postingMode:'post',
   name: '',
   conditionType: 'contains',
   conditionValue: '',
   transactionDirection: 'any',
   glAccountId: null,
   priority: 10,
-  isActive: true,
+  isActive: false,
   // V2 fields (additive)
   conditions: [],
   debitGlAccountId: null,
@@ -410,7 +419,11 @@ export function BankRulesPage() {
   }, []);
 
   // Modal state
+  const setCurrentView=useAuthStore(s=>s.setCurrentView);
   const [modalOpen, setModalOpen] = useState(false);
+  const [auditEditing,setAuditEditing]=useState(false);
+  const [auditResume,setAuditResume]=useState(0);
+  useEffect(()=>{if(auditEditing&&!modalOpen){setAuditEditing(false);setAuditResume(n=>n+1)}},[auditEditing,modalOpen]);
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<BankRule | null>(null);
   const [form, setForm] = useState<RuleForm>(defaultForm);
@@ -442,6 +455,9 @@ export function BankRulesPage() {
 
   // Apply all dialog
   const [applyDialogOpen, setApplyDialogOpen] = useState(false);
+  const [applySelection,setApplySelection]=useState<{transactionId:string;forcedRuleId:string}|null>(null);
+  const [applyRuleIds,setApplyRuleIds]=useState<string[]|undefined>();
+  const [reviewReturn,setReviewReturn]=useState<{selection:typeof applySelection;companyId:string}|null>(null);
   const [applyState, setApplyState] = useState<{
     view: 'idle' | 'loading' | 'result' | 'confirm' | 'blocked';
     data: ApplyAllResponse | null;
@@ -548,7 +564,11 @@ export function BankRulesPage() {
         setBulkDeleteDialogOpen(false);
         fetchRules();
       } else {
-        toast.error(t('bankRules.errors.bulkDeleteFailed'));
+        const problem=await res.json().catch(()=>null);
+        if(problem?.code==='RULE_HISTORY_PROTECTED'){
+          const count=(problem.details?.rules??[]).reduce((sum:number,r:{movements:number})=>sum+r.movements,0);
+          toast.error(t('bankRules.historyProtected').replace('{count}',String(count)));
+        }else toast.error(t('bankRules.errors.bulkDeleteFailed'));
       }
     } catch {
       toast.error(t('bankRules.errors.bulkDeleteFailed'));
@@ -596,6 +616,7 @@ export function BankRulesPage() {
     setAccountsTouched(false);
     setForm({
       name: rule.name,
+      postingMode:rule.postingMode??'post',
       conditionType: rule.conditionType,
       conditionValue: rule.conditionValue,
       transactionDirection: rule.transactionDirection,
@@ -608,6 +629,18 @@ export function BankRulesPage() {
     });
     setModalOpen(true);
   };
+
+  const ruleReviewTarget=useAuthStore(s=>s.ruleReviewTarget);
+  const setRuleReviewTarget=useAuthStore(s=>s.setRuleReviewTarget);
+  useEffect(()=>{
+    if(!ruleReviewTarget||ruleReviewTarget.companyId!==activeCompany?.id)return;
+    const rule=rules.find(r=>r.id===ruleReviewTarget.ruleId);
+    if(!rule)return;
+    setRuleReviewTarget(null);
+    if(ruleReviewTarget.locked){
+      setSelectedIds([rule.id]); document.getElementById('bank-rule-row-'+rule.id)?.scrollIntoView({block:'center'});
+    }else handleEdit(rule);
+  },[ruleReviewTarget,activeCompany?.id,rules,setRuleReviewTarget]);
 
   // The operator changed the visible account. When an untouched legacy rule
   // still has a single glAccountId, seed the other visible side so changing one
@@ -754,7 +787,7 @@ export function BankRulesPage() {
   const scopedFieldsChanged = Boolean(scopedEdit && editingRule && (
     form.name !== editingRule.name || form.conditionType !== editingRule.conditionType ||
     form.conditionValue !== editingRule.conditionValue || form.transactionDirection !== editingRule.transactionDirection ||
-    form.priority !== editingRule.priority || accountsTouched
+    form.priority !== editingRule.priority || form.postingMode!==(editingRule.postingMode??'post') || accountsTouched
   ));
 
   const handleSave = async () => {
@@ -844,10 +877,18 @@ export function BankRulesPage() {
         conditionType: payload.conditionType,
         conditionValue: payload.conditionValue,
         transactionDirection: payload.transactionDirection,
+        postingMode:payload.postingMode,
         priority: payload.priority,
         isActive: ruleSuggestion ? false : payload.isActive,
         conditions,
         ...accountFields,
+        ...(ruleSuggestion?.sourceMovementIds?.length && !editingRule && payload.conditionType === ruleSuggestion.conditionType &&
+          payload.conditionValue === ruleSuggestion.conditionValue && payload.transactionDirection === ruleSuggestion.direction &&
+          savedAccounts[ruleSuggestion.direction] === ruleSuggestion.account.id ? { evidenceSelection:{bankAccountId:ruleSuggestion.bankAccountId,ids:ruleSuggestion.sourceMovementIds} } : {}),
+        // Retain intent only for the reviewed condition, direction and destination.
+        ...(ruleSuggestion?.intent && payload.conditionType === ruleSuggestion.conditionType &&
+          payload.conditionValue === ruleSuggestion.conditionValue && payload.transactionDirection === ruleSuggestion.direction &&
+          savedAccounts[ruleSuggestion.direction] === ruleSuggestion.account.id ? { intent: ruleSuggestion.intent } : {}),
       };
 
       const res = await fetch(url, {
@@ -869,9 +910,12 @@ export function BankRulesPage() {
         if (ruleSuggestion) notifySuggestionSaved?.();
         setModalOpen(false);
         fetchRules();
+        if(reviewReturn?.companyId===activeCompany.id){
+          setApplySelection(reviewReturn.selection);setApplyState({view:'idle',data:null});setApplyDialogOpen(true);setReviewReturn(null);
+        }
       } else {
         const errData = await res.json().catch(() => ({}));
-        toast.error(errData.error || (editingRule ? t('bankRules.errors.updateFailed') : t('bankRules.errors.createFailed')));
+        toast.error(errData.code==='RULE_ALREADY_POSTED'?t('bankRules.postingReview.historicalLocked'):(errData.error || (editingRule ? t('bankRules.errors.updateFailed') : t('bankRules.errors.createFailed'))));
       }
     } catch {
       toast.error(editingRule ? t('bankRules.errors.updateFailed') : t('bankRules.errors.createFailed'));
@@ -1028,7 +1072,11 @@ export function BankRulesPage() {
         setDeletingRule(null);
         fetchRules();
       } else {
-        toast.error(t('bankRules.errors.deleteFailed'));
+        const problem=await res.json().catch(()=>null);
+        if(problem?.code==='RULE_HISTORY_PROTECTED'){
+          const count=(problem.details?.rules??[]).reduce((sum:number,r:{movements:number})=>sum+r.movements,0);
+          toast.error(t('bankRules.historyProtected').replace('{count}',String(count)));
+        }else toast.error(t('bankRules.errors.deleteFailed'));
       }
     } catch {
       toast.error(t('bankRules.errors.deleteFailed'));
@@ -1038,12 +1086,18 @@ export function BankRulesPage() {
   };
 
   // Apply all rules
-  const handleApplyAll = async (confirmed = false) => {
+  const handleApplyAll = async (confirmed = false, selection=applySelection, selectedRules=applyRuleIds) => {
     if (!activeCompany?.id) return;
     setApplyState({ view: 'loading', data: null });
     try {
       const body: Record<string, unknown> = { companyId: activeCompany.id };
-      if (confirmed) body.confirmed = true;
+      if(selection)Object.assign(body,{mode:'single',...selection});
+      else if(selectedRules?.length){body.selectedRuleIds=selectedRules;setApplyRuleIds(selectedRules);}
+      if (confirmed) {
+        body.confirmed = true;
+        if(applyState.data?.status==='CONFIRMATION_REQUIRED'&&applyState.data.postingReview)
+          body.reviewSnapshot=applyState.data.postingReview.snapshot;
+      }
       const res = await fetch('/api/bank-rules/apply-all', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1074,40 +1128,27 @@ export function BankRulesPage() {
   const handleConfirmApplyAll = () => handleApplyAll(true);
   const handleCancelApplyAll = () => {
     setApplyDialogOpen(false);
+    setApplySelection(null);setApplyRuleIds(undefined);
     setApplyState({ view: 'idle', data: null });
   };
 
   const [resolvingTxId, setResolvingTxId] = useState<string | null>(null);
 
   const handleResolveAmbiguity = async (transactionId: string, forcedRuleId: string) => {
-    if (!activeCompany?.id) return;
-    setResolvingTxId(transactionId);
-    try {
-      const res = await fetch('/api/bank-rules/apply-all', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          companyId: activeCompany.id,
-          mode: 'single',
-          transactionId,
-          forcedRuleId,
-        }),
-      });
-      if (res.ok) {
-        toast.success(t('bankRules.ambiguityResolved'));
-        setApplyDialogOpen(false);
-        setApplyState({ view: 'idle', data: null });
-        fetchRules();
-        setAppliedBatchesRefreshToken((n) => n + 1);
-      } else {
-        const err = await res.json().catch(() => ({}));
-        toast.error(err.message || t('bankRules.errors.resolveFailed'));
-      }
-    } catch {
-      toast.error(t('bankRules.errors.resolveFailed'));
-    } finally {
-      setResolvingTxId(null);
-    }
+    const selection={transactionId,forcedRuleId};
+    setApplySelection(selection);setApplyDialogOpen(true);setResolvingTxId(transactionId);
+    try{await handleApplyAll(false,selection)}finally{setResolvingTxId(null)}
+  };
+
+  const openPostingRule=(id:string,locked:boolean)=>{
+    const rule=rules.find(r=>r.id===id);
+    if(!rule)return;
+    const returnSelection=applySelection;
+    handleCancelApplyAll();
+    if(locked){
+      setSelectedIds([id]);
+      document.getElementById('bank-rule-row-'+id)?.scrollIntoView({block:'center'});
+    }else {if(activeCompany?.id)setReviewReturn({selection:returnSelection,companyId:activeCompany.id});handleEdit(rule);}
   };
 
   /* ─── Render ─── */
@@ -1115,11 +1156,11 @@ export function BankRulesPage() {
     <div className="space-y-6" data-context-help="rules.heading" data-help-region>
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 data-context-help="rules.heading" className="text-2xl font-bold tracking-tight">{t('bankRules.title')}</h2>
           <p data-context-help="rules.description" className="text-sm text-muted-foreground mt-1">{t('bankRules.rulesDescription')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
           {selectedInactive.length > 0 && (
             <Button type="button" size="sm" variant="outline" disabled={bulkChanging} data-context-help="rules.bulkActivate" onClick={() => openBulkStatus(true)} className="border-green-700/50 bg-green-500/10 text-green-800 hover:bg-green-500/20 hover:text-green-900 dark:border-green-400/50 dark:text-green-300 dark:hover:text-green-200">
               {t('bankRules.bulkActivate', { count: selectedInactive.length })}
@@ -1160,6 +1201,7 @@ export function BankRulesPage() {
             size="sm"
             disabled={!activeCompany}
             onClick={() => {
+              setApplySelection(null);
               setApplyState({ view: 'idle', data: null });
               setApplyDialogOpen(true);
             }}
@@ -1168,6 +1210,7 @@ export function BankRulesPage() {
             <Play className="size-4" />
             {t('bankRules.applyAll')}
           </Button>
+          {activeCompany && <BankRuleAuditPanel key={activeCompany.id} companyId={activeCompany.id} selectedIds={selectedIds} resumeReview={auditResume} onOpenJournal={()=>setCurrentView('journal')} onReviewRule={id=>{const rule=rules.find(r=>r.id===id);if(!rule)return false;setAuditEditing(true);handleEdit(rule);return true}} />}
           <Button data-context-help="rules.create" size="sm" onClick={handleCreate} className="gap-2">
             <Plus className="size-4" />
             {t('bankRules.newRule')}
@@ -1234,7 +1277,7 @@ export function BankRulesPage() {
                 <TableBody>
                   {displayRules.map((rule) => (
                     <TableRow
-                      key={rule.id}
+                      id={'bank-rule-row-'+rule.id} key={rule.id}
                       data-context-help="rules.row" data-help-region
                       className={`${!rule.isActive ? 'opacity-60' : ''} cursor-pointer`}
                       onDoubleClick={() => handleEdit(rule)}
@@ -1248,7 +1291,7 @@ export function BankRulesPage() {
                         />
                       </TableCell>
                       <TableCell data-context-help="rules.row" data-context-help-detail={t('contextHelp.ruleDetail', { name: rule.name, condition: getConditionDisplay(rule, t), account: rule.glAccount ? `${rule.glAccount.code} · ${rule.glAccount.name}` : t('contextHelp.noAccount'), status: t(rule.isActive ? 'common.active' : 'common.inactive'), matches: rule._matchCount ?? 0 })} className="font-medium min-w-[320px] whitespace-normal">
-                        {rule.name}
+                        {rule.name}{rule.postingMode==='classify_only'&&<span className="ml-2 text-xs text-muted-foreground border rounded px-2 py-0.5">{t('bankRules.postingReview.classifyOnly')}</span>}
                       </TableCell>
                       <TableCell data-context-help="rules.condition" data-context-help-detail={getConditionDisplay(rule, t)} className="text-sm text-muted-foreground min-w-[280px] whitespace-normal">
                         {getConditionDisplay(rule, t)}
@@ -1325,7 +1368,7 @@ export function BankRulesPage() {
       </>)}
 
       {/* Create/Edit Modal */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+      <Dialog open={modalOpen} onOpenChange={(open)=>{setModalOpen(open);if(!open)setReviewReturn(null);}}>
         <DialogContent data-context-help="rules.form" className="grid-cols-[minmax(0,1fr)] p-4 sm:p-6 sm:max-w-[680px] max-h-[90vh] min-w-0 overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -1396,6 +1439,13 @@ export function BankRulesPage() {
               </p>
             )}
 
+            <div className="space-y-2">
+              <Label>{t('bankRules.postingReview.ruleMode')}</Label>
+              <Select value={form.postingMode} onValueChange={value=>setForm(f=>({...f,postingMode:value as RuleForm['postingMode']}))}>
+                <SelectTrigger><SelectValue/></SelectTrigger>
+                <SelectContent><SelectItem value="post">{t('bankRules.postingReview.createEntry')}</SelectItem><SelectItem value="classify_only">{t('bankRules.postingReview.classifyOnly')}</SelectItem></SelectContent>
+              </Select>
+            </div>
             {/* Direction */}
             <div className="space-y-2">
               <Label data-context-help="rules.direction">{t('bankRules.direction')}</Label>
@@ -1679,14 +1729,14 @@ export function BankRulesPage() {
               <DialogHeader>
                 <DialogTitle>{t('bankRules.confirmationRequired')}</DialogTitle>
                 <DialogDescription>
-                  {applyAllDescription(
+                  {applyState.data.postingReview?t('bankRules.postingReview.description'):applyAllDescription(
                     applyState.data.decision.reasonCode,
                     applyState.data.decision.readinessStatus,
                   )}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 py-2">
-                <Card className="bg-warning/15 border-warning/40">
+                {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewSelected={applySelection?undefined:(ids)=>handleApplyAll(false,null,ids)}/>:<Card className="bg-warning/15 border-warning/40">
                   <CardContent className="p-4 space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('bankRules.reason')}</span>
@@ -1709,7 +1759,7 @@ export function BankRulesPage() {
                       <span className="font-medium">{applyState.data.context.matchedRuleCount}</span>
                     </div>
                   </CardContent>
-                </Card>
+                </Card>}
                 {/* S6: conflicts visible BEFORE applying */}
                 {applyState.data.ambiguousTransactions && applyState.data.ambiguousTransactions.length > 0 && (
                   <div className="space-y-2">
@@ -1790,6 +1840,11 @@ export function BankRulesPage() {
                     <p className="text-sm text-success-text mt-1">
                       {t('bankRules.transactionsCategorized')}
                     </p>
+                    <div className="mt-2 flex flex-col gap-1 text-sm">
+                      <span>{t('bankRules.postingReview.createEntry')}: {applyState.data.journalEntryCount??0}</span>
+                      <span>{t('bankRules.postingReview.classifyOnly')}: {applyState.data.classifyOnlyCount??0}</span>
+                      {(applyState.data.draftEntryCount??0)>0&&<span>{t('bankRules.postingReview.drafts')}: {applyState.data.draftEntryCount}</span>}
+                    </div>
                   </CardContent>
                 </Card>
               )}
@@ -1907,7 +1962,7 @@ export function BankRulesPage() {
                 <DialogTitle>{t('bankRules.applyAllBlocked')}</DialogTitle>
                 <DialogDescription>{t('bankRules.applyAllBlockedDesc')}</DialogDescription>
               </DialogHeader>
-              <Card className="bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800">
+              {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewSelected={applySelection?undefined:(ids)=>handleApplyAll(false,null,ids)}/>:<Card className="bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800">
                 <CardContent className="p-4 space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t('bankRules.reason')}</span>
@@ -1919,7 +1974,7 @@ export function BankRulesPage() {
                     {applyState.data.summary}
                   </p>
                 </CardContent>
-              </Card>
+              </Card>}
               <DialogFooter>
                 <Button data-context-help="rules.cancel" onClick={handleCancelApplyAll}>{t('common.close')}</Button>
               </DialogFooter>
@@ -1931,15 +1986,15 @@ export function BankRulesPage() {
             <>
               <DialogHeader>
                 <DialogTitle>{t('bankRules.applyAllTitle')}</DialogTitle>
-                <DialogDescription>{t('bankRules.applyAllDesc')}</DialogDescription>
+                <DialogDescription>{t('bankRules.postingReview.description')}</DialogDescription>
               </DialogHeader>
               <DialogFooter>
                 <Button variant="outline" onClick={() => setApplyDialogOpen(false)}>
                   {t('common.cancel')}
                 </Button>
-                <Button onClick={() => handleApplyAll()} className="gap-2">
+                <Button onClick={() => handleApplyAll(false,applySelection)} className="gap-2">
                   <Zap className="size-4" />
-                  {t('bankRules.applyAll')}
+                  {t('bankRules.postingReview.preview')}
                 </Button>
               </DialogFooter>
             </>

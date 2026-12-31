@@ -1,6 +1,11 @@
+import {createAuditLogWithRetry} from '@/lib/audit';
+import { runRuleWriteTransaction } from '@/lib/services/rule-write-transaction';
+import { validateBankRuleDefinition } from './bank-rule-definition';
+import { lockPostingRules } from '@/lib/services/bank-rule-posting-lock';
+import { buildPostingReview, postingReviewDecision, type PostingReview } from './bank-rule-posting-review';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-import { inspectRuleAccountScope, withScopedBankAccount, ScopedRuleWriteError } from './scoped-bank-rule-write';
+import { inspectRuleAccountScope, ScopedRuleWriteError } from './scoped-bank-rule-write';
 import { matchReviewedRuleCandidate, type MatchResult } from './apply-all-engine';
 import { db } from '@/lib/db';
 import { assertActiveFiscalPeriod } from '@/lib/fiscal-period-guard';
@@ -53,6 +58,7 @@ export interface ReviewedApplyMovement {
 }
 
 export interface ReviewedApplyPreviewResult {
+  postingReview?:PostingReview;
   previewSnapshot: string;
   totalCount: number;
   totalAmount: number;
@@ -73,58 +79,42 @@ export async function activateReviewedRule(
   if (!existing) throw new ScopedRuleWriteError('Rule not found', 404);
 
   const scope = inspectRuleAccountScope(existing.conditions);
-  if (scope.error || !scope.bankAccountId) {
-    throw new ScopedRuleWriteError('This rule is not account-scoped; review activation requires the reviewed flow', 400);
-  }
-  if (existing.isActive) {
-    throw new ScopedRuleWriteError('Rule is already active', 409);
-  }
+  if (scope.error) throw new ScopedRuleWriteError(scope.error, 400);
+  if (existing.isActive) throw new ScopedRuleWriteError('Rule is already active', 409);
 
-  const updated = await withScopedBankAccount(companyId, scope.bankAccountId, async (tx) => {
-    const fresh = await tx.bankRule.findFirst({ where: { id: ruleId, companyId } });
-    if (!fresh) throw new ScopedRuleWriteError('Rule not found during scoped activation', 404);
-
-    const freshScope = inspectRuleAccountScope(fresh.conditions);
-    if (
-      freshScope.error ||
-      !freshScope.bankAccountId ||
-      freshScope.bankAccountId !== scope.bankAccountId
-    ) {
-      throw new ScopedRuleWriteError('Scope changed since preview; activation blocked', 409);
+  // A manual/assistant draft can be global or bank-scoped. Both use one
+  // explicit activation contract. Locks and the inactive-state recheck
+  // prevent two simultaneous confirmations from both succeeding.
+  const {updated,matchedPreviewCount}=await runRuleWriteTransaction(async tx=>{
+    await tx.$queryRaw`SELECT "id" FROM "Company" WHERE "id"=${companyId} FOR UPDATE`;
+    await lockPostingRules(tx as unknown as Prisma.TransactionClient,companyId,[ruleId]);
+    const fresh=await tx.bankRule.findFirst({where:{id:ruleId,companyId}});
+    if(!fresh)throw new ScopedRuleWriteError('Rule not found during activation',404);
+    if(fresh.isActive)throw new ScopedRuleWriteError('Rule is already active',409);
+    const freshScope=inspectRuleAccountScope(fresh.conditions);
+    if(freshScope.error||freshScope.bankAccountId!==scope.bankAccountId||fresh.updatedAt.getTime()!==existing.updatedAt.getTime())
+      throw new ScopedRuleWriteError('Rule changed since review; activation blocked',409);
+    if(freshScope.bankAccountId){
+      await tx.$queryRaw`SELECT "id" FROM "BankAccount" WHERE "id"=${freshScope.bankAccountId} AND "companyId"=${companyId} FOR UPDATE`;
+      const source=await tx.bankAccount.findFirst({where:{id:freshScope.bankAccountId,companyId,isActive:true},select:{id:true}});
+      if(!source)throw new ScopedRuleWriteError('Source bank account not found or forbidden',400);
     }
-
-    try {
-      await validateActiveRuleAccountingIntegrity(
-        {
-          companyId,
-          transactionDirection: fresh.transactionDirection,
-          glAccountId: fresh.glAccountId,
-          debitGlAccountId: fresh.debitGlAccountId,
-          creditGlAccountId: fresh.creditGlAccountId,
-        },
-        tx,
-      );
-    } catch (validationErr: unknown) {
-      const message =
-        validationErr instanceof Error
-          ? validationErr.message
-          : 'Active rule accounting validation failed';
-      throw new ScopedRuleWriteError(message, 400);
+    try{
+      validateBankRuleDefinition(fresh);
+      await validateActiveRuleAccountingIntegrity({companyId,transactionDirection:fresh.transactionDirection,glAccountId:fresh.glAccountId,debitGlAccountId:fresh.debitGlAccountId,creditGlAccountId:fresh.creditGlAccountId},tx);
+    }catch(error:unknown){
+      throw new ScopedRuleWriteError(error instanceof Error?error.message:'Active rule accounting validation failed',400);
     }
-
-    return tx.bankRule.update({
-      where: { id: ruleId },
-      data: { isActive: true },
-    });
-  });
-
-  const candidate = toCandidate(updated);
-  const { match } = await matchReviewedRuleCandidate(db, companyId, candidate);
+    const updated=await tx.bankRule.update({where:{id:ruleId},data:{isActive:true}});
+    const {match}=await matchReviewedRuleCandidate(tx,companyId,toCandidate(updated));
+    await createAuditLogWithRetry({companyId,userId,action:'RULE_ACTIVATED',entity:'BankRule',entityId:ruleId,details:JSON.stringify({previewCount:match.totalCount})},tx as unknown as Prisma.TransactionClient);
+    return {updated,matchedPreviewCount:match.totalCount};
+  },{isolationLevel:'Serializable'});
   const twinInactiveRules = await findInactiveTwins(companyId, updated);
 
   return {
     rule: formatRule(updated),
-    matchedPreviewCount: match.totalCount,
+    matchedPreviewCount,
     ...(twinInactiveRules.length > 0 ? { twinInactiveRules } : {}),
   };
 }
@@ -205,6 +195,7 @@ export async function reviewedApplyPreview(
   companyId: string,
   ruleId: string,
   period?: string,
+  reviewUserId?:string,
 ): Promise<ReviewedApplyPreviewResult> {
   const existing = await db.bankRule.findFirst({ where: { id: ruleId, companyId } });
   if (!existing) throw new ScopedRuleWriteError('Rule not found', 404);
@@ -222,7 +213,9 @@ export async function reviewedApplyPreview(
     ...(periodRange ? [{ periodRange }] : []),
   );
 
-  return buildPreview(companyId, match, existing);
+  const preview=await buildPreview(companyId, match, existing);
+  if(reviewUserId)preview.postingReview=await buildPostingReview(companyId,reviewUserId,match);
+  return preview;
 }
 
 /**
@@ -284,7 +277,7 @@ async function matchPeriod(match: MatchResult): Promise<string | null> {
   return periodOf(match.transactions.map((tx) => isoDate(dateById.get(tx.id))));
 }
 
-type ReviewedAccounts = { glAccountId: string | null; debitGlAccountId: string | null; creditGlAccountId: string | null };
+type ReviewedAccounts = { glAccountId: string | null; debitGlAccountId: string | null; creditGlAccountId: string | null; postingMode?: string | null };
 
 export function computeReviewedSnapshot(
   companyId: string, ruleId: string, period: string | null,
@@ -295,7 +288,7 @@ export function computeReviewedSnapshot(
     .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   const debit = accounts.debitGlAccountId || accounts.glAccountId;
   const credit = accounts.creditGlAccountId || accounts.glAccountId;
-  return createHash('sha256').update(JSON.stringify([companyId, ruleId, period, debit, credit, rows])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([companyId, ruleId, period, debit, credit, accounts.postingMode ?? 'post', rows])).digest('hex');
 }
 
 async function buildPreview(
@@ -332,6 +325,8 @@ async function buildPreview(
 }
 
 export interface ApplyReviewedRuleOptions {
+  requirePostingReview?:boolean;
+  postingReviewSnapshot?:string;
   /**
    * Fase 3 — exact movement ids the user reviewed in the preview. When
    * provided, the apply verifies that the CURRENT match set is identical to
@@ -352,8 +347,10 @@ export interface ApplyReviewedRuleOptions {
 
 export interface ApplyReviewedRuleResult {
   appliedCount: number;
+  journalEntryCount?: number;
+  classifyOnlyCount?: number;
   /** 'APPLIED' when writes happened; 'STALE_PREVIEW' when nothing was written. */
-  status: 'APPLIED' | 'STALE_PREVIEW';
+  status: 'APPLIED' | 'STALE_PREVIEW' | 'BLOCKED';
   /** Fresh preview, present only when status is 'STALE_PREVIEW' (fail closed). */
   preview?: ReviewedApplyPreviewResult;
 }
@@ -367,10 +364,6 @@ export async function applyReviewedRule(
   const existing = await db.bankRule.findFirst({ where: { id: ruleId, companyId } });
   if (!existing) throw new ScopedRuleWriteError('Rule not found', 404);
   if (!existing.isActive) throw new ScopedRuleWriteError('Rule must be active to apply', 409);
-  if (existing.postingMode === 'classify_only') {
-    throw new ScopedRuleWriteError('This rule only classifies; it cannot post to history.', 409);
-  }
-
   const candidate = toCandidate(existing);
   // Fase 3c — the confirmed period scopes the fresh match itself: rows outside
   // it never match, so they can never be previewed NOR applied. Same parsed
@@ -407,7 +400,7 @@ export async function applyReviewedRule(
       return {
         appliedCount: 0,
         status: 'STALE_PREVIEW',
-        preview: await buildPreview(companyId, match, existing),
+        preview: {...await buildPreview(companyId,match,existing),...(options?.requirePostingReview?{postingReview:await buildPostingReview(companyId,userId,match)}:{})},
       };
     }
   }
@@ -415,8 +408,15 @@ export async function applyReviewedRule(
   if (options?.previewSnapshot !== undefined) {
     const preview = await buildPreview(companyId, match, existing);
     if (preview.previewSnapshot !== options.previewSnapshot) {
+      if(options.requirePostingReview)preview.postingReview=await buildPostingReview(companyId,userId,match);
       return { appliedCount: 0, status: 'STALE_PREVIEW', preview };
     }
+  }
+
+  if(options?.requirePostingReview){
+    const postingReview=await buildPostingReview(companyId,userId,match);
+    const state=postingReviewDecision(postingReview,true,options.postingReviewSnapshot);
+    if(state!=='EXECUTED')return {appliedCount:0,status:state==='BLOCKED'?'BLOCKED':'STALE_PREVIEW',preview:{...await buildPreview(companyId,match,existing),postingReview}};
   }
 
   const debitIds = match.transactions
@@ -456,13 +456,14 @@ export async function applyReviewedRule(
     if (date) await assertActiveFiscalPeriod(companyId, date);
   }
 
-  const result = await db.$transaction(async (tx) => {
+  const result = await runRuleWriteTransaction(async (tx) => {
     const changed = () => new ScopedRuleWriteError('Reviewed movements changed; preview them again', 409);
+    if(options?.requirePostingReview)await lockPostingRules(tx as unknown as Prisma.TransactionClient,companyId,[ruleId]);
     const currentRule = await tx.bankRule.findFirst({ where: { id: ruleId, companyId } });
     if (!currentRule?.isActive || JSON.stringify(toCandidate(currentRule)) !== JSON.stringify(candidate)) {
       throw changed();
     }
-    if (currentRule.postingMode === 'classify_only') throw changed();
+    if (currentRule.postingMode !== existing.postingMode) throw changed();
     const { match: lockedMatch } = await matchReviewedRuleCandidate(
       tx, companyId, toCandidate(currentRule), ...(periodRange ? [{ periodRange }] : []),
     );
@@ -488,6 +489,10 @@ export async function applyReviewedRule(
       );
       if (snapshot !== options.previewSnapshot) throw changed();
     }
+    if(options?.requirePostingReview){
+      const postingReview=await buildPostingReview(companyId,userId,lockedMatch,tx as unknown as typeof db);
+      if(postingReviewDecision(postingReview,true,options.postingReviewSnapshot)!=='EXECUTED')throw changed();
+    }
     const transactionalClient = tx as unknown as Prisma.TransactionClient;
     for (const row of lockedDates) await assertActiveFiscalPeriod(companyId, row.date, transactionalClient);
     const applied = await executeSingleRuleClassificationApply(tx, {
@@ -497,7 +502,7 @@ export async function applyReviewedRule(
     return applied;
   }, { isolationLevel: 'Serializable' });
 
-  return { appliedCount: result.actualMatched, status: 'APPLIED' as const };
+  return { appliedCount: result.actualMatched, journalEntryCount:result.journalEntryCount, classifyOnlyCount:result.classifyOnlyCount, status: 'APPLIED' as const };
 }
 
 function toCandidate(rule: {

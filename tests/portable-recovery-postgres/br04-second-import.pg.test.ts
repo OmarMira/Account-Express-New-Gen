@@ -831,21 +831,23 @@ describe('BR-04 Phase 3B — Second real import contract on disposable PostgreSQ
     const txArWithout = await db.bankTransaction.findFirstOrThrow({ where: { statementId: ar2Without.statementId } });
     const txArWith = await db.bankTransaction.findFirstOrThrow({ where: { statementId: ar2With.statementId } });
 
-    expect(txArWithout.glAccountId).toBe(activeRuleWithout.glLoanId);
-    expect(txArWithout.matchedRuleId).toBe(ruleSin.id);
-    expect(txArWithout.journalEntryId).not.toBeNull();
+    expect(txArWithout.glAccountId).toBeNull();
+    expect(ar2Without.deferredRuleReviews?.some(r=>r.ruleId===ruleSin.id)).toBe(true);
+    expect(txArWithout.matchedRuleId).toBeNull();
+    expect(txArWithout.journalEntryId).toBeNull();
 
     // Scenario H: active rule wins with GL-A, behaviorMeaning GL-B does NOT override or block it
-    expect(txArWith.glAccountId).toBe(activeRuleWith.glLoanId);
-    expect(txArWith.matchedRuleId).toBe(ruleCon.id);
-    expect(txArWith.journalEntryId).not.toBeNull();
+    expect(txArWith.glAccountId).toBeNull();
+    expect(ar2With.deferredRuleReviews?.some(r=>r.ruleId===ruleCon.id)).toBe(true);
+    expect(txArWith.matchedRuleId).toBeNull();
+    expect(txArWith.journalEntryId).toBeNull();
 
     const snapArWithout = await captureFinancialSnapshot(activeRuleWithout.companyId, ar2Without.statementId);
     const snapArWith = await captureFinancialSnapshot(activeRuleWith.companyId, ar2With.statementId);
 
     // Normalize company-scoped IDs (matchedRuleId & glAccountId) to assert structural & financial equality
-    expect(snapArWith.transactions[0]?.decisionSource).toBe('RULE');
-    expect(snapArWithout.transactions[0]?.decisionSource).toBe('RULE');
+    expect(snapArWith.transactions[0]?.decisionSource).toBeNull();
+    expect(snapArWithout.transactions[0]?.decisionSource).toBeNull();
     expect(snapArWith.journalEntryCount).toBe(snapArWithout.journalEntryCount);
     expect(snapArWith.journalLineCount).toBe(snapArWithout.journalLineCount);
     expect(snapArWith.decisionTraceCount).toBe(snapArWithout.decisionTraceCount);
@@ -866,8 +868,8 @@ describe('BR-04 Phase 3B — Second real import contract on disposable PostgreSQ
       expect(advisoryGlB.meaning.glAccountId).toBe(activeRuleWith.glInsuranceId);
     }
     const txArWithReloaded = await db.bankTransaction.findUniqueOrThrow({ where: { id: txArWith.id } });
-    expect(txArWithReloaded.glAccountId).toBe(activeRuleWith.glLoanId);
-    expect(txArWithReloaded.matchedRuleId).toBe(ruleCon.id);
+    expect(txArWithReloaded.glAccountId).toBeNull();
+    expect(txArWithReloaded.matchedRuleId).toBeNull();
   });
 
   it('I: characterizes legacy classification across no-rule certain (I-1), active-rule vs certain (I-2), and active-rule vs tentative (I-3)', async () => {
@@ -1035,12 +1037,12 @@ describe('BR-04 Phase 3B — Second real import contract on disposable PostgreSQ
 
     // Case I-2 — Accredited legacy certain VS competing active BankRule (Option A) → BankRule wins + divergence logged + legacy item preserved
     const txCertain = legacyTxs.find((t) => t.description === 'PAYMENT TO LEGACY CERTAIN CO')!;
-    expect(txCertain.glAccountId).toBe(h.glLoanId);
-    expect(txCertain.matchedRuleId).toBe(activeRuleCertain.id);
-    await assertBalancedEntry(txCertain.journalEntryId, 150);
+    expect(txCertain.glAccountId).toBeNull();
+    expect(legacyImport.deferredRuleReviews?.some(r=>r.ruleId===activeRuleCertain.id)).toBe(true);
+    expect(txCertain.matchedRuleId).toBeNull();
+    expect(txCertain.journalEntryId).toBeNull();
     const certainTrace = traces.find((t) => t.entityId === txCertain.id);
-    expect(certainTrace).toBeTruthy();
-    expect(JSON.parse(certainTrace!.details ?? '{}').source).toBe('RULE');
+    expect(certainTrace).toBeUndefined();
     const divergenceLogs = await db.auditLog.findMany({
       where: {
         companyId: h.companyId,
@@ -1048,7 +1050,7 @@ describe('BR-04 Phase 3B — Second real import contract on disposable PostgreSQ
         entityId: txCertain.id,
       },
     });
-    expect(divergenceLogs).toHaveLength(1);
+    expect(divergenceLogs).toHaveLength(0);
     if (certainCreated.status === 'CREATED') {
       const intactCertainItem = await db.memoryItem.findUniqueOrThrow({
         where: { id: certainCreated.itemId },
@@ -1059,12 +1061,12 @@ describe('BR-04 Phase 3B — Second real import contract on disposable PostgreSQ
 
     // Case I-3 — Legacy tentative VS active BankRule → tentative gets zero authority; active BankRule wins
     const txTentative = legacyTxs.find((t) => t.description === 'PAYMENT TO LEGACY TENTATIVE CO')!;
-    expect(txTentative.glAccountId).toBe(h.glLoanId);
-    expect(txTentative.matchedRuleId).toBe(activeRuleTentative.id);
-    await assertBalancedEntry(txTentative.journalEntryId, 220);
+    expect(txTentative.glAccountId).toBeNull();
+    expect(legacyImport.deferredRuleReviews?.some(r=>r.ruleId===activeRuleTentative.id)).toBe(true);
+    expect(txTentative.matchedRuleId).toBeNull();
+    expect(txTentative.journalEntryId).toBeNull();
     const tentativeTrace = traces.find((t) => t.entityId === txTentative.id);
-    expect(tentativeTrace).toBeTruthy();
-    expect(JSON.parse(tentativeTrace!.details ?? '{}').source).toBe('RULE');
+    expect(tentativeTrace).toBeUndefined();
   });
 
   it('J: isolates tenants across two synthetic companies and prevents CONFLICT in entity_behavior_meaning from blocking import or creating financial rows', async () => {

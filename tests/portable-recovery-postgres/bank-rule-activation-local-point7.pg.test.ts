@@ -1,0 +1,27 @@
+import {beforeAll,afterAll,expect,it} from 'vitest';
+import {randomUUID} from 'node:crypto';
+import {db} from '@/lib/db';
+import {activateReviewedRule,reviewedApplyPreview} from '@/lib/services/reviewed-activation-service';
+import {createTestCompany,createTestCompanyMember,createTestUser,createTestGlAccount,createTestBankAccount,createTestBankStatement,createTestBankTransaction} from '../helpers/factories';
+const url=new URL(process.env.DATABASE_URL??'');
+if(url.hostname!=='127.0.0.1'||url.pathname!=='/accountexpress_bootstraptest'||!url.port||['5432','55481'].includes(url.port)||process.env.NODE_ENV!=='test')throw Error('Refusing non-disposable PostgreSQL');
+beforeAll(async()=>{const [row]=await db.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;expect(row.name).toBe('accountexpress_bootstraptest');expect(await db.company.count()).toBe(0)});
+afterAll(async()=>{await db.$disconnect()});
+it.each([false,true])('real draft from assistant can preview and explicitly activate without posting (scoped: %s)',async(scoped)=>{
+ const key=randomUUID();const c=await createTestCompany('Fictitious '+key),u=await createTestUser(key+'@example.com');await createTestCompanyMember(u.id,c.id);
+ const cash=await createTestGlAccount({companyId:c.id,code:'BANK-'+key,name:'Bank',accountType:'asset',normalBalance:'debit'});
+ const expense=await createTestGlAccount({companyId:c.id,code:'EXP-'+key,name:'Office expense',accountType:'expense',normalBalance:'debit'});
+ const bank=await createTestBankAccount(c.id,cash.id,'Fictitious Bank'),st=await createTestBankStatement(c.id,bank.id);
+ const movement=await createTestBankTransaction(c.id,st.id,{description:'OFFICE TEST PATTERN',amount:-25,date:'2025-03-10'});
+ const rule=await db.bankRule.create({data:{companyId:c.id,name:'Reviewed draft',conditionType:'contains',conditionValue:'OFFICE TEST PATTERN',transactionDirection:'debit',glAccountId:expense.id,debitGlAccountId:expense.id,isActive:false,conditions:[{field:'description',operator:'contains',value:'OFFICE TEST PATTERN'},...(scoped?[{field:'bankAccountId',operator:'equals',value:bank.id}]:[])]}});
+ const before=await db.$queryRaw<Array<{rows:string}>>`SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.id)::text,'[]') AS rows FROM "BankTransaction" x WHERE x."companyId"=${c.id}`;
+ const preview=await reviewedApplyPreview(c.id,rule.id,undefined,u.id);expect(preview.movements.map(m=>m.id)).toEqual([movement.id]);expect(preview.postingReview?.blocked).toBe(true);
+ expect(await db.bankRule.findUniqueOrThrow({where:{id:rule.id}})).toMatchObject({isActive:false});
+ const attempts=await Promise.allSettled([activateReviewedRule(c.id,rule.id,u.id),activateReviewedRule(c.id,rule.id,u.id)]);
+ expect(attempts.filter(a=>a.status==='fulfilled')).toHaveLength(1);
+ expect(attempts.filter(a=>a.status==='rejected')).toHaveLength(1);
+ expect(await db.bankRule.findUniqueOrThrow({where:{id:rule.id}})).toMatchObject({isActive:true});
+ expect(await db.$queryRaw<Array<{rows:string}>>`SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.id)::text,'[]') AS rows FROM "BankTransaction" x WHERE x."companyId"=${c.id}`).toEqual(before);
+ expect(await db.journalEntry.count({where:{companyId:c.id}})).toBe(0);
+ const after=await reviewedApplyPreview(c.id,rule.id,undefined,u.id);expect(after.movements.map(m=>m.id)).toEqual([movement.id]);expect(after.postingReview?.blocked).toBe(true);
+});

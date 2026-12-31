@@ -1,3 +1,6 @@
+import type { Prisma } from '@prisma/client';
+import { bindSelectionEvidenceToRule } from '@/lib/services/assistant-conversation-memory';
+import { deleteUnusedBankRules } from '@/lib/services/bank-rule-deletion';
 import { parseReviewedVariants } from '@/lib/services/bank-movement-variants';
 import { parseRecurringRentCondition } from '@/lib/services/recurring-rent-memo';
 import { NextRequest, NextResponse } from 'next/server';
@@ -16,6 +19,7 @@ import { transactionIntentSchema } from '@/lib/constants/transaction-intent';
 import { inspectRuleAccountScope, ScopedRuleWriteError, withScopedBankAccount } from '@/lib/services/scoped-bank-rule-write';
 import { wildcardExclusionError } from '@/lib/rule-engine/wildcard';
 import { withAutoMatchCounts } from '@/lib/services/rule-draft-preview';
+import { BankRuleDefinitionError, legacyRuleCondition, projectLegacyRuleFields, validateBankRuleDefinition } from '@/lib/services/bank-rule-definition';
 
 const bankRuleEntityContextAuditSelect = {
   id: true,
@@ -122,10 +126,12 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       conditionValue,
       glAccountCode,
       priority = 10,
-      isActive = true,
+      isActive = false,
+      postingMode = 'post',
       directionProfile, // { creditPct, debitPct } — optional, sent by AI wizard
       intent,
     } = body;
+    if(postingMode!=='post'&&postingMode!=='classify_only')return NextResponse.json({error:'Invalid posting mode'},{status:400});
     // These are reassigned during GL account resolution and validation
     let glAccountId = body.glAccountId;
     let debitGlAccountId = body.debitGlAccountId;
@@ -133,6 +139,8 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     let transactionDirection = body.transactionDirection;
     let conditions = body.conditions;
     const scope = inspectRuleAccountScope(conditions);
+    const selection=body.evidenceSelection;
+    if(selection!==undefined&&(!scope.bankAccountId||selection?.bankAccountId!==scope.bankAccountId||!Array.isArray(selection?.ids)||!selection.ids.length||selection.ids.length>500||new Set(selection.ids).size!==selection.ids.length||selection.ids.some((id:unknown)=>typeof id!=='string'||!id)))return NextResponse.json({error:'Invalid evidence selection',code:'INVALID_EVIDENCE_SELECTION'},{status:400});
     if (scope.error) return NextResponse.json({ error: scope.error }, { status: 400 });
     if (scope.bankAccountId && body.isActive !== undefined && body.isActive !== false) {
       return NextResponse.json({ error: 'Account-scoped rules must be created inactive' }, { status: 400 });
@@ -256,13 +264,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         );
       }
       // Populate V2 conditions
-      conditions = [
-        {
-          field: 'description',
-          operator: conditionType,
-          value: conditionValue.trim(),
-        },
-      ];
+      conditions = [legacyRuleCondition(conditionType, conditionValue)];
     }
 
     // BRE-011 Decision #1 — reject '*' on excluded operators (amount, regex) at write time
@@ -291,6 +293,9 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         { status: 400 },
       );
     }
+
+    const legacyProjection = projectLegacyRuleFields(conditions);
+    validateBankRuleDefinition({ id:'new-rule',conditions,...legacyProjection,transactionDirection,priority:0,isActive:true });
 
     // Resolve bifurcated account IDs from legacy fallback if not explicitly provided
     if (!debitGlAccountId && !creditGlAccountId) {
@@ -503,8 +508,8 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         companyId,
         name: name.trim(),
         // V1 fields (for backwards compatibility)
-        conditionType: scope.bankAccountId ? legacyCondition.operator : conditionType || conditions[0]?.operator || null,
-        conditionValue: scope.bankAccountId ? String(legacyCondition.value) : conditionValue || conditions[0]?.value || null,
+        ...legacyProjection,
+        postingMode,
         transactionDirection,
         intent: parsedIntent,
         observedNameRole: parsedObservedNameRole,
@@ -529,7 +534,11 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       },
     };
     const rule = scope.bankAccountId
-      ? await withScopedBankAccount(companyId, scope.bankAccountId, tx => tx.bankRule.create(createArgs))
+      ? await withScopedBankAccount(companyId, scope.bankAccountId, async tx=>{
+          const rule=await tx.bankRule.create(createArgs);
+          if(selection)await bindSelectionEvidenceToRule(tx as unknown as Prisma.TransactionClient,companyId,userId,selection.bankAccountId,selection.ids,rule.id);
+          return rule;
+        })
       : await db.bankRule.create(createArgs);
 
     await createAuditLogWithRetry({
@@ -555,6 +564,9 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
 
     return NextResponse.json(responseBody, { status: 201 });
   } catch (error: unknown) {
+    if (error instanceof BankRuleDefinitionError) {
+      return NextResponse.json({error:error.message,code:error.code,details:error.details},{status:400});
+    }
     if (error instanceof ScopedRuleWriteError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -572,35 +584,8 @@ export const DELETE = apiHandler(async (request: NextRequest, context: RouteCont
   await requireCompanyRole(companyId, ['company_admin']);
   await requireModuleEntitlement('banking');
 
-  try {
-    const body = await request.json();
-    const { ids } = body;
-
-    if (!Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ error: 'ids must be a non-empty array' }, { status: 400 });
-    }
-
-    // Delete matching rules in database
-    const deleteResult = await db.bankRule.deleteMany({
-      where: {
-        id: { in: ids },
-        companyId,
-      },
-    });
-
-    // Record bulk deletion in audit logs
-    await createAuditLogWithRetry({
-      companyId,
-      userId,
-      action: 'BANK_RULES_BULK_DELETED',
-      entity: 'BankRule',
-      details: JSON.stringify({ count: deleteResult.count, ids }),
-    });
-
-    return NextResponse.json({ success: true, count: deleteResult.count });
-  } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Internal server error';
-    logger.error('BANK_RULES_BULK_DELETE_ERROR', { error: msg });
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+  const { ids }=await request.json();
+  if(!Array.isArray(ids)||ids.length===0||ids.some(id=>typeof id!=='string'||!id.trim()))return NextResponse.json({error:'ids must be a non-empty string array'},{status:400});
+  const count=await deleteUnusedBankRules(companyId,userId,ids);
+  return NextResponse.json({success:true,count});
 });

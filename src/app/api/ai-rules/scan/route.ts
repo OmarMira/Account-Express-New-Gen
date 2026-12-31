@@ -1,3 +1,4 @@
+import {loadCompanyEntityDetectionConfig} from '@/lib/services/entity-detector';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler } from '@/lib/api-handler';
@@ -20,7 +21,7 @@ import { loadRolePriorities } from '@/lib/services/rule-matching-engine';
 export const POST = apiHandler(async (request: NextRequest, context: RouteContext) => {
   const { userId, companyId } = requireCompanyContext();
   await requireModuleEntitlement('banking');
-  const config = loadConfig();
+  const config = await loadCompanyEntityDetectionConfig(companyId);
 
   // ── 1. Get all bank accounts for the company ───────────────────
   const bankAccounts = await db.bankAccount.findMany({
@@ -58,7 +59,6 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
 
   // ── 3. Run unified engine (exact mode) ─────────────────────────
   const candidates = clusterCandidates(transactions, config, {
-    mode: 'exact',
     extraNumberStrip: true,
   });
 
@@ -97,7 +97,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     knownSocioPatterns,
     existingRules,
   }, {
-    smartFrequency: true,
+    smartFrequency: true,minOccurrences:config.validation.minOccurrences,
   });
 
   // ── 7. Map enriched candidates to ScanPattern[] ────────────────

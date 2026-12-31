@@ -1,3 +1,6 @@
+import {loadCompanyEntityDetectionConfig} from '@/lib/services/entity-detector';
+import { evaluateBankRuleDecision,validateBankRuleDefinition } from '@/lib/services/bank-rule-decision';
+import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
@@ -20,6 +23,8 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
         },
       }),
       select: {
+        id:true,
+        statement:{select:{bankAccountId:true}},
         description: true,
         amount: true,
         date: true,
@@ -27,13 +32,13 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
     });
 
     const rawTransactions = transactions.map((t) => ({
-      description: t.description,
+      id:t.id,description: t.description,
       amount: t.amount,
       date: t.date.toISOString(),
     }));
 
-    const config = loadConfig();
-    const candidates = clusterCandidates(rawTransactions, config);
+    const config = await loadCompanyEntityDetectionConfig(companyId);
+    const candidates = clusterCandidates(rawTransactions, config,{includeMatchedTransactionIds:true});
 
     // ── FK-based coverage detection ──────────────────────────────────
     const entityContexts = await db.entityContext.findMany({
@@ -45,27 +50,29 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
       entityContexts.map((ctx) => [ctx.pattern.toLowerCase(), ctx.id]),
     );
 
-    const activeLinkedRules = await db.bankRule.findMany({
-      where: {
-        companyId,
-        isActive: true,
-        entityContextId: { not: null },
-      },
-      select: { entityContextId: true },
+    const stored=await db.bankRule.findMany({where:{companyId}});
+    const valid=stored.filter(rule=>{try{validateBankRuleDefinition(rule);return true;}catch{return false;}});
+    const active=valid.filter(rule=>rule.isActive);
+    const drafts=valid.filter(rule=>!rule.isActive).map(rule=>({...rule,isActive:true}));
+    const policy=await loadEntityFirstContext(companyId);
+    const byId=new Map(transactions.map(row=>[row.id,row]));
+    const byRule=new Map(valid.map(rule=>[rule.id,rule]));
+    const candidatesWithCoverage=candidates.map(c=>{
+      const contextId=contextByPattern.get(c.canonicalName.toLowerCase());
+      const ids=c.matchedTransactionIds??[];
+      const covered=ids.map(id=>{
+        const movement=byId.get(id);if(!movement||!contextId)return 'uncovered';
+        const input={id,description:movement.description,date:movement.date,amount:Number(movement.amount),bankAccountId:movement.statement.bankAccountId,companyId};
+        const match=evaluateBankRuleDecision(input,active,policy);
+        if(match.ambiguous)return 'uncovered';
+        if(match.winner)return byRule.get(match.winner.ruleId)?.entityContextId===contextId?'active':'uncovered';
+        const draft=evaluateBankRuleDecision(input,drafts,policy);
+        return draft.winner&&byRule.get(draft.winner.ruleId)?.entityContextId===contextId?'draft':'uncovered';
+      });
+      const isCovered=covered.length===c.occurrences&&covered.every(state=>state!=='uncovered');
+      const coverageStatus=isCovered?(covered.every(state=>state==='active')?'active':'draft'):covered.some(state=>state!=='uncovered')?'partial':'uncovered';
+      return {...c,isCovered,coverageStatus};
     });
-
-    const coveredContextIds = new Set<string>(
-      activeLinkedRules.map((r) => r.entityContextId).filter(Boolean) as string[],
-    );
-
-    const candidatesWithCoverage = candidates.map((c) => {
-      const contextId = contextByPattern.get(c.canonicalName.toLowerCase());
-      return {
-        ...c,
-        isCovered: contextId ? coveredContextIds.has(contextId) : false,
-      };
-    });
-
     const sorted = candidatesWithCoverage.sort((a, b) => b.occurrences - a.occurrences);
 
     return NextResponse.json({ success: true, candidates: sorted });

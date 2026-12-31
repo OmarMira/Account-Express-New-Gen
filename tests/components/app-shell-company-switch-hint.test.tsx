@@ -21,7 +21,7 @@ let pathname = '/';
 
 const authState = {
   user: { id: 'u1', email: 'owner@example.test', role: 'super_admin' as 'super_admin' | 'user' },
-  activeCompany: { id: 'tenant', legalName: 'LQ & OM LLC' },
+  activeCompany: { id: 'tenant', legalName: 'SP & AR LLC' },
   logout: vi.fn(),
   sidebarOpen: false,
   setSidebarOpen: vi.fn(),
@@ -96,7 +96,7 @@ describe('company badge change affordance', () => {
     expect(screen.getByLabelText('common.languageHint')).toBeInTheDocument();
     expect(screen.getByLabelText('common.themeToggleHint')).toBeInTheDocument();
     expect(screen.getByLabelText('common.userMenu: common.accountMenuHint')).toBeInTheDocument();
-    expect(screen.getByLabelText('LQ & OM LLC: common.viewCompanyStructureDetail')).toBeInTheDocument();
+    expect(screen.getByLabelText('SP & AR LLC: common.viewCompanyStructureDetail')).toBeInTheDocument();
   });
 });
 

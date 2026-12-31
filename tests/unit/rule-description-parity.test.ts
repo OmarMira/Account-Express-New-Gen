@@ -142,11 +142,11 @@ function v2RegexEligible(description: string, pattern: string): boolean {
 // ── Parity matrix ───────────────────────────────────────────────────────
 
 const MATRIX: Array<{ description: string; op: DescriptionOperator; value: string | number; expected: boolean }> = [
-  { description: 'OMAR MIRA', op: 'contains', value: 'omar mira', expected: true },
+  { description: 'ALEX RIVAS', op: 'contains', value: 'alex rivas', expected: true },
   { description: 'Netflix', op: 'equals', value: 'NETFLIX', expected: true },
   { description: 'OMA   R MIRA', op: 'starts_with', value: 'oma r', expected: true },
   { description: 'PAYMENT OMA  R', op: 'ends_with', value: 'oma r', expected: true },
-  { description: '  omar mira  ', op: 'contains', value: 'omar mira', expected: true },
+  { description: '  alex rivas  ', op: 'contains', value: 'alex rivas', expected: true },
   { description: 'OMA  R MIRA', op: 'contains', value: 'OMA R MIRA', expected: true },
   { description: 'anything', op: 'contains', value: '', expected: false },
   { description: 'anything', op: 'equals', value: '', expected: false },
@@ -169,9 +169,9 @@ describe('BRE-008: description normalization parity matrix — Legacy = Preceden
   }
 
   it('probes each engine independently to keep the matrix honest', () => {
-    expect(legacyEligible('OMAR MIRA', 'contains', 'omar mira')).toBe(true);
-    expect(precedenceEligible('OMAR MIRA', 'contains', 'omar mira')).toBe(true);
-    expect(v2Eligible('OMAR MIRA', 'contains', 'omar mira')).toBe(true);
+    expect(legacyEligible('ALEX RIVAS', 'contains', 'alex rivas')).toBe(true);
+    expect(precedenceEligible('ALEX RIVAS', 'contains', 'alex rivas')).toBe(true);
+    expect(v2Eligible('ALEX RIVAS', 'contains', 'alex rivas')).toBe(true);
     expect(legacyEligible('anything', 'contains', '')).toBe(false);
     expect(precedenceEligible('anything', 'contains', '   ')).toBe(false);
     expect(v2Eligible('anything', 'contains', '')).toBe(false);

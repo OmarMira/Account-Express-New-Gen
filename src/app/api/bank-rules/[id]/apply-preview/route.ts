@@ -13,7 +13,7 @@ import { ScopedRuleWriteError } from '@/lib/services/scoped-bank-rule-write';
 // server-side filter the apply re-verifies with. Absent body/period → the
 // legacy unscoped preview, byte-identical (no period argument forwarded).
 export const POST = apiHandler(async (request, context: RouteContext) => {
-  const { companyId } = requireCompanyContext();
+  const { companyId,userId } = requireCompanyContext();
   await requireCompanyRole(companyId, ['company_admin']);
   await requireModuleEntitlement('banking');
   const { id } = await context.params;
@@ -36,7 +36,7 @@ export const POST = apiHandler(async (request, context: RouteContext) => {
   }
 
   try {
-    const result = await reviewedApplyPreview(companyId, id, period);
+    const result = await reviewedApplyPreview(companyId, id, period,userId);
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof ScopedRuleWriteError) {

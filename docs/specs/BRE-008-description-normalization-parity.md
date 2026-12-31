@@ -21,13 +21,13 @@ minúsculas + trim + colapso de espacios antes de comparar.
 ## Evidencia del hallazgo (auditoría read-only, 2026-07-31)
 
 Regla real en `accountexpress` (`BankRule` con `transactionDirection='debit'`,
-`conditions=[{"field":"description","operator":"contains","value":"omar mira"}]`), probada con la
+`conditions=[{"field":"description","operator":"contains","value":"alex rivas"}]`), probada con la
 misma transacción cambiando únicamente el case (`amount=-150` para que la dirección pase en los 3):
 
 | desc | V2 adapter | V2 evaluador SSOT | Legacy | Precedence |
 |---|---|---|---|---|
-| `OMAR MIRA` | `pending` | `match:false` | ELEGIBLE | WINNER |
-| `omar mira` | `matched` | `match:true` | ELEGIBLE | WINNER |
+| `ALEX RIVAS` | `pending` | `match:false` | ELEGIBLE | WINNER |
+| `alex rivas` | `matched` | `match:true` | ELEGIBLE | WINNER |
 
 - **V2 (case-sensitive):** `src/lib/rule-engine/conditions/description.ts:11-21`,
   `evaluateDescriptionContains`, comparación cruda `desc.includes(value)` (línea 18). Sin
@@ -169,7 +169,7 @@ una única fuente evita que la próxima corrección vuelva a asimetrizarse.
 
 ## Impacto en reglas existentes
 
-- La base local de desarrollo (`accountexpress`) tiene 1 regla (`contains`, value `omar mira`);
+- La base local de desarrollo (`accountexpress`) tiene 1 regla (`contains`, value `alex rivas`);
   sin cambios de datos ni de schema, el impacto es de evaluación en runtime.
 - Reglas existentes creadas con Legacy (mayúsculas/espacios no normalizados al guardarse) **ya se
   evaluaban case-insensitive** en producción; V2 pasar a hacer lo mismo restaura paridad, no la rompe.
@@ -260,7 +260,7 @@ usarlas en la decisión de BRE-006. No anticipa esa decisión: no toca evaluador
 ### Divergencias del shadow que desaparecerían con BRE-008
 
 - `V2_NO_MATCH_PRECEDENCE_MATCH` y `V2_PENDING_PRECEDENCE_MATCH` causadas únicamente por case/trim/
-  espacios (p. ej. el probe de la regla real: `OMAR MIRA` → V2 pending vs Precedence WINNER).
+  espacios (p. ej. el probe de la regla real: `ALEX RIVAS` → V2 pending vs Precedence WINNER).
 - Casos `DIFFERENT_WINNER` donde la única diferencia entre dos reglas candidatas era el case de la
   descripción.
 

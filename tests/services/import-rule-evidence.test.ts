@@ -18,7 +18,7 @@ import { createTestCompany, createTestGlAccount, clearDatabase } from '../helper
 
 const ENV_KEYS = ['BANK_RULE_ENGINE', 'RULE_ENGINE_ADAPTER_ENABLED', 'RULE_ENGINE_V2_ENABLED'] as const;
 
-async function setupImport() {
+async function setupImport(postingMode:'post'|'classify_only'='classify_only') {
   const company = await createTestCompany('Rule Feedback Co');
   const cashGl = await createTestGlAccount({
     companyId: company.id,
@@ -58,6 +58,7 @@ async function setupImport() {
       glAccountId: revenueGl.id,
       priority: 10,
       isActive: true,
+      postingMode,
     },
   });
 
@@ -92,7 +93,7 @@ describe('§GAP8-2B — import rule execution feeds statistical memory', () => {
     for (const key of ENV_KEYS) delete process.env[key];
   });
 
-  it('T1+T8: a productive rule match records evidence; uncovered rows record no-match — rule behavior unchanged', async () => {
+  it('T1+T8: a productive rule match records evidence; uncovered rows record no-match — explicit classify-only behavior unchanged', async () => {
     const { company, revenueGl, bankAccount, rule } = await setupImport();
 
     const result = await importCsv(company.id, bankAccount.id, CSV_TWO_ROWS);
@@ -238,4 +239,14 @@ describe('§GAP8-2B — import rule execution feeds statistical memory', () => {
     // Advisory only — never promoted.
     expect(evidenceRows[0]!.confidence).toBe('tentative');
   });
+  it('posting rule match must not produce final evidence until reviewed',async()=>{
+    const {company,bankAccount,rule}=await setupImport('post');
+    const result=await importCsv(company.id,bankAccount.id,CSV_TWO_ROWS);
+    expect(result.transactionCount).toBe(2);expect(result.autoCategorizedCount).toBe(0);
+    expect(result.deferredRuleReviews).toEqual([{ruleId:rule.id,ruleName:rule.name,count:1}]);
+    expect(await db.journalEntry.count({where:{companyId:company.id}})).toBe(0);
+    const evidence=await db.memoryItem.findMany({where:{companyId:company.id,type:RULE_EVIDENCE_TYPE}});
+    expect(evidence.map(e=>JSON.parse(e.content).kind)).toEqual(['RULE_NOT_MATCHED']);
+  });
+
 });

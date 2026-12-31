@@ -6,12 +6,11 @@ not proof of API access. No API key is interchangeable between providers.
 
 ## Quick path
 
-1. Choose OpenRouter, DeepSeek, Anthropic, OpenAI or Google.
-2. Enter that provider's API key. Switching providers clears the previous key.
-3. Use the recommended model or enter another model your account can access.
-4. Select **Verify connection**. A usable generated response is required.
-5. Select **Save and activate**. An unchanged successful verification is reused;
-   editing the key, provider or model invalidates it.
+1. Choose OpenRouter, DeepSeek, Anthropic, OpenAI or Google, or **Account Express AI (E5 local)** if available in the installation.
+2. For an external provider, enter its own API key. Switching providers clears the previous key. Local E5 needs no API key.
+3. For an external provider, select a model your account can access. Local E5 uses the installed experimental model.
+4. Select **Verify connection**. The external provider must produce a usable response; the local option checks its installed model without an external provider quota.
+5. Select **Save and activate**. Verify again after changing the provider, key or model. The active provider/model appears in the assistant header.
 
 A stored masked key can be verified for the same provider without exposing it to
 the browser. It cannot be reused to switch providers. Loading settings preserves
@@ -32,6 +31,7 @@ this safeguard does not make external AI processing local.
 | Anthropic | `claude-sonnet-4-6` | OpenAI compatibility for chat; existing native Messages path for import |
 | OpenAI | `gpt-5.4-mini` | Chat Completions with modern completion-token field |
 | Google | `gemini-3.6-flash` | OpenAI compatibility, minimal reasoning effort |
+| E5 local (experimental, when enabled and available) | Installed local model | No external API key or provider quota; existing system services and permissions; not all natural-language queries are guaranteed. |
 
 Defaults follow documentation checked during this change, not a guarantee that a
 model will remain available forever. The model field is editable for this reason.
@@ -69,6 +69,4 @@ correct non-2xx HTTP status on a failed request.
 
 ## Verification limits
 
-Automated checks mock provider responses and persistence. A later live test must
-use an authorized account with the right key, model access and quota. No test of
-real keys or paid provider requests is implied by the offline suite.
+Automated checks mock external provider responses and persistence. A later live test must use an authorized account with the right key, model access and quota. No test of paid provider requests is implied by the offline suite. The local option is an experimental development feature: it requires an available local model, and verification is not a guarantee of perfect interpretation or general installation compatibility. Bank-rule reanalysis and pre-posting safeguards are deterministic and do not require a model.

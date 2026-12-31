@@ -157,10 +157,10 @@ describe('source-bank scope is an opaque constraint, not normalized text', () =>
     expect(transactionMatchesRule(tx, { ...rule, conditions } as any)).toBe(false);
   });
 
-  it('retains legacy Apply All column behavior for rules without the new scope', async () => {
+  it('refuses contradictory legacy and complete conditions rather than broadening an unscoped rule', async () => {
     flags.adapter = false;
     const old = { ...rule, conditions: [{ field: 'description', operator: 'equals', value: 'Unrelated' }] };
-    expect((await resolveApplyAllRule(tx, [old], 'company-1', legacyCtx)).matchedRuleId).toBe('rule-1');
+    await expect(resolveApplyAllRule(tx, [old], 'company-1', legacyCtx)).rejects.toMatchObject({code:'RULE_DEFINITION_REVIEW_REQUIRED'});
   });
 
   it('supports exact canonical account constraints and denies other/missing accounts', () => {
@@ -379,18 +379,17 @@ describe('import reports active rule conflicts instead of picking a winner', () 
     expect(importReads.ruleAudit).not.toHaveBeenCalled();
   });
 
-  it('applies a single active matching rule exactly as today and reports no conflicts', async () => {
+  it('defers the single active matching rule until reviewed and reports no conflicts', async () => {
     setRules([activeRule()]);
 
     const result = await runImport();
 
-    expect(result).toMatchObject({ transactionCount: 1, autoCategorizedCount: 1 });
+    expect(result).toMatchObject({ transactionCount: 1, autoCategorizedCount: 0, deferredRuleReviews:[{ruleId:'r1',ruleName:'Payment',count:1}] });
     expect(result).not.toHaveProperty('conflicts');
-    expect(rows[0]).toMatchObject({ glAccountId: 'gl-1', matchedRuleId: 'r1' });
-    expect(importReads.evidence).toHaveBeenCalledOnce();
-    expect(importReads.ruleAudit).toHaveBeenCalledExactlyOnceWith({
-      data: [expect.objectContaining({ transactionId: 'tx-1', companyId: 'c1', result: 'MATCHED', winnerRuleId: 'r1', candidateCount: 1 })],
-    });
+    expect(rows[0]).toMatchObject({ glAccountId: null, matchedRuleId: null });
+    expect(importReads.evidence).not.toHaveBeenCalled();
+    expect(importReads.ruleAudit).not.toHaveBeenCalled();
+    expect(importReads.journal).not.toHaveBeenCalled();
   });
 
   it('never treats a matching inactive rule as a conflict', async () => {
@@ -401,14 +400,13 @@ describe('import reports active rule conflicts instead of picking a winner', () 
 
     const result = await runImport();
 
-    expect(result).toMatchObject({ transactionCount: 1, autoCategorizedCount: 1 });
+    expect(result).toMatchObject({ transactionCount: 1, autoCategorizedCount: 0, deferredRuleReviews:[{ruleId:'r1',ruleName:'Payment',count:1}] });
     expect(result).not.toHaveProperty('conflicts');
-    expect(rows[0]).toMatchObject({ glAccountId: 'gl-1', matchedRuleId: 'r1' });
+    expect(rows[0]).toMatchObject({ glAccountId: null, matchedRuleId: null });
     expect(importReads.rules).toHaveBeenCalledWith(expect.objectContaining({
       where: { companyId: 'c1', isActive: true },
     }));
-    expect(importReads.ruleAudit).toHaveBeenCalledExactlyOnceWith({
-      data: [expect.objectContaining({ transactionId: 'tx-1', companyId: 'c1', result: 'MATCHED', winnerRuleId: 'r1', candidateCount: 1 })],
-    });
+    expect(importReads.ruleAudit).not.toHaveBeenCalled();
+    expect(importReads.journal).not.toHaveBeenCalled();
   });
 });

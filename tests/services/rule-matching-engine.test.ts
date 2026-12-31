@@ -863,25 +863,20 @@ describe('Apply All reports rule conflicts instead of picking a winner', () => {
     expect(mockJournalService.createFromBankTransaction).not.toHaveBeenCalled();
   });
 
-  // BR-01: the read-only simulator's contract is to report what the legacy
-  // engine decides for each movement, so it keeps the concrete winner the
-  // conflict refusal above denies to the write path.
-  it('keeps the legacy winner in the read-only simulator when two active rules match', async () => {
+  // The preview must report the same conflict as the write path.
+  it('reports overlapping active rules without picking a winner in the read-only simulator', async () => {
     const gasRule = applyAllRule({ id: 'rule-a', name: 'Gas Rule', priority: 1, conditionValue: 'gas' });
     const stationRule = applyAllRule({ id: 'rule-b', name: 'Station Rule', priority: 2, conditionValue: 'station' });
     setupMatch([gasRule, stationRule], [movement()]);
 
     const simulation = await simulateApply('c1', { limit: 200 });
 
-    expect(simulation.matchResult.conflicts).toBeUndefined();
-    expect(simulation.matchResult.matchedRules).toHaveLength(1);
-    expect(simulation.matchResult.matchedRules[0].rule.id).toBe('rule-a');
-    expect(simulation.matchResult.matchedRules[0].txIds).toEqual(['tx-1']);
-    expect(simulation.matchResult.transactions).toEqual([
-      { id: 'tx-1', amount: -45.5, description: 'GAS STATION PAYMENT' },
-    ]);
-    expect(simulation.matchResult.totalCount).toBe(1);
-    expect(simulation.matchResult.totalAmount).toBe(-45.5);
+    expect(simulation.matchResult.conflicts).toHaveLength(1);
+    expect(simulation.matchResult.conflicts?.[0].rules.map(rule=>rule.id).sort()).toEqual(['rule-a','rule-b']);
+    expect(simulation.matchResult.matchedRules).toHaveLength(0);
+    expect(simulation.matchResult.transactions).toEqual([]);
+    expect(simulation.matchResult.totalCount).toBe(0);
+    expect(simulation.matchResult.totalAmount).toBe(0);
     expect(simulation.readOnly).toBe(true);
     expect(simulation.recordCreated).toBe(false);
   });

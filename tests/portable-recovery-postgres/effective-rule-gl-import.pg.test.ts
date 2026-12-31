@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '@/lib/db';
+import { randomUUID } from 'node:crypto';
+import { executeApplyAllUseCase } from '@/lib/services/apply-all-use-case';
+import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assistant-conversation-memory';
 import { ImportService } from '@/lib/services/import.service';
 import { JournalEntryService } from '@/lib/services/journal-entry.service';
 import { FINAL_DECISION_SOURCE_ACTION } from '@/lib/final-decision-trace';
@@ -41,7 +44,7 @@ describe('Effective GL resolution on real statement import (V2 any bifurcated â€
       process.env.RULE_ENGINE_V2_ENABLED = mode === 'v2' ? 'true' : 'false';
       process.env.RULE_ENGINE_ADAPTER_ENABLED = mode === 'precedence' ? 'true' : 'false';
 
-      const user = await createTestUser(`v2-gl-${mode}@example.com`);
+      const user = await createTestUser(`v2-gl-${mode}-${randomUUID()}@example.com`);
       const company = await createTestCompany(`V2 GL Co ${mode}`);
       await createTestCompanyMember(user.id, company.id);
 
@@ -55,17 +58,18 @@ describe('Effective GL resolution on real statement import (V2 any bifurcated â€
       const glDebitA = await createTestGlAccount({
         companyId: company.id,
         code: '6050',
-        name: 'Vendor Expense A',
+        name: 'Bank Fees',
         accountType: 'expense',
         normalBalance: 'debit',
       });
       const glCreditB = await createTestGlAccount({
         companyId: company.id,
         code: '4050',
-        name: 'Refund / Income B',
+        name: 'Service Revenue',
         accountType: 'revenue',
         normalBalance: 'credit',
       });
+      await createTestGlAccount({companyId:company.id,code:'1020',name:'Accounts Receivable',accountType:'asset',normalBalance:'debit'});
       const bankAccount = await createTestBankAccount(company.id, glBank.id, `Main Bank ${mode}`);
 
       // Historical statement + transaction + posted journal entry must remain untouched
@@ -127,7 +131,21 @@ describe('Effective GL resolution on real statement import (V2 any bifurcated â€
       });
 
       expect(importResult.transactionCount).toBe(2);
-      expect(importResult.autoCategorizedCount).toBe(2);
+      expect(importResult.autoCategorizedCount).toBe(0);
+      expect(importResult.deferredRuleReviews).toEqual([{ruleId:rule.id,ruleName:rule.name,count:2}]);
+      const pending=await db.bankTransaction.findMany({where:{statementId:importResult.statementId}});
+      expect(pending.every(t=>!t.matchedRuleId&&!t.glAccountId&&!t.journalEntryId)).toBe(true);
+      expect(await db.journalEntry.count({where:{companyId:company.id}})).toBe(1);
+      for(const movement of pending){
+        const key=await bankClarificationKey(company.id,user.id,bankAccount.id,[movement.id]);if(!key)throw Error('Missing exact confirmation key');
+        await saveBankClarifications(company.id,key,[{question:'What is the purpose?',answer:Number(movement.amount)<0?'bank fee':'service income'}]);
+      }
+      const opts={requirePostingReview:true,userId:user.id};
+      const preview=await executeApplyAllUseCase(company.id,opts);
+      expect(preview.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
+      expect(preview.postingReview?.rows.map(r=>[r.direction,r.account?.code]).sort()).toEqual([['credit','4050'],['debit','6050']]);
+      const applied=await executeApplyAllUseCase(company.id,{...opts,confirmed:true,reviewSnapshot:preview.postingReview!.snapshot});
+      expect(applied.applyResult.appliedCount).toBe(2);
 
       const importedTxs = await db.bankTransaction.findMany({
         where: { statementId: importResult.statementId },

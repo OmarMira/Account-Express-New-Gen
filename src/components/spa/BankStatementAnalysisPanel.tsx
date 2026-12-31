@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AccountSelector, type GlAccountOption } from '@/components/spa/journal/AccountSelector';
 import { EntityAccountGuidance } from '@/components/learning/EntityAccountGuidance';
 import type { AccountGuidance, GuidanceAccount } from '@/lib/services/entity-account-guidance';
+import { transactionIntentSchema, type TransactionIntent } from '@/lib/constants/transaction-intent';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import AiConfigTab from './settings/AiConfigTab';
@@ -216,7 +217,7 @@ function EntityRelationship({ companyId, name, rows, confirmedIdentity, remember
       <span className="min-w-0 truncate" title={existing || undefined}>{relationshipSummary || label('relationshipTitle')}</span>
       <span aria-hidden="true" className="ml-0.5 inline-flex shrink-0 group-open:rotate-180 motion-safe:transition-transform">⌄</span>
     </summary>
-    <div className="mt-2 w-full space-y-3 rounded-md border bg-card p-3 text-card-foreground sm:w-96" data-testid="entity-identification">
+    <div className="mt-2 w-full space-y-3 rounded-md border bg-card p-3 text-card-foreground sm:w-96" data-context-help="rules.relation" data-testid="entity-identification">
       {step === 'kind' && <>
         <p className="font-medium">{t('bankRules.statementAnalysis.identityKindQuestion', { name })}</p>
         <div className="flex flex-wrap gap-2">
@@ -378,12 +379,14 @@ export type StatementRuleSuggestion = {
   bankAccountId: string;
   bankAccount: string;
   exampleCount: number;
+  sourceMovementIds?:string[];
   direction: 'debit' | 'credit';
   account: GlAccountOption;
   conditionType: 'starts_with' | 'equals' | 'recurring_rent' | 'reviewed_variants';
   conditionValue: string;
   requiredDescription?: string;
   requiredDescriptionOperator?: 'ends_with';
+  intent?: TransactionIntent;
 };
 
 function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: string, role: string, account: GlAccountOption, language: string): StatementRuleSuggestion | null {
@@ -395,14 +398,14 @@ function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: s
     if (rows.every(row => matchesRecurringRentCondition(row.description, value, row.amount))) return {
       companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
       bankAccountId: first.bankAccountId, bankAccount: first.bankAccount,
-      exampleCount: rows.length, direction: first.amount < 0 ? 'debit' : 'credit',
+      exampleCount: rows.length, sourceMovementIds:rows.map(row=>row.id), direction: first.amount < 0 ? 'debit' : 'credit',
       conditionType: 'recurring_rent', conditionValue: value,
     };
   }
   const variants = inspectBankMovementVariants(rows);
   if (variants && rows.every(row => matchesReviewedVariants(row.description, variants.value, row.amount))) return {
     companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
-    bankAccountId: first.bankAccountId, bankAccount: first.bankAccount, exampleCount: rows.length,
+    bankAccountId: first.bankAccountId, bankAccount: first.bankAccount, exampleCount: rows.length, sourceMovementIds:rows.map(row=>row.id),
     direction: first.amount < 0 ? 'debit' : 'credit', conditionType: 'reviewed_variants', conditionValue: variants.value,
   };
   const raw = first.description.trim();
@@ -440,7 +443,7 @@ function selectedRuleSuggestion(rows: Result[], companyId: string, entityName: s
   return {
     companyId, name: contextualRuleName(entityName, rows, account, language), role, account,
     bankAccountId: first.bankAccountId, bankAccount: first.bankAccount,
-    exampleCount: rows.length, direction: first.amount < 0 ? 'debit' : 'credit',
+    exampleCount: rows.length, sourceMovementIds:rows.map(row=>row.id), direction: first.amount < 0 ? 'debit' : 'credit',
     conditionType: prefix ? 'starts_with' : 'equals', conditionValue: value,
     ...(edi ? { requiredDescription: edi.suffix, requiredDescriptionOperator: 'ends_with' as const }
       : ach ? { requiredDescription: ach[2] } : named ? { requiredDescription: named.suffix, ...(!mixedNamedSuffix ? { requiredDescriptionOperator: 'ends_with' as const } : {}) } : referenceSuffix ? { requiredDescription: referenceSuffix, requiredDescriptionOperator: 'ends_with' as const } : {}),
@@ -501,7 +504,7 @@ function contextualProposedSubaccountName(base: string | undefined, entity: stri
   return parts.join(' · ');
 }
 
-function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, onAccountChanged, isAccountAssigned, onResult }: { companyId: string; rows: Result[]; role: string; accounts: GlAccountOption[]; onCreated: (account: GuidanceAccount) => void; onAccountChanged: (id: string, account: GuidanceAccount | null) => void; isAccountAssigned: (id: string) => boolean; bulk: { count: number; code: string; apply: () => void } | null; onResult: (id: string | null, alternatives?: string[], chosen?: boolean) => void }) {
+function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, onAccountChanged, isAccountAssigned, onResult }: { companyId: string; rows: Result[]; role: string; accounts: GlAccountOption[]; onCreated: (account: GuidanceAccount, intent?: TransactionIntent) => void; onAccountChanged: (id: string, account: GuidanceAccount | null) => void; isAccountAssigned: (id: string) => boolean; bulk: { count: number; code: string; apply: () => void } | null; onResult: (id: string | null, alternatives?: string[], chosen?: boolean, intent?: TransactionIntent) => void }) {
   const { t, language } = useLanguageStore();
   const label = (key: string) => t('bankRules.statementAnalysis.' + key);
   const [question, setQuestion] = useState('');
@@ -599,7 +602,8 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
       setQuestion(typeof data.question === 'string' ? data.question : '');
       const id = typeof data.accountId === 'string' && !data.question ? data.accountId : null;
       const candidates = Array.isArray(data.candidateIds) ? data.candidateIds.filter((key: unknown): key is string => typeof key === 'string') : undefined;
-      onResult(id, candidates);
+      const parsedIntent = transactionIntentSchema.safeParse(data.accountGuidance?.intent);
+      onResult(id, candidates, false, id && data.accountGuidance?.account?.id === id && data.accountGuidance?.needsClarification === false && parsedIntent.success ? parsedIntent.data : undefined);
       if (id) {
         setGuidance(data.accountGuidance as AccountGuidance | undefined);
         setSelectedCode(accounts.find(account => account.id === id)?.code ?? '');
@@ -647,7 +651,7 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
       {!busy && (question || message) && <Button type="button" variant="ghost" size="sm" onClick={startOver}>{label('accountStartOver')}</Button>}
       {message && <p role="status">{label(message === 'accountPreviewMissing' && !proposal ? 'accountPreviewNoParent' : message)}{message === 'relationshipUnavailable' && <> <ConfigureAiLink /></>}</p>}
       {proposal && <p className="text-sm">{t('bankRules.statementAnalysis.accountSubaccountProposal', { name: proposal.name, parent: proposal.parent.name, code: proposal.parent.code })}</p>}
-      {associatedName && selectedEntityName && (guidance?.account || proposal || selectedCode) && <p className="text-sm" data-testid="account-participant-context">
+      {associatedName && selectedEntityName && (guidance?.account || proposal || selectedCode) && <p className="text-sm" data-context-help="rules.suggestAccount" data-testid="account-participant-context">
         {language === 'es' ? 'Entidad' : 'Entity'}: <strong>{selectedEntityName}</strong> · {t('bankRules.statementAnalysis.participantKind.indn')}: <strong>{associatedName}</strong>
       </p>}
       {(guidance?.account || proposal || selectedCode) && <EntityAccountGuidance companyId={companyId} guidance={guidance}
@@ -663,11 +667,11 @@ function PreviewAccountHelp({ companyId, rows, role, accounts, bulk, onCreated, 
           if (guidance?.account?.id === id) setGuidance(previous => previous ? { ...previous, account } : previous);
           if (!account && accounts.find(item => item.id === id)?.code === selectedCode) setSelectedCode('');
           onAccountChanged(id, account);
-        }} isAccountAssigned={isAccountAssigned} onCreated={account => { setCreatedSubaccount(account); setProposal(null); onCreated(account); }}
+        }} isAccountAssigned={isAccountAssigned} onCreated={account => { setCreatedSubaccount(account); setProposal(null); onCreated(account, guidance?.account?.id === account.parentId && guidance?.needsClarification === false ? guidance.intent ?? undefined : undefined); }}
         onSelect={code => {
           setSelectedCode(code);
           const existing = accounts.find(account => account.code === code);
-          if (existing) { setProposal(null); onResult(existing.id, undefined, true); }
+          if (existing) { setProposal(null); onResult(existing.id, undefined, true, guidance?.account?.id === existing.id && guidance?.needsClarification === false ? guidance.intent ?? undefined : undefined); }
         }} />}
       {createdSubaccount && <p role="status">{t('bankRules.statementAnalysis.subaccountCreated', { code: createdSubaccount.code, name: createdSubaccount.name })}</p>}
       {bulk && <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
@@ -699,6 +703,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
   const [roles, setRoles] = useState<Record<string, string>>({});
   const [rulePatternWarning, setRulePatternWarning] = useState<string | null>(null);
   const [guided, setGuided] = useState<Record<string, string | null>>({});
+  const [guidedIntents, setGuidedIntents] = useState<Record<string, { accountId: string; intent: TransactionIntent }>>({});
   const [guidanceOptions, setGuidanceOptions] = useState<Record<string, string[]>>({});
   const clearLocalAssignments = (rows: Result[]) => {
     const clear = <T,>(previous: Record<string, T>) => {
@@ -837,6 +842,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           setChoices({});
           setRoles({});
           setGuided({});
+          setGuidedIntents({});
           setGuidanceOptions({});
           setAssigned({});
           setRulePatternWarning(null);
@@ -956,9 +962,12 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
           const destination = first && accounts.find(account => account.id === assigned[first.id]);
           const ready = Boolean(entity && destination && first?.amount && examples.length >= 1 &&
             examples.length === checkedCount && examples.every(row => sameScope(row) && assigned[row.id] === destination?.id));
-          const draft = ready && destination
+          const suggestedDraft = ready && destination
             ? selectedRuleSuggestion(examples, companyId, groupName, selectedRole, destination, language)
             : null;
+          const firstIntent = first && guidedIntents[first.id]?.intent;
+          const confirmedIntent = firstIntent && examples.every(row => guidedIntents[row.id]?.accountId === destination?.id && guidedIntents[row.id]?.intent === firstIntent) ? firstIntent : undefined;
+          const draft = suggestedDraft && confirmedIntent ? { ...suggestedDraft, intent: confirmedIntent } : suggestedDraft;
           const relationshipControl = entity && <EntityRelationship key={JSON.stringify([companyId, entity, remembered, rows.filter(row => row.state !== 'ignored' && Number.isFinite(row.amount)).map(row => row.id).sort()])} companyId={companyId} name={groupName} rows={rows} confirmedIdentity={rows[0]?.entity?.confirmedIdentity} remembered={remembered} activeRelationship={selectedRole} onConfirm={role => {
               setRoles(previous => ({ ...previous, [entity]: role }));
               const scoped = (data: Record<string, string | null>) => {
@@ -966,6 +975,7 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
               };
               setChoices(scoped);
               setGuided(scoped);
+              setGuidedIntents(previous => { const next = { ...previous }; rows.forEach(row => delete next[row.id]); return next; });
               setGuidanceOptions(previous => {
                 const next = { ...previous }; rows.forEach(row => delete next[row.id]); return next;
               });
@@ -1017,16 +1027,18 @@ export function BankStatementAnalysisPanel({ companyId, accounts: baseAccounts, 
                 setGuidanceOptions(previous => Object.fromEntries(Object.entries(previous).map(([key, value]) => [key, value.filter(option => option !== id)])));
               }
               onAccountChanged?.(id, account);
-            }} onCreated={account => {
+            }} onCreated={(account, intent) => {
               setCreatedAccounts(previous => [...previous.filter(item => item.id !== account.id), account]);
               onAccountChanged?.(account.id, account);
               clearLocalAssignments(checked);
+              setGuidedIntents(previous => { const next = { ...previous }; checked.forEach(row => { if (intent) next[row.id] = { accountId: account.id, intent }; else delete next[row.id]; }); return next; });
               setGuided(previous => {
                 const next = { ...previous }; checked.forEach(row => { next[row.id] = account.id; }); return next;
               });
-            }} onResult={(id, alternatives, chosen) => {
+            }} onResult={(id, alternatives, chosen, intent) => {
               if (chosen) clearLocalAssignments(checked);
               const accountId = id && accounts.some(account => account.id === id) ? id : null;
+              setGuidedIntents(previous => { const next = { ...previous }; checked.forEach(row => { if (accountId && intent) next[row.id] = { accountId, intent }; else delete next[row.id]; }); return next; });
               if (alternatives) setGuidanceOptions(previous => {
                 const next = { ...previous };
                 checked.forEach(row => { next[row.id] = alternatives; });

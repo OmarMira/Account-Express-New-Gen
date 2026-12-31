@@ -149,7 +149,7 @@ describe('Security Layer - Unit & Integration Tests', () => {
     });
 
     it('debe permitir texto y caracteres financieros de Bank of America legítimos', () => {
-      expect(sanitizeInput('Zelle payment from RODRIGO OCHOA for "MANUEL FABRO RENTA MARZO"')).toBe('Zelle payment from RODRIGO OCHOA for "MANUEL FABRO RENTA MARZO"');
+      expect(sanitizeInput('Zelle payment from JAVIER SOTO for "ANDRES VIDAL RENTA MARZO"')).toBe('Zelle payment from JAVIER SOTO for "ANDRES VIDAL RENTA MARZO"');
       expect(sanitizeInput('SETOYOTA FIN/EZP DES:AUTO FINAN')).toBe('SETOYOTA FIN/EZP DES:AUTO FINAN');
       expect(sanitizeInput("O'Brien Consulting")).toBe("O'Brien Consulting");
       expect(sanitizeInput('Conf# 12345')).toBe('Conf# 12345');

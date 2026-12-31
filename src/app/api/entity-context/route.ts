@@ -8,8 +8,7 @@ import {
   bulkRemoveEntityContexts,
 } from '@/lib/services/entity-context-crud-service';
 import { logger } from '@/lib/logger';
-import { db } from '@/lib/db';
-import { confirmedBankRelationshipType } from '@/lib/services/assistant-conversation-memory';
+import { listRememberedRelationships } from '@/lib/services/company-structure-reader';
 
 // ─── GET /api/entity-context ──────────────────────────────────────────
 // Paginated list of entity contexts scoped to the user's company
@@ -46,20 +45,8 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
     const rememberedLimitParam = Number(searchParams.get('rememberedLimit') || '100');
     const rememberedPage = Number.isSafeInteger(rememberedPageParam) && rememberedPageParam > 0 ? rememberedPageParam : 1;
     const rememberedLimit = Number.isSafeInteger(rememberedLimitParam) && rememberedLimitParam > 0 ? Math.min(1000, rememberedLimitParam) : 100;
-    const memories = await db.systemMemory.findMany({
-      where: { companyId, type: confirmedBankRelationshipType,
-        ...(search ? { title: { contains: search, mode: 'insensitive' as const } } : {}) },
-      select: { id: true, title: true, content: true },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], skip: (rememberedPage - 1) * rememberedLimit, take: rememberedLimit + 1,
-    });
-    const remembered = memories.slice(0, rememberedLimit).flatMap(memory => {
-      const prefix = memory.title + ': ';
-      if (!memory.content.startsWith(prefix)) return [];
-      const relationship = memory.content.slice(prefix.length).trim();
-      return relationship && relationship.length <= 400 && !relationship.includes('\n')
-        ? [{ id: memory.id, name: memory.title, relationship }] : [];
-    });
-    return NextResponse.json({ ...result, remembered, rememberedHasMore: memories.length > rememberedLimit });
+    const { remembered, rememberedHasMore } = await listRememberedRelationships(companyId, rememberedPage, rememberedLimit, search);
+    return NextResponse.json({ ...result, remembered, rememberedHasMore });
   } catch (error) {
     logger.error('[GET ENTITY CONTEXTS ERROR]', { error: String(error) });
     return NextResponse.json({ error: 'Failed to load entities' }, { status: 500 });

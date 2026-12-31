@@ -57,14 +57,14 @@ const MOVEMENTS = [
   {
     id: 'm1',
     statementId: 's1',
-    description: 'Zelle payment to laura quijano',
+    description: 'Zelle payment to sonia prado',
     amount: -50,
     date: new Date('2026-01-02T00:00:00.000Z'),
   },
   {
     id: 'm2',
     statementId: 's1',
-    description: 'ZELLE PAYMENT TO LAURA QUIJANO',
+    description: 'ZELLE PAYMENT TO SONIA PRADO',
     amount: -80,
     date: new Date('2026-01-03T00:00:00.000Z'),
   },
@@ -77,15 +77,15 @@ const MOVEMENTS = [
   },
 ];
 
-/** The rule from the report: "Contiene 'laura quijano' (Débito)", Inactivo. */
+/** The rule from the report: "Contiene 'sonia prado' (Débito)", Inactivo. */
 function lauraRule(overrides: Record<string, unknown> = {}) {
   return {
     id: 'rule-laura',
     companyId: 'c1',
-    name: "3010 / Owner's Equity - Laura Quijano",
+    name: "3010 / Owner's Equity - Sonia Prado",
     conditionType: 'contains',
-    conditionValue: 'laura quijano',
-    conditions: [{ field: 'description', operator: 'contains', value: 'laura quijano' }],
+    conditionValue: 'sonia prado',
+    conditions: [{ field: 'description', operator: 'contains', value: 'sonia prado' }],
     transactionDirection: 'debit',
     glAccountId: 'gl-3010-03',
     priority: 10,
@@ -209,7 +209,7 @@ describe('GET /api/bank-rules — Auto-coincidencias count (S2)', () => {
     const { body } = await listRules();
     const preview = await previewRuleDraft('c1', {
       conditionType: 'contains',
-      conditionValue: 'laura quijano',
+      conditionValue: 'sonia prado',
       transactionDirection: 'debit',
     });
 
@@ -360,7 +360,7 @@ describe('POST /api/bank-rules — Auto-coincidencias count (S2)', () => {
     reads.ruleCreate.mockResolvedValue(createdRule());
 
     const { response, body } = await createRule(
-      newRuleBody([{ field: 'description', operator: 'contains', value: 'laura quijano' }]),
+      newRuleBody([{ field: 'description', operator: 'contains', value: 'sonia prado' }]),
     );
 
     expect(response.status).toBe(201);
@@ -391,7 +391,7 @@ describe('POST /api/bank-rules — Auto-coincidencias count (S2)', () => {
     const { response, body } = await createRule({
       transactionDirection: 'debit',
       glAccountId: 'gl-3010-03',
-      conditions: [{ field: 'description', operator: 'contains', value: 'laura quijano' }],
+      conditions: [{ field: 'description', operator: 'contains', value: 'sonia prado' }],
     });
 
     expect(response.status).toBe(400);
@@ -405,14 +405,14 @@ describe('countRuleAutoMatches — the shared notion behind the column', () => {
     const counts = await countRuleAutoMatches('c1', [
       {
         id: 'rule-debit',
-        conditions: [{ field: 'description', operator: 'contains', value: 'laura quijano' }],
+        conditions: [{ field: 'description', operator: 'contains', value: 'sonia prado' }],
         transactionDirection: 'debit',
         priority: 10,
         isActive: true,
       },
       {
         id: 'rule-credit',
-        conditions: [{ field: 'description', operator: 'contains', value: 'laura quijano' }],
+        conditions: [{ field: 'description', operator: 'contains', value: 'sonia prado' }],
         transactionDirection: 'credit',
         priority: 10,
         isActive: true,

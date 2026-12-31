@@ -37,14 +37,14 @@ describe('Entity Classification Flow — Integration', () => {
     it('debe guardar entidad SOCIO en DB y poder recuperarla como known pattern', async () => {
       await classifyEntity({
         companyId,
-        pattern: 'laura quijano',
+        pattern: 'sonia prado',
         role: 'SOCIO',
         roles: ['SOCIO'],
         source: 'user',
       });
 
       const socioContext = await db.entityContext.findFirst({
-        where: { companyId, pattern: 'laura quijano' },
+        where: { companyId, pattern: 'sonia prado' },
       });
 
       expect(socioContext).not.toBeNull();
@@ -52,7 +52,7 @@ describe('Entity Classification Flow — Integration', () => {
       expect(socioContext!.roles).toContain('SOCIO');
 
       const known = await getKnownSocioPatterns(companyId);
-      expect(known).toContain('laura quijano');
+      expect(known).toContain('sonia prado');
     });
 
     it('debe guardar entidad CLIENTE con roles array JSON', async () => {
@@ -81,7 +81,7 @@ describe('Entity Classification Flow — Integration', () => {
 
       await classifyEntity({
         companyId,
-        pattern: 'omar mira',
+        pattern: 'alex rivas',
         role: 'SOCIO',
         roles: ['SOCIO'],
         glAccountCode: '3010',
@@ -89,7 +89,7 @@ describe('Entity Classification Flow — Integration', () => {
       });
 
       const ctx = await db.entityContext.findFirst({
-        where: { companyId, pattern: 'omar mira' },
+        where: { companyId, pattern: 'alex rivas' },
       });
 
       expect(ctx).not.toBeNull();
@@ -103,18 +103,18 @@ describe('Entity Classification Flow — Integration', () => {
       await createTestBankTransaction(companyId, statementId, {
         date: '2025-03-15',
         amount: -150.0,
-        description: 'Zelle payment to LAURA QUIJANO',
+        description: 'Zelle payment to SONIA PRADO',
       });
       await createTestBankTransaction(companyId, statementId, {
         date: '2025-03-16',
         amount: -250.0,
-        description: 'Zelle payment to LAURA QUIJANO',
+        description: 'Zelle payment to SONIA PRADO',
       });
 
       const candidates = await getEntityCandidates(companyId);
       expect(candidates.length).toBeGreaterThan(0);
       const laura = candidates.find((c) =>
-        c.canonicalName.toLowerCase().includes('laura quijano'),
+        c.canonicalName.toLowerCase().includes('sonia prado'),
       );
       expect(laura).toBeDefined();
       expect(laura!.occurrences).toBe(2);
@@ -124,19 +124,19 @@ describe('Entity Classification Flow — Integration', () => {
       await createTestBankTransaction(companyId, statementId, {
         date: '2025-03-15',
         amount: -150.0,
-        description: 'Zelle payment to LAURA QUIJANO',
+        description: 'Zelle payment to SONIA PRADO',
       });
 
       await classifyEntity({
         companyId,
-        pattern: 'laura quijano',
+        pattern: 'sonia prado',
         role: 'SOCIO',
         source: 'user',
       });
 
       const candidates = await getEntityCandidates(companyId);
       const laura = candidates.find((c) =>
-        c.canonicalName.toLowerCase().includes('laura quijano'),
+        c.canonicalName.toLowerCase().includes('sonia prado'),
       );
       expect(laura).toBeUndefined();
     });
@@ -185,10 +185,10 @@ describe('Entity Classification Flow — Integration', () => {
   describe('entityFirstCheck()', () => {
     it('debe detectar conflicto merchant+SOCIO y sugerir skip', () => {
       const tx = {
-        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:LAURA QUIJANO CO ID:9876',
+        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:SONIA PRADO CO ID:9876',
         amount: -500,
       };
-      const knownSocioPatterns = ['laura quijano'];
+      const knownSocioPatterns = ['sonia prado'];
 
       const result = entityFirstCheck(tx, knownSocioPatterns, true);
       expect(result.skipSocioRules).toBe(true);
@@ -197,10 +197,10 @@ describe('Entity Classification Flow — Integration', () => {
 
     it('NO debe skippear si no hay merchant en P1', () => {
       const tx = {
-        description: 'Zelle payment to LAURA QUIJANO',
+        description: 'Zelle payment to SONIA PRADO',
         amount: -500,
       };
-      const knownSocioPatterns = ['laura quijano'];
+      const knownSocioPatterns = ['sonia prado'];
 
       const result = entityFirstCheck(tx, knownSocioPatterns, true);
       expect(result.skipSocioRules).toBe(false);
@@ -208,16 +208,16 @@ describe('Entity Classification Flow — Integration', () => {
 
     it('NO debe skippear si entityFirstMode=false (legacy)', () => {
       const tx = {
-        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:LAURA QUIJANO CO ID:9876',
+        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:SONIA PRADO CO ID:9876',
         amount: -500,
       };
-      const result = entityFirstCheck(tx, ['laura quijano'], false);
+      const result = entityFirstCheck(tx, ['sonia prado'], false);
       expect(result.skipSocioRules).toBe(false);
     });
 
     it('NO debe skippear si conocidoSOCIO est vacío', () => {
       const tx = {
-        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:LAURA QUIJANO CO ID:9876',
+        description: 'AMERICAN EXPRESS DES:ACH PMT ID:123 INDN:SONIA PRADO CO ID:9876',
         amount: -500,
       };
       const result = entityFirstCheck(tx, [], true);
@@ -228,19 +228,19 @@ describe('Entity Classification Flow — Integration', () => {
   describe('detectConflictSync()', () => {
     it('debe detectar merchant + SOCIO en INDN', () => {
       const result = detectConflictSync(
-        'KMF DES:KMFUSA.com ID:9876543210 INDN:OMAR MIRA CO ID:1234',
-        ['omar mira'],
+        'KMF DES:KMFUSA.com ID:9876543210 INDN:ALEX RIVAS CO ID:1234',
+        ['alex rivas'],
       );
       expect(result.hasMerchant).toBe(true);
       expect(result.hasSocioInIndn).toBe(true);
       expect(result.merchantName).toBe('KMF');
-      expect(result.socioIndnName).toBe('OMAR MIRA');
+      expect(result.socioIndnName).toBe('ALEX RIVAS');
     });
 
     it('NO debe marcar conflicto si INDN no es SOCIO conocido', () => {
       const result = detectConflictSync(
         'KMF DES:KMFUSA.com ID:9876543210 INDN:UNKNOWN GUY CO ID:1234',
-        ['omar mira'],
+        ['alex rivas'],
       );
       expect(result.hasMerchant).toBe(true);
       expect(result.hasSocioInIndn).toBe(false);
@@ -248,8 +248,8 @@ describe('Entity Classification Flow — Integration', () => {
 
     it('NO debe marcar conflicto si no hay merchant (solo Zelle)', () => {
       const result = detectConflictSync(
-        'Zelle payment to LAURA QUIJANO',
-        ['laura quijano'],
+        'Zelle payment to SONIA PRADO',
+        ['sonia prado'],
       );
       expect(result.hasMerchant).toBe(false);
       expect(result.hasSocioInIndn).toBe(false);
@@ -337,14 +337,14 @@ describe('Condition specificity — SOCIO role fallback', () => {
 
     const result = await parseConversationalContext(
       'company-test',
-      'laura quijano',
-      'socio retiro de capital laura quijano',
+      'sonia prado',
+      'socio retiro de capital sonia prado',
     );
 
     expect(result.conditions).toBeDefined();
     expect(result.conditions!.length).toBeGreaterThan(0);
     const cond = result.conditions![0];
     expect(cond.operator).toBe('contains');
-    expect(cond.value).toBe('laura quijano');
+    expect(cond.value).toBe('sonia prado');
   }, 15000);
 });

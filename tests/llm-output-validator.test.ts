@@ -6,14 +6,14 @@ describe('llm-output-validator', () => {
     const rawText = `
 Bank of America Statement
 Date Description Amount
-03/03 Zelle payment from RODRIGO OCHOA 1,100.00
-03/10 Zelle payment to LQ&OM LLC -1,000.00
+03/03 Zelle payment from JAVIER SOTO 1,100.00
+03/10 Zelle payment to SP & AR LLC -1,000.00
 Ending balance 23,140.73
 `;
 
     const transactions = [
-      { amount: '1,100.00', description: 'Zelle payment from RODRIGO OCHOA' },
-      { amount: '-1,000.00', description: 'Zelle payment to LQ&OM LLC' },
+      { amount: '1,100.00', description: 'Zelle payment from JAVIER SOTO' },
+      { amount: '-1,000.00', description: 'Zelle payment to SP & AR LLC' },
     ];
 
     const errors = validateLlmOutput(rawText, transactions);
@@ -23,12 +23,12 @@ Ending balance 23,140.73
   it('debe rechazar si un monto fue inventado (no está en el PDF)', () => {
     const rawText = `
 Bank of America Statement
-03/03 Zelle payment from RODRIGO OCHOA 1,100.00
-03/10 Zelle payment to LQ&OM LLC -1,000.00
+03/03 Zelle payment from JAVIER SOTO 1,100.00
+03/10 Zelle payment to SP & AR LLC -1,000.00
 `;
 
     const transactions = [
-      { amount: '1,100.00', description: 'Zelle payment from RODRIGO OCHOA' },
+      { amount: '1,100.00', description: 'Zelle payment from JAVIER SOTO' },
       { amount: '9,999.99', description: 'Hallucinated charge' },
     ];
 

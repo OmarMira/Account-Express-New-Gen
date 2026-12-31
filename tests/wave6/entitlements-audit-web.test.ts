@@ -146,6 +146,7 @@ describe('S8 — import writes RuleExecutionAudit for rule-classified rows', () 
       data: {
         companyId: company.id,
         name: 'w6-audit-rule',
+        postingMode: 'classify_only',
         conditionType: 'contains',
         conditionValue: marker,
         conditions,

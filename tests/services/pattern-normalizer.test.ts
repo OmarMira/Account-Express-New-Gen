@@ -19,7 +19,7 @@ describe('Pattern Normalizer Service', () => {
     });
 
     it('should preserve & and # characters', () => {
-      expect(normalizePattern('LQ&OM')).toBe('lq&om');
+      expect(normalizePattern('SP & AR')).toBe('sp & ar');
       expect(normalizePattern('conf# 12345')).toBe('conf# 12345');
     });
 

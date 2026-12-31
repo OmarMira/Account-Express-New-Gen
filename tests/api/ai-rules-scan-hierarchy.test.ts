@@ -89,21 +89,21 @@ describe('POST /api/ai-rules/scan - Role Hierarchy Resolution', () => {
     });
 
     // Create at least 3 transactions to trigger MIN_OCCURRENCES = 3 in the scanner
-    // The description matches BOTH "toyota" and "laura": "TOYOTA DES:ACH PMT INFO INDN:LAURA QUIJANO"
+    // The description matches BOTH "toyota" and "laura": "TOYOTA DES:ACH PMT INFO INDN:SONIA PRADO"
     await createTestBankTransaction(company.id, statement.id, {
       date: '2026-06-01',
       amount: -150.0,
-      description: 'TOYOTA DES:ACH PMT INFO INDN:LAURA QUIJANO 01',
+      description: 'TOYOTA DES:ACH PMT INFO INDN:SONIA PRADO 01',
     });
     await createTestBankTransaction(company.id, statement.id, {
       date: '2026-06-02',
       amount: -150.0,
-      description: 'TOYOTA DES:ACH PMT INFO INDN:LAURA QUIJANO 02',
+      description: 'TOYOTA DES:ACH PMT INFO INDN:SONIA PRADO 02',
     });
     await createTestBankTransaction(company.id, statement.id, {
       date: '2026-06-03',
       amount: -150.0,
-      description: 'TOYOTA DES:ACH PMT INFO INDN:LAURA QUIJANO 03',
+      description: 'TOYOTA DES:ACH PMT INFO INDN:SONIA PRADO 03',
     });
 
     // Invoke scanner API

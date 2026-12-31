@@ -1,3 +1,4 @@
+import { getSupportedTypes } from '@/lib/rule-engine/conditions';
 import { normalize } from '@/lib/services/rule-engine-adapter/conditions-normalizer';
 import type { RuleCondition, Transaction } from '@/lib/rule-engine/types';
 import type { RulePrecedenceRule } from './rule-precedence-engine';
@@ -26,6 +27,12 @@ export function normalizeRuleForPrecedence(rule: RulePrecedenceRule): RuleCondit
   }
 
   if (rule.conditionType && rule.conditionValue != null) {
+    // Non-null legacy columns can carry an existing canonical type when the
+    // older operator alone cannot express the field (for example amount_eq).
+    // This is a lossless representation, not a second decision.
+    if (getSupportedTypes().includes(rule.conditionType as RuleCondition['type'])) {
+      return normalize([{type:rule.conditionType,value:rule.conditionValue}]);
+    }
     const field = isAmountOperator(rule.conditionType) ? 'amount' : 'description';
     return normalize([{
       field,

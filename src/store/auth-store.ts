@@ -61,6 +61,8 @@ interface AuthState {
   activeCompany: Company | null;
   currentView: ViewName;
   journalInitialStatusFilter: 'all' | 'draft';
+  ruleReviewTarget:{companyId:string;ruleId:string;locked:boolean}|null;
+  setRuleReviewTarget:(target:{companyId:string;ruleId:string;locked:boolean}|null)=>void;
   sidebarOpen: boolean;
   aiAssistantOpen: boolean;
   adminSelectedCompanyId: string | null;
@@ -92,6 +94,8 @@ export const useAuthStore = create<AuthState>()(
       activeCompany: null,
       currentView: 'landing' as ViewName,
       journalInitialStatusFilter: 'all',
+      ruleReviewTarget:null,
+      setRuleReviewTarget:(target)=>set({ruleReviewTarget:target}),
       sidebarOpen: true,
       aiAssistantOpen: false,
       adminSelectedCompanyId: null,
@@ -121,9 +125,10 @@ export const useAuthStore = create<AuthState>()(
           adminSelectedCompanyId: null,
           isProcessing: false,
           settingsActiveTab: 'user-profile',
+          ruleReviewTarget:null,
         }),
 
-      setActiveCompany: (company: Company | null) => set({ activeCompany: company }),
+      setActiveCompany: (company: Company | null) => set({ activeCompany: company,ruleReviewTarget:null }),
       // A delayed settings response from tenant A must not alter tenant B.
       setActiveCompanyDateFormat: (companyId, format) => set((state) =>
         state.activeCompany?.id === companyId && isCompanyDateFormat(format)
