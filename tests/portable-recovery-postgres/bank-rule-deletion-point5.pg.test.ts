@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -51,7 +52,7 @@ import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assi
 import { revertApplyRecord } from '@/lib/services/rollback-apply.service';
 it('single and bulk deletion refuse a used rule atomically, including after reversion; unused rule can be deleted',async()=>{
  const f=await fixture();const used=await f.rule({intent:'CUSTOMER_PAYMENT',postingMode:'classify_only'});const unused=await f.rule({name:'Unused',conditionValue:'UNUSED',conditions:[{field:'description',operator:'contains',value:'UNUSED'}]});
- const m=await f.movement(100);const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'}]);
+ const m=await f.movement(100);const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
  const opts={requirePostingReview:true,userId:f.user.id};const review=await executeApplyAllUseCase(f.company.id,opts);expect(review.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
  const output=await executeApplyAllUseCase(f.company.id,{...opts,confirmed:true,reviewSnapshot:review.postingReview!.snapshot});expect(output.applyResult.appliedCount).toBe(1);
  const header={authorization:'Bearer '+f.token,'x-company-id':f.company.id,'content-type':'application/json'};

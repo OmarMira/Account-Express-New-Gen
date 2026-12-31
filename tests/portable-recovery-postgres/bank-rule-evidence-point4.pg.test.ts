@@ -66,16 +66,25 @@ it('legacy exact clarification remains visible to a second authorized operator; 
  const f=await feeFixture();const row=await f.importOne('2025-04-01','-25');const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[row.id]);if(!key)throw Error('missing key');
  await saveBankClarifications(f.company.id,key,[{question:'What is the purpose?',answer:'bank fee'}]);
  const [otherBefore]=await auditBankRules(f.company.id,f.other.id,[f.rule.id]);expect(otherBefore.economic[0].status).toBe('supported');expect(otherBefore.history[0].editRef).toBeTruthy();
- const correction=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:otherBefore.history[0].editRef,answer:'monthly bank fee',confirmed:true},f.otherToken));const body=await correction.json();expect(correction.status,JSON.stringify(body)).toBe(200);expect(body.status).toBe('SAVED');
- const memory=await db.systemMemory.findUniqueOrThrow({where:{id:key}});const scope=parseRuleEvidenceScope(memory.keywords);expect(scope?.ruleId).toBe(f.rule.id);expect(scope?.sourceIds).toEqual([row.id]);expect(scope?.confirmedBy).toBe(f.other.id);
+ const correction=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:otherBefore.history[0].editRef,answer:'monthly bank fee',confirmed:true,reuseForRule:true},f.otherToken));const body=await correction.json();expect(correction.status,JSON.stringify(body)).toBe(200);expect(body.status).toBe('SAVED');
+ const memory=await db.systemMemory.findUniqueOrThrow({where:{id:key}});const scope=parseRuleEvidenceScope(memory.keywords);expect(scope?.ruleId).toBe(f.rule.id);expect(scope?.sourceIds).toEqual([row.id]);expect(scope?.confirmedBy).toBe(f.other.id);expect(scope?.coverage).toBe('matching_rule');
  await f.importOne('2025-05-01','-27');const [after]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);expect(after.outgoing).toBe(2);expect(after.history[0].answer).toBe('monthly bank fee');expect(after.economic[0].status).toBe('supported');expect(after.history[0].previousAnswers).toEqual(['bank fee']);
  await db.bankRule.update({where:{id:f.rule.id},data:{conditionValue:'SERVICE FEE',conditions:[{field:'description',operator:'contains',value:'SERVICE FEE'}]}});
  const [changed]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);expect(changed.economic[0].status).not.toBe('supported');expect(changed.followups?.length??0).toBeGreaterThan(0);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });
-it('new answer persistence uses the signed rule scope and works after a new import without a second confirmation',async()=>{
- const f=await feeFixture();const row=await f.importOne('2025-04-01','-25');const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[row.id]);if(!key)throw Error('missing key');
- expect(await saveBankClarifications(f.company.id,key,[{question:'What is the purpose?',answer:'bank fee'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[row.id]})).toBe(true);
- const m2=await f.importOne('2025-05-01','-27');const unified=await readConfirmedBankSelection(f.company.id,f.other.id,f.bank.id,[row.id,m2.id]);expect(unified?.key).toBe(key);expect(unified?.turns).toEqual([{question:'What is the purpose?',answer:'bank fee'}]);const [review]=await auditBankRules(f.company.id,f.other.id,[f.rule.id]);expect(review.economic[0].status).toBe('supported');expect(review.outgoing).toBe(2);expect(review.history[0].answer).toBe('bank fee');
+it('N4 selection evidence stays available for its subset, but never automatically certifies a newly imported row',async()=>{
+ const f=await feeFixture();const a=await f.importOne('2025-04-01','-25'),b=await f.importOne('2025-04-02','-26');const ids=[a.id,b.id];const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,ids);
+ expect(await saveBankClarifications(f.company.id,key!,[{question:'What is the purpose?',answer:'bank fee'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids})).toBe(true);
+ const subset=await readConfirmedBankSelection(f.company.id,f.other.id,f.bank.id,[a.id]);expect(subset?.turns).toEqual([{question:'What is the purpose?',answer:'bank fee'}]);expect(subset?.sourceMemoryId).toBe(key);
+ const novel=await f.importOne('2025-05-01','-27');const [review]=await auditBankRules(f.company.id,f.other.id,[f.rule.id]);expect(review.outgoing).toBe(3);expect(review.history[0].answer).toBe('bank fee');expect(review.economic[0].status).toBe('review');expect(review.followups?.find(q=>q.key==='missing_purpose')?.count).toBe(1);
+ expect((await auditBankRules(f.company.id,f.other.id,[f.rule.id],{forPosting:true,postingMovementIds:[a.id]}))[0].economic[0].status).toBe('supported');
+ expect((await auditBankRules(f.company.id,f.other.id,[f.rule.id],{forPosting:true,postingMovementIds:[novel.id]}))[0].economic[0].status).not.toBe('supported');
+ const before=await db.systemMemory.findUniqueOrThrow({where:{id:key!}});
+ expect(await saveBankClarifications(f.company.id,subset!.key,[{question:'What is the purpose?',answer:'monthly bank fee'}],subset!.turns,{userId:f.other.id,bankAccountId:f.bank.id,ids:[a.id]})).toBe(true);
+ const unchanged=await db.systemMemory.findUniqueOrThrow({where:{id:key!}});expect(unchanged.content).toBe(before.content);expect(unchanged.keywords).toBe(before.keywords);
+ expect((await readConfirmedBankSelection(f.company.id,f.user.id,f.bank.id,[a.id]))?.turns).toEqual([{question:'What is the purpose?',answer:'monthly bank fee'}]);
+ expect((await readConfirmedBankSelection(f.company.id,f.user.id,f.bank.id,[a.id,b.id,novel.id]))?.partial).toBe(true);expect((await readConfirmedBankSelection(f.company.id,f.user.id,f.bank.id,[b.id]))?.turns).toEqual([{question:'What is the purpose?',answer:'bank fee'}]);
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });
 it('draft creation preserves the confirmed entity without activating; partial coverage is not declared full',async()=>{
  const f=await fixture();const name='Fictitious Workshop';await f.movement(75,'Zelle payment from '+name);await f.movement(90,'Zelle payment from '+name);
@@ -110,9 +119,11 @@ it('contradictory confirmed scopes require a new explicit clarification; never p
 import { POST as suggest } from '@/app/api/learning/suggest-role/route';
 it('the real assistant route reuses the shared explanation despite a UI reset and new operator, without calling an external provider',async()=>{
  const f=await feeFixture();const first=await f.importOne('2025-04-01','-25');const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[first.id]);
- await saveBankClarifications(f.company.id,key!,[{question:'What is the purpose?',answer:'bank fee'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[first.id]});const second=await f.importOne('2025-05-01','-27');
+ await saveBankClarifications(f.company.id,key!,[{question:'What is the purpose?',answer:'bank fee'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[first.id]});
+ const [before]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);const consent=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:before.history[0].editRef,answer:'bank fee',confirmed:true,reuseForRule:true}));expect(consent.status,await consent.text()).toBe(200);
+ const second=await f.importOne('2025-05-01','-27');
  const response=await suggest(request(f,'/api/learning/suggest-role',{description:'MONTHLY SERVICE FEE',previewCounterparty:'Monthly service fee',previewRole:'',directionProfile:{creditPct:0,debitPct:1},sampleDescriptions:[first.description,second.description],previewAccountOnly:true,previewLocalOnly:true,previewSelection:{bankAccountId:f.bank.id,ids:[first.id,second.id]},resetClarification:true},f.otherToken),ctx);const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);expect(body.question??null).toBeNull();expect(body.localOnly===true||body.accountId===f.fee.id).toBe(true);
- expect((await readConfirmedBankSelection(f.company.id,f.other.id,f.bank.id,[first.id,second.id]))?.turns).toEqual([{question:'What is the purpose?',answer:'bank fee'}]);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+ expect((await readConfirmedBankSelection(f.company.id,f.other.id,f.bank.id,[first.id,second.id]))?.turns).toMatchObject([{question:'What is the purpose?',answer:'bank fee'}]);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });
 
 it('a mixed signed selection is not reusable as confirmed evidence for separate incoming and outgoing accounting purposes',async()=>{
@@ -131,4 +142,20 @@ it('once the rule has generated a journal, later assistant answers cannot alter 
  expect(await saveBankClarifications(f.company.id,key!,[{question:'Purpose?',answer:'professional fees'}],answers,{userId:f.user.id,bankAccountId:f.bank.id,ids:[row.id]})).toBe(false);
  expect(JSON.stringify(await db.systemMemory.findUniqueOrThrow({where:{id:key!}}))).toBe(before);
  const [audit]=await auditBankRules(f.company.id,f.other.id,[f.rule.id]);expect(audit.historicalLocked).toBe(true);expect(audit.followups??[]).toHaveLength(0);
+});
+
+it('N4 saves an insufficient new explanation but denies future scope',async()=>{
+ const f=await feeFixture();const m=await f.importOne('2025-04-01','-25');const [row]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);const question=row.followups?.find(q=>q.key==='missing_purpose');expect(question).toBeTruthy();
+ const response=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:question!.ref,answer:'No sé con seguridad',confirmed:true,reuseForRule:true}));const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);expect(body.reuseGranted).toBe(false);expect(body.row.history[0].answer).toBe('No sé con seguridad');
+ expect(body.row.economic[0].status).not.toBe('supported');expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+});
+
+it('N4: unchanged answer with a new scope consent invalidates a stale editor reference',async()=>{
+ const f=await feeFixture();const m=await f.importOne('2025-04-01','-25');const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);
+ const text=[{question:'Purpose?',answer:'bank fee',previousAnswers:[]}];expect(await saveBankClarifications(f.company.id,key!,text,[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[m.id]})).toBe(true);
+ const [old]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);const [other]=await auditBankRules(f.company.id,f.other.id,[f.rule.id]);
+ const grant=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:other.history[0].editRef,answer:'bank fee',confirmed:true,reuseForRule:true},f.otherToken));expect(grant.status).toBe(200);expect((await grant.json()).reuseGranted).toBe(true);
+ expect((await db.systemMemory.findUniqueOrThrow({where:{id:key!}})).content).toBe(JSON.stringify(text));
+ const stale=await correct(request(f,'/api/bank-rules/clarification-correction',{ruleId:f.rule.id,editRef:old.history[0].editRef,answer:'professional fee',confirmed:true}));expect(stale.status).toBe(409);
+ const [fresh]=await auditBankRules(f.company.id,f.user.id,[f.rule.id]);expect(fresh.history[0]).toMatchObject({answer:'bank fee',reusableScope:true});expect(fresh.history[0].editRef).not.toBe(old.history[0].editRef);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });

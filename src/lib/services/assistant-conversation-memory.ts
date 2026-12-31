@@ -4,13 +4,14 @@ import type { Prisma } from '@prisma/client';
 import { buildRuleEvidenceScope,parseRuleEvidenceScope,ruleEvidenceReviewId } from './bank-rule-evidence';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { receiptBases } from './economic-clarification-contract';
 import { db } from '@/lib/db';
 
 const chatType = 'assistant_chat_turn';
 export const bankClarificationType = 'bank_account_clarifications';
 const bankType = bankClarificationType;
 const chatTurn = z.object({ user: z.string().max(16000), assistant: z.string().max(16000) });
-const bankAnswer = z.union([z.string().max(500), z.object({ answer: z.string().max(500), question: z.string().max(1024), previousAnswers: z.array(z.string().max(500)).max(100).optional() })]);
+const bankAnswer = z.union([z.string().max(500), z.object({ answer: z.string().max(500), question: z.string().max(1024), kind:z.enum(['identity','account_selection']).optional(), receiptBasis:z.enum(receiptBases).optional(), previousAnswers: z.array(z.string().max(500)).max(100).optional() })]);
 const bankAnswers = z.array(bankAnswer).max(12);
 export type BankAnswer = z.infer<typeof bankAnswer>;
 export function parseBankClarifications(content:string):BankAnswer[] { return bankAnswers.parse(JSON.parse(content)); }
@@ -69,23 +70,49 @@ export async function loadBankEvidence(companyId:string,reader:EvidenceReader=db
 type EvidenceInputs=Awaited<ReturnType<typeof loadBankEvidence>>;
 type EvidenceSelection={companyId:string;userId:string;bankAccountId:string;ids:string[];ruleId:string|null;direction:'debit'|'credit'|null;definitionHash:string|null};
 /** One resolution contract for pre-draft clarification and rule reanalysis. */
-export function resolveBankEvidenceSelection(input:EvidenceSelection,evidence:EvidenceInputs){
+function resolveSingleCoverage(input:EvidenceSelection,evidence:EvidenceInputs){
  const {companyId,userId,bankAccountId,ids,ruleId,direction,definitionHash}=input;
  const own=exactBankClarificationId(companyId,userId,bankAccountId,ids);
- const matching=evidence.tagged.filter(({scope})=>ruleId&&scope?.ruleId===ruleId&&scope.bankAccountId===bankAccountId&&scope.direction===direction&&scope.definitionHash===definitionHash&&scope.sourceIds.every(id=>ids.includes(id)));
+ const matching=evidence.tagged.filter(({scope})=>ruleId&&scope?.ruleId===ruleId&&scope.bankAccountId===bankAccountId&&scope.direction===direction&&scope.definitionHash===definitionHash&&(scope.coverage==='matching_rule'||ids.every(id=>scope.sourceIds.includes(id))));
  const legacyExact=[...new Set([userId,...evidence.operatorIds])].map(operator=>evidence.memoryById.get(exactBankClarificationId(companyId,operator,bankAccountId,ids))).filter((m):m is NonNullable<typeof m>=>Boolean(m)).filter(m=>{const scope=parseRuleEvidenceScope(m.keywords);return !scope?.ruleId||(scope.ruleId===ruleId&&scope.definitionHash===definitionHash&&scope.bankAccountId===bankAccountId&&scope.direction===direction);});
  // A resolution can supersede only the contradictory sources it explicitly
  // named and covered. All original rows remain available for audit.
  const selectionOnly=evidence.tagged.filter(({scope})=>scope?.ruleId===null&&scope.bankAccountId===bankAccountId&&scope.direction===direction&&scope.sourceIds.length===ids.length&&scope.sourceIds.every(id=>ids.includes(id))).map(m=>m.row);
  const exact=[...new Map([...legacyExact,...selectionOnly].map(row=>[row.id,row])).values()];
  const scoped=matching.length?matching:exact.map(row=>({row,scope:parseRuleEvidenceScope(row.keywords)}));
- const superseded=new Set(scoped.flatMap(m=>(m.scope?.supersedes??[]).filter(id=>scoped.some(previous=>previous.row.id===id&&(!previous.scope||previous.scope.sourceIds.every(sourceId=>m.scope!.sourceIds.includes(sourceId)))))));
+ const superseded=new Set(scoped.flatMap(m=>(m.scope?.supersedes??[]).filter(id=>scoped.some(previous=>previous.row.id===id&&(!previous.scope||m.scope?.coverage==='matching_rule'||ids.every(sourceId=>m.scope!.sourceIds.includes(sourceId)))))));
  const valid=scoped.filter(m=>!superseded.has(m.row.id)).flatMap(({row:m})=>{try{const turns=parseBankClarifications(m.content);return turns.length?[{m,turns}]:[];}catch{return []}});
- const conflict=new Set(valid.map(m=>JSON.stringify(m.turns.map(t=>typeof t==='string'?{question:'',answer:t}:{question:t.question,answer:t.answer})))).size>1;
- const supersedes=conflict?valid.map(m=>m.m.id).sort():undefined;
+ const conflict=new Set(valid.map(m=>JSON.stringify(m.turns.map(t=>typeof t==='string'?{question:'',answer:t}:{question:t.question,answer:t.answer,kind:t.kind,receiptBasis:t.receiptBasis})))).size>1;
  const chosen=conflict?undefined:valid.sort((a,b)=>b.m.updatedAt.getTime()-a.m.updatedAt.getTime()||a.m.id.localeCompare(b.m.id))[0];
+ const chosenScope=chosen?parseRuleEvidenceScope(chosen.m.keywords):null;
+ const inherited=Boolean(chosenScope&&(chosenScope.sourceIds.length!==ids.length||!ids.every(id=>chosenScope.sourceIds.includes(id))));
+ const supersedes=conflict?valid.map(m=>m.m.id).sort():inherited&&chosen?[chosen.m.id]:undefined;
  const fresh=ruleId||conflict||evidence.memoryById.has(own)?ruleEvidenceReviewId(companyId,ruleId??'selection',bankAccountId,direction??'unknown',definitionHash??'unbound',ids,supersedes):own;
- return {key:chosen?.m.id??fresh,turns:chosen?.turns??[],conflict,supersedes};
+ return {key:chosen&&!inherited?chosen.m.id:fresh,sourceMemoryId:chosen?.m.id,turns:chosen?.turns??[],conflict,supersedes};
+}
+export function partitionBankEvidenceSelection(input:EvidenceSelection,evidence:EvidenceInputs){
+ const whole=resolveSingleCoverage(input,evidence);
+ if(input.ids.length<2)return [{ids:input.ids,selection:whole}];
+ const bySource=new Map<string,string[]>();
+ for(const id of input.ids){
+   const resolved=resolveSingleCoverage({...input,ids:[id]},evidence);
+   const signature=JSON.stringify([resolved.sourceMemoryId??null,resolved.conflict,resolved.conflict?resolved.supersedes:undefined]);
+   const group=bySource.get(signature)??[];group.push(id);bySource.set(signature,group);
+ }
+ if(bySource.size===1)return [{ids:input.ids,selection:whole}];
+ return [...bySource.values()].map(ids=>({ids,selection:resolveSingleCoverage({...input,ids},evidence)}));
+}
+// The assistant and writers must see the same partial/contradictory coverage
+// that the auditor sees. A broad approval cannot mask a later scoped correction.
+export function resolveBankEvidenceSelection(input:EvidenceSelection,evidence:EvidenceInputs){
+ const parts=partitionBankEvidenceSelection(input,evidence);
+ if(parts.length===1)return {...parts[0].selection,partial:false,uncoveredIds:parts[0].selection.turns.length?[]:parts[0].ids};
+ const known=parts.filter(p=>p.selection.turns.length);
+ const uncoveredIds=parts.filter(p=>!p.selection.turns.length&&!p.selection.conflict).flatMap(p=>p.ids);
+ const conflict=parts.some(p=>p.selection.conflict)||new Set(known.map(p=>JSON.stringify(p.selection.turns.map(t=>typeof t==='string'?t:{question:t.question,answer:t.answer,kind:t.kind,receiptBasis:t.receiptBasis})))).size>1;
+ const supersedes=[...new Set(parts.flatMap(p=>[...(p.selection.supersedes??[]),...(p.selection.sourceMemoryId?[p.selection.sourceMemoryId]:[])]))].sort();
+ const key=ruleEvidenceReviewId(input.companyId,input.ruleId??'selection',input.bankAccountId,input.direction??'unknown',input.definitionHash??'unbound',input.ids,supersedes);
+ return {key,sourceMemoryId:undefined,turns:!conflict&&!uncoveredIds.length?known[0]?.selection.turns??[]:[],conflict,supersedes,partial:uncoveredIds.length>0,uncoveredIds};
 }
 export async function readConfirmedBankSelection(companyId:string,userId:string,bankAccountId:string,ids:string[]){
  const scope=await buildRuleEvidenceScope(db as unknown as Prisma.TransactionClient,companyId,userId,bankAccountId,ids);
@@ -118,7 +145,7 @@ export async function saveBankClarifications(companyId:string,id:string,answers:
    const keywords=scope?JSON.stringify({...scope,...(supersedes.length?{supersedes}:{})}):current?.keywords??'';
    if(expected!==undefined){
      if(current&&JSON.stringify(parseBankClarifications(current.content))!==JSON.stringify(expected))return false;
-     if(!current&&expected.length)return false;
+     if(!current&&expected.length&&JSON.stringify(selected?.turns??[])!==JSON.stringify(expected))return false;
    }
    if(current){const changed=await tx.systemMemory.updateMany({where:{...where,content:current.content,keywords:current.keywords},data:{content,keywords}});return changed.count===1;}
    const inserted=await tx.systemMemory.createMany({data:[{...where,title:'Aclaraciones de movimientos seleccionados',keywords,content}],skipDuplicates:true});return inserted.count===1;

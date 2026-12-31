@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -49,7 +50,7 @@ import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assi
 import { revertApplyRecord } from '@/lib/services/rollback-apply.service';
 async function confirmedContext(f:Awaited<ReturnType<typeof fixture>>,id:string){
  const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[id]);if(!key)throw Error('Missing evidence key');
- await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'}]);
+ await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
 }
 const options=(f:Awaited<ReturnType<typeof fixture>>)=>({requirePostingReview:true,userId:f.user.id});
 it('one reviewed application can classify without posting and post another rule, with exact provenance and reversible result',async()=>{

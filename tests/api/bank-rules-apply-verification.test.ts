@@ -1,4 +1,5 @@
 vi.mock('@/lib/accounting-operation-locks', () => ({ lockFiscalCalendar: vi.fn() }));
+import {createHash} from 'node:crypto';
 import { computeReviewedSnapshot } from '@/lib/services/reviewed-activation-service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
@@ -55,6 +56,13 @@ vi.mock('@/lib/services/apply-all-engine', () => ({
 vi.mock('@/lib/services/single-rule-apply.service', () => ({
   executeSingleRuleClassificationApply: m.executeSingleRuleClassificationApply,
 }));
+// This unit tests exact reviewed IDs and period, not the economic auditor.
+// Keep the real confirmation decision and require its own exact-scope hash.
+function postingHash(company:string,user:string,rows:Array<{id:string;amount:number;description:string}>){
+ return createHash('sha256').update(JSON.stringify([company,user,rows.map(r=>[r.id,r.amount,r.description]).sort()])).digest('hex');
+}
+vi.mock('@/lib/services/bank-rule-posting-review',async original=>({...await original<typeof import('@/lib/services/bank-rule-posting-review')>(),buildPostingReview:async(company:string,user:string,match:any)=>({snapshot:postingHash(company,user,match.transactions),blocked:false,rows:match.transactions.length?[{transactionIds:match.transactions.map((t:any)=>t.id)}]:[]})}));
+
 
 vi.mock('@/lib/db', () => ({
   db: {
@@ -132,7 +140,7 @@ const matchOf = (transactions: Array<{ id: string; amount: number; description: 
   snapshot: {},
 });
 
-const req = (body: { reviewedTxIds?: string[]; period?: string; previewSnapshot?: string | null }) => {
+const req = (body: { reviewedTxIds?: string[]; period?: string; previewSnapshot?: string | null;postingReviewSnapshot?:string|null }) => {
   const snapshot = body.previewSnapshot === undefined
     ? computeReviewedSnapshot(companyId, ruleId, body.period ?? null,
         [janRow, janRow2, febRow, janNewRow].filter(row => body.reviewedTxIds?.includes(row.id))
@@ -140,7 +148,7 @@ const req = (body: { reviewedTxIds?: string[]; period?: string; previewSnapshot?
     : body.previewSnapshot;
   return new NextRequest('http://localhost/api/bank-rules/r1/apply', {
     method: 'POST',
-    body: JSON.stringify({ ...body, previewSnapshot: snapshot }),
+    body: JSON.stringify({ ...body, previewSnapshot: snapshot,postingReviewSnapshot:body.postingReviewSnapshot===undefined?postingHash(companyId,'u1',[janRow,janRow2,febRow,janNewRow].filter(row=>body.reviewedTxIds?.includes(row.id))):body.postingReviewSnapshot }),
     headers: { 'Content-Type': 'application/json' },
   });
 };
@@ -157,7 +165,7 @@ beforeEach(() => {
     const ids: string[] = where.id.in;
     return txDates.filter((t) => ids.includes(t.id));
   });
-  m.transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({ bankRule: { findFirst: m.find }, bankTransaction: { findMany: m.findTx }, fiscalPeriod: { findFirst: m.fiscalPeriodFindFirst } }));
+  m.transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn({ bankRule: { findFirst: m.find }, bankTransaction: { findMany: m.findTx }, fiscalPeriod: { findFirst: m.fiscalPeriodFindFirst }, $queryRaw:async()=>[{id:ruleId}] }));
   m.audit.mockResolvedValue(undefined);
   // The reviewed apply asserts the active fiscal period before writing (the
   // same guard as the single-rule path). A null row means the locked-period
@@ -414,4 +422,9 @@ describe('POST /api/bank-rules/[id]/apply — exact-set verification (reviewed "
     expect(body.error).toBeTruthy();
     expect(m.matchReviewedRuleCandidate).not.toHaveBeenCalled();
   });
+});
+
+it('the exact reviewed list alone is not permission to post: economic snapshot is independently required',async()=>{
+ const response=await apply(req({reviewedTxIds:reviewedIds,period:'2026-01',postingReviewSnapshot:null}),{params});
+ expect(response.status).toBe(200);expect(await response.json()).toMatchObject({status:'STALE_PREVIEW',appliedCount:0,preview:{postingReview:{blocked:false}}});expect(m.executeSingleRuleClassificationApply).not.toHaveBeenCalled();
 });

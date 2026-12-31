@@ -423,6 +423,7 @@ async function executeMatching(
       break;
     }
     evaluatedCount += 1;
+    if(!bankAccountByStatement.has(tx.statementId))continue;
     // Matching is descriptive; the posting review separately blocks unresolved breakdowns.
     const movement = {
       id: tx.id,

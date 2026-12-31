@@ -60,11 +60,16 @@ it('mixed bank history retains both real directions before conversational classi
   const headers={authorization:'Bearer '+f.token,'x-company-id':f.company.id,'content-type':'application/json','x-locale':'es'};
   const response=await scanRules(new NextRequest('http://localhost/api/ai-rules/scan?companyId='+f.company.id,{method:'POST',headers,body:'{}'}),{params:Promise.resolve({})});
   expect(response.status).toBe(200);
-  const body=await response.json();const scanned=body.patterns.find((p:any)=>p.description.toLowerCase()===name.toLowerCase());
-  expect(scanned).toBeDefined();
+  const body=await response.json();const scanned=body.patterns.filter((p:any)=>p.description.toLowerCase()===name.toLowerCase());
   console.log('DIRECTION_SCAN',JSON.stringify(scanned));
-  // Any future representation must preserve the ambiguity rather than emit a single certain direction.
-  expect(scanned.direction==='mixed'||scanned.direction==='ambiguous'||(scanned.directionProfile?.creditPct>0&&scanned.directionProfile?.debitPct>0)).toBe(true);
+  // The current UI deliberately splits a mixed entity by actual direction.
+  // Verify both groups, all exact IDs, and no amount or movement lost.
+  expect(scanned).toHaveLength(2);
+  const incoming=scanned.find((p:any)=>p.direction==='credit'),outgoing=scanned.find((p:any)=>p.direction==='debit');
+  expect(incoming).toMatchObject({occurrences:2,directionProfile:{creditPct:1,debitPct:0}});
+  expect(outgoing).toMatchObject({occurrences:1,directionProfile:{creditPct:0,debitPct:1}});
+  expect([...incoming.movementIds,...outgoing.movementIds].sort()).toEqual(raw.map(t=>t.id).sort());
+  expect(new Set([...incoming.movementIds,...outgoing.movementIds]).size).toBe(3);
 });
 it('confirmed client role uses the actual chart or abstains, not a universal account number',async()=>{
   const f=await fixture();

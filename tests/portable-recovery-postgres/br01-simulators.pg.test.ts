@@ -15,7 +15,7 @@ import { getEngineMode, isRuleEngineAdapterEnabled, isRuleEngineV2Enabled } from
 import { createTestBankStatement, createTestBankTransaction, createTestCompany, createTestCompanyMember, createTestGlAccount, createTestBankAccount, createTestUser } from '../helpers/factories';
 
 type LearningSimulateResult = { success: boolean; matchCount: number; samples: Array<{ date: Date | string; amount: number; description: string; reference?: string | null }> };
-type BankSimulateResult = { matchResult: { matchedRules: Array<{ rule: { id: string; name: string; priority: number }; txIds: string[] }>; transactions: Array<{ id: string; amount: number }>; totalCount: number; totalAmount: number; remaining: number }; readOnly: boolean; recordCreated: boolean };
+type BankSimulateResult = { matchResult: { matchedRules: Array<{ rule: { id: string; name: string; priority: number }; txIds: string[] }>; transactions: Array<{ id: string; amount: number }>; totalCount: number; totalAmount: number; remaining: number;conflicts?:{transaction:{id:string};rules:{id:string}[]}[] }; readOnly: boolean; recordCreated: boolean };
 
 const condition = (field: 'description' | 'bankAccountId', operator: string, value: string) => ({ field, operator, value });
 const scaffold = async () => {
@@ -36,7 +36,7 @@ const mode = () => ({ mode: getEngineMode(), adapter: isRuleEngineAdapterEnabled
 
 afterEach(() => vi.unstubAllEnvs());
 
-it('BR-01 legacy mode: six cases with concrete winners per the legacy contract', async () => {
+it('BR-01 legacy flag uses the canonical direction, bank scope, eligibility and conflict contract', async () => {
   // ── §A: mode identification — flags are under test control here. ──
   const resolvedMode = mode();
   expect(resolvedMode).toEqual({ mode: 'legacy', adapter: false, v2: false });
@@ -110,8 +110,9 @@ it('BR-01 legacy mode: six cases with concrete winners per the legacy contract',
     conditions: [condition('description', 'contains', 'BR01-X')],
   } });
 
+  const unique=await db.bankRule.create({data:{companyId:ctx.company.id,name:'Unique permitted rule',conditionType:'contains',conditionValue:'BR02 unrelated control text',transactionDirection:'debit',glAccountId:ctx.expenseGl.id,debitGlAccountId:ctx.expenseGl.id,priority:10,isActive:true,conditions:[condition('description','contains','BR02 unrelated control text')]}});
   const persisted = (await db.bankRule.findMany({ where: { companyId: ctx.company.id } })).map(r => r.id).sort();
-  expect(persisted).toEqual([genericLow.id, scopedB.id, scopedA.id, creditRule.id, goldTieOne.id, goldTieTwo.id, genericHigh.id].sort());
+  expect(persisted).toEqual([genericLow.id, scopedB.id, scopedA.id, creditRule.id, goldTieOne.id, goldTieTwo.id, genericHigh.id,unique.id].sort());
 
   const bankRequest = new NextRequest(`http://localhost/api/bank-rules/simulate?companyId=${ctx.company.id}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${ctx.token}` }, body: JSON.stringify({}) });
   const bankResponse = await bankRulesSimulateRoute(bankRequest);
@@ -120,7 +121,7 @@ it('BR-01 legacy mode: six cases with concrete winners per the legacy contract',
   expect(bank.readOnly).toBe(true);
   expect(bank.recordCreated).toBe(false);
 
-  const learningRequest = new NextRequest('http://localhost/api/learning/rules/simulate', { method: 'POST', headers: { authorization: `Bearer ${ctx.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ companyId: ctx.company.id, conditions: [
+  const learningRequest = new NextRequest('http://localhost/api/learning/rules/simulate', { method: 'POST', headers: { authorization: `Bearer ${ctx.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ companyId: ctx.company.id,transactionDirection:'any', conditions: [
     { field: 'description', operator: 'contains', value: 'BR01-X' },
     { field: 'amount', operator: 'greater_than', value: '10' },
   ] }) });
@@ -129,74 +130,20 @@ it('BR-01 legacy mode: six cases with concrete winners per the legacy contract',
   const learning = await learningResponse.json() as LearningSimulateResult;
   expect(learning.success).toBe(true);
 
-  const judged = new Map<string, string[]>();
-  for (const entry of bank.matchResult.matchedRules) for (const txId of entry.txIds) {
-    judged.set(txId, [...judged.get(txId) ?? [], entry.rule.id]);
-  }
-  const winnerOf = (txId: string) => judged.get(txId) ?? [];
-  const single = (txId: string) => winnerOf(txId).length === 1 ? winnerOf(txId)[0] : undefined;
-  const ruleEntry = (id: string) => bank.matchResult.matchedRules.find(entry => entry.rule.id === id);
-  console.log('BR01_LEGACY_UPLOADS', JSON.stringify({
-    company: ctx.company.id, mode: resolvedMode,
-    learning: { matchCount: learning.matchCount, sampleCount: learning.samples.length, sampleDescriptions: learning.samples.map(s => s.description) },
-    engine: { totalCount: bank.matchResult.totalCount, totals: bank.matchResult.totalAmount, remaining: bank.matchResult.remaining,
-      winnerByTransaction: Object.fromEntries(judged),
-      rules: bank.matchResult.matchedRules.map(entry => ({ id: entry.rule.id, name: entry.rule.name, priority: entry.rule.priority, txIds: entry.txIds.length })) },
-  }));
-
-  // ── Case 1: exact legacy count and sample set (insertion-order first five). ──
-  expect(learning.matchCount).toBe(6);
-  expect(learning.samples.length).toBe(5);
-  expect(learning.samples.map(s => s.description)).toEqual([
-    'BR01-X monthly service', 'BR01-X other account debit', 'BR01-X refund credit',
-    'BR01-X dominated competitor', 'BR01-X pending human decision',
-  ]);
-  expect(learning.samples.some(s => s.description === 'BR01-X boundary amount')).toBe(false);   // abs 10 → not strictly greater
-  expect(learning.samples.some(s => s.description === 'BR02 unrelated control text')).toBe(false); // different text
-  expect(learning.samples.some(s => s.description === 'BR01-X already reconciled')).toBe(false);   // ineligible
-  expect(learning.samples.some(s => s.description === 'BR01-X excluded control')).toBe(false);     // sample cap (still counted)
-
-  // ── Case 2: direction, positive and negative ──
-  expect(single(creditA.id)).toBe(creditRule.id);              // dedicated credit rule wins the credit row.
-  expect(winnerOf(creditA.id)).not.toContain(scopedA.id);      // debit-only rules never judge it
-  expect(winnerOf(creditA.id)).not.toContain(scopedB.id);
-  expect(single(base.id)).toBe(genericLow.id);                 // debit row still judged concretely.
-
-  // ── Case 3: account scope, positive and negative ──
-  expect(single(debitB.id)).toBe(scopedB.id);                  // account-B-scoped rule wins by lower priority
-  expect(winnerOf(debitB.id)).not.toContain(scopedA.id);       // and never the account-A rule.
-  expect(winnerOf(base.id)).not.toContain(scopedB.id);         // base is on A; the B rule does not reach it.
-
-  // ── Case 4: effective precedence with the expected winner ──
-  expect(single(base.id)).toBe(genericLow.id);
-  expect(ruleEntry(genericHigh.id)).toBeUndefined();           // priority 9 never collects a row here.
-
-  // ── Case 5 (legacy contract): deterministic tie by priority + rule ID ordinal. ──
-  // Both tie rows go to exactly one same-priority claimant, and it is the same
-  // one for both rows (ID ordinal decides, not row order). No ambiguity signal
-  // exists in this mode; the endpoint cannot express it (observability note).
-  expect(winnerOf(tieShared1.id)).toHaveLength(1);
-  expect(winnerOf(tieShared2.id)).toHaveLength(1);
-  expect(single(tieShared1.id)).toBe(single(tieShared2.id));
-  expect([goldTieOne.id, goldTieTwo.id]).toContain(single(tieShared1.id));
-  const tieWinner = single(tieShared1.id);
-  const tieLoser = tieWinner === goldTieOne.id ? goldTieTwo.id : goldTieOne.id;
-  expect(Object.values(judged).flat()).not.toContain(tieLoser);
-
-  // ── Case 6: exclusions, engine side; legacy difference already asserted. ──
-  expect(single(reconciled.id)).toBeUndefined();
-  expect(single(decided.id)).toBeUndefined();
-  expect(single(excludedByHash.id)).toBeUndefined();
-  expect(winnerOf(textControl.id)).toHaveLength(0);
-  expect(learning.matchCount).toBe(6);   // legacy counts both pending-decision rows (not reconciled)
-  // Engine universe over the 10 seeded rows: outset = 7 judgments. The engine
-  // evaluates the RULES' conditions (no amount threshold), so the boundary row
-  // IS judged by generic priority 1; base + boundary + dominated competitor are
-  // its 3 rows. Eligibility excludes reconciled + both PendingApproval rows;
-  // the tie pair goes to its own rule; credit to its own; debitB is scoped B.
-  expect(bank.matchResult.totalCount).toBe(7);
-  expect(bank.matchResult.totalAmount).toBe(-90);   // -20×5 + 20 − 10
-  expect(bank.matchResult.transactions.map(tx => tx.id).sort()).toEqual([...judged.keys()].sort());
+  // Draft preview is a single predicate, not productive application. It must
+  // require direction, evaluate all criteria and exclude human-pending rows.
+  expect(learning.matchCount).toBe(4);
+  expect(learning.samples.map(x=>x.description).sort()).toEqual(['BR01-X monthly service','BR01-X other account debit','BR01-X refund credit','BR01-X dominated competitor'].sort());
+  const scopeRequest=new NextRequest('http://localhost/api/learning/rules/simulate',{method:'POST',headers:{authorization:`Bearer ${ctx.token}`,'content-type':'application/json','x-company-id':ctx.company.id},body:JSON.stringify({transactionDirection:'debit',conditions:[{field:'description',operator:'contains',value:'BR01-X'},{field:'amount',operator:'greater_than',value:'10'},condition('bankAccountId','equals',ctx.accountA.id)]})});
+  const scopeResponse=await learningSimulateRoute(scopeRequest,{params:Promise.resolve({})});expect(scopeResponse.status).toBe(200);expect((await scopeResponse.json()).matchCount).toBe(2);
+  const conflicts=new Map((bank.matchResult.conflicts??[]).map(c=>[c.transaction.id,c.rules.map(r=>r.id).sort()]));
+  expect(conflicts.get(base.id)).toEqual([genericLow.id,scopedA.id,genericHigh.id].sort());
+  expect(conflicts.get(debitB.id)).toEqual([genericLow.id,scopedB.id,genericHigh.id].sort());
+  expect(conflicts.get(creditA.id)).toEqual([genericLow.id,creditRule.id,genericHigh.id].sort());
+  expect(conflicts.get(tieShared1.id)).toEqual([goldTieOne.id,goldTieTwo.id].sort());expect(conflicts.get(tieShared2.id)).toEqual([goldTieOne.id,goldTieTwo.id].sort());
+  expect(conflicts.size).toBe(7);for(const excluded of [reconciled,decided,excludedByHash])expect(conflicts.has(excluded.id)).toBe(false);
+  expect(bank.matchResult.transactions.map(t=>t.id)).toEqual([textControl.id]);expect(bank.matchResult.matchedRules.map(r=>r.rule.id)).toEqual([unique.id]);expect(bank.matchResult.totalCount).toBe(1);expect(bank.matchResult.totalAmount).toBe(-20);
+  expect(await db.journalEntry.count({where:{companyId:ctx.company.id}})).toBe(0);expect(await db.ruleApplyRecord.count({where:{companyId:ctx.company.id}})).toBe(0);
 });
 
 it('BR-01 modern mode: genuine equal-condition ambiguity is not auto-adjudicated', async () => {

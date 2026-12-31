@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { createSession } from '@/lib/sessions';
+import {executeApplyAllUseCase} from '@/lib/services/apply-all-use-case';
+import {resolveImportRule} from '@/lib/services/rule-precedence-import-resolver';
 import { ImportService } from '@/lib/services/import.service';
 import { FINAL_DECISION_SOURCE_ACTION } from '@/lib/final-decision-trace';
 import { POST as confirmMeaningRoute } from '@/app/api/company-knowledge/confirm-meaning/route';
@@ -61,6 +63,9 @@ async function importCsv(opts: {
     userId: opts.userId,
   });
 }
+
+const url=new URL(process.env.DATABASE_URL??'');
+if(url.hostname!=='127.0.0.1'||url.pathname!=='/accountexpress_bootstraptest'||!url.port||['5432','55481'].includes(url.port)||process.env.NODE_ENV!=='test')throw Error('Refusing any non-disposable database');
 
 describe('Legacy KE accounting authority integrity (Alternative 1 — disposable PG)', () => {
   const createdCompanyIds: string[] = [];
@@ -219,13 +224,20 @@ describe('Legacy KE accounting authority integrity (Alternative 1 — disposable
       rows: [{ date: '2025-04-02', description: 'PAYMENT TO TENTATIVE WITHRULE', amount: -240 }],
     });
     const tx2 = await db.bankTransaction.findFirstOrThrow({ where: { statementId: res2.statementId } });
-    expect(tx2.glAccountId).toBe(hWithRule.glRuleId);
-    expect(tx2.matchedRuleId).toBe(rule.id);
-    expect(tx2.journalEntryId).not.toBeNull();
-    const trace2 = await db.auditLog.findFirstOrThrow({
-      where: { companyId: hWithRule.companyId, action: FINAL_DECISION_SOURCE_ACTION, entityId: tx2.id },
-    });
-    expect(JSON.parse(trace2.details ?? '{}').source).toBe('RULE');
+    // An active posting rule owns the deterministic candidate, but importing
+    // cannot authorize a journal or final attribution. Knowledge remains advisory.
+    expect(tx2.glAccountId).toBeNull();expect(tx2.matchedRuleId).toBeNull();expect(tx2.journalEntryId).toBeNull();
+    const proposal=await resolveImportRule({...tx2,amount:Number(tx2.amount),bankAccountId:hWithRule.bankAccountId},[rule],hWithRule.companyId);
+    expect(proposal).toMatchObject({matchedRuleId:rule.id,glAccountId:hWithRule.glRuleId});
+    expect(await db.auditLog.count({where:{companyId:hWithRule.companyId,action:FINAL_DECISION_SOURCE_ACTION,entityId:tx2.id}})).toBe(0);
+    // Explicit classification-only configuration permits classification but
+    // never a journal, proving RULE provenance still wins over tentative KE.
+    await db.bankRule.update({where:{id:rule.id},data:{postingMode:'classify_only'}});
+    const res3=await importCsv({companyId:hWithRule.companyId,bankAccountId:hWithRule.bankAccountId,userId:hWithRule.userId,fileName:'tent-withrule-classify.csv',rows:[{date:'2025-04-03',description:'PAYMENT TO TENTATIVE WITHRULE',amount:-241}]});
+    const classified=await db.bankTransaction.findFirstOrThrow({where:{statementId:res3.statementId}});
+    expect(classified.glAccountId).toBe(hWithRule.glRuleId);expect(classified.matchedRuleId).toBe(rule.id);expect(classified.journalEntryId).toBeNull();
+    const trace2=await db.auditLog.findFirstOrThrow({where:{companyId:hWithRule.companyId,action:FINAL_DECISION_SOURCE_ACTION,entityId:classified.id}});expect(JSON.parse(trace2.details??'{}').source).toBe('RULE');
+    expect(await db.journalEntry.count({where:{companyId:hWithRule.companyId}})).toBe(0);
   });
 
   it('3: blocks legacy certain treatments lacking multi-factor human accreditation (including isolated single-field cases)', async () => {
@@ -596,9 +608,8 @@ describe('Legacy KE accounting authority integrity (Alternative 1 — disposable
     const txRule = await db.bankTransaction.findFirstOrThrow({
       where: { statementId: newImp.statementId, description: 'ELECTRIC UTILITY CO' },
     });
-    expect(txRule.glAccountId).toBe(h.glRuleId);
-    expect(txRule.matchedRuleId).toBe(rule.id);
-    expect(txRule.journalEntryId).not.toBeNull();
+    expect(txRule.glAccountId).toBeNull();expect(txRule.matchedRuleId).toBeNull();expect(txRule.journalEntryId).toBeNull();
+    expect(await resolveImportRule({...txRule,amount:Number(txRule.amount),bankAccountId:h.bankAccountId},[rule],h.companyId)).toMatchObject({matchedRuleId:rule.id,glAccountId:h.glRuleId});
 
     // BR-04 row stays unclassified while smart-classify still recalls it
     const txBr04 = await db.bankTransaction.findFirstOrThrow({
@@ -633,7 +644,7 @@ describe('Legacy KE accounting authority integrity (Alternative 1 — disposable
     expect(reloadedOldJe.status).toBe('posted');
     expect(reloadedOldJe.lines).toHaveLength(2);
 
-    // 8 & 10) Locked fiscal period aborts atomically with ZERO partial writes (not even uncategorized rows, statements, JE, or AuditLog)
+    // 8 & 10) Locked fiscal period may preserve raw bank evidence, but forbids all posting and account assignment before review.
     await db.fiscalPeriod.create({
       data: {
         companyId: h.companyId,
@@ -651,18 +662,11 @@ describe('Legacy KE accounting authority integrity (Alternative 1 — disposable
       db.auditLog.count({ where: { companyId: h.companyId, action: FINAL_DECISION_SOURCE_ACTION } }),
     ]);
 
-    await expect(
-      importCsv({
-        companyId: h.companyId,
-        bankAccountId: h.bankAccountId,
-        userId: h.userId,
-        fileName: 'may-locked.csv',
-        rows: [
-          { date: '2025-05-10', description: 'UNMATCHED PENDING', amount: -50 },
-          { date: '2025-05-11', description: 'ELECTRIC UTILITY CO', amount: -320 },
-        ],
-      }),
-    ).rejects.toThrow();
+    const locked=await importCsv({companyId:h.companyId,bankAccountId:h.bankAccountId,userId:h.userId,fileName:'may-locked.csv',rows:[{date:'2025-05-10',description:'UNMATCHED PENDING',amount:-50},{date:'2025-05-11',description:'ELECTRIC UTILITY CO',amount:-320}]});
+    expect(locked.transactionCount).toBe(2);expect(locked.autoCategorizedCount).toBe(0);expect(locked.deferredRuleReviews).toEqual([{ruleId:rule.id,ruleName:rule.name,count:1}]);
+    const lockedRows=await db.bankTransaction.findMany({where:{statementId:locked.statementId}});expect(lockedRows).toHaveLength(2);expect(lockedRows.every(t=>!t.glAccountId&&!t.matchedRuleId&&!t.journalEntryId)).toBe(true);
+    const preview=await executeApplyAllUseCase(h.companyId,{userId:h.userId,requirePostingReview:true,selectedMovementIds:lockedRows.map(t=>t.id)});
+    expect(preview.enforcement?.status).toBe('BLOCKED');expect(preview.postingReview?.rows.some(r=>r.reasons.includes('fiscal_period_locked'))).toBe(true);
 
     const countsAfterLocked = await Promise.all([
       db.bankStatement.count({ where: { companyId: h.companyId } }),
@@ -671,6 +675,6 @@ describe('Legacy KE accounting authority integrity (Alternative 1 — disposable
       db.journalLine.count({ where: { entry: { companyId: h.companyId } } }),
       db.auditLog.count({ where: { companyId: h.companyId, action: FINAL_DECISION_SOURCE_ACTION } }),
     ]);
-    expect(countsAfterLocked).toEqual(countsBeforeLocked);
+    expect(countsAfterLocked).toEqual([countsBeforeLocked[0]+1,countsBeforeLocked[1]+2,...countsBeforeLocked.slice(2)]);
   });
 });

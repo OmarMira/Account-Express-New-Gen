@@ -18,7 +18,7 @@ describe('preventive posting review',()=>{
   expect(postingReviewDecision(review,true,undefined)).toBe('CONFIRMATION_REQUIRED');
   expect(postingReviewDecision(review,true,'stale')).toBe('CONFIRMATION_REQUIRED');
   expect(postingReviewDecision(review,true,review.snapshot)).toBe('EXECUTED');
-  expect(m.audit).toHaveBeenCalledWith('tenant','operator',['rule'],{forPosting:true});
+  expect(m.audit).toHaveBeenCalledWith('tenant','operator',['rule'],expect.objectContaining({forPosting:true,postingMovementIds:['tx'],reader:expect.any(Object)}));
  });
  it('blocks confirmed incompatible account without an override',async()=>{
   m.audit.mockResolvedValue([{...audit,economic:[{direction:'credit',status:'conflict',reason:'account_mismatch'}]}]);
@@ -50,9 +50,9 @@ describe('preventive posting review',()=>{
   expect(first.snapshot).not.toBe(second.snapshot);
   expect(m.transactions.mock.calls[0][0].where.statement).toMatchObject({companyId:'tenant',bankAccount:{companyId:'tenant'}});
  });
- it('blocks classification-only rules and exposes previous use',async()=>{
+ it('previews classification-only without granting permission to post and exposes previous use',async()=>{
   m.rules.mockResolvedValue([{...rule,postingMode:'classify_only'}]);m.audit.mockResolvedValue([{...audit,assigned:5,posted:5}]);
-  const result=await buildPostingReview('tenant','operator',match);expect(result.rows[0]).toMatchObject({historicalUse:true,reasons:['rule_not_postable']});
+  const result=await buildPostingReview('tenant','operator',match);expect(result.rows[0]).toMatchObject({historicalUse:true,postingMode:'classify_only',reasons:[]});expect(postingReviewDecision(result,false,result.snapshot)).toBe('CONFIRMATION_REQUIRED');
  });
  it('no movements means no posting and no confirmation dance',async()=>{
   const r=await buildPostingReview('tenant','operator',{...match,matchedRules:[],transactions:[],totalCount:0});expect(r.rows).toEqual([]);expect(postingReviewDecision(r,false,undefined)).toBe('EXECUTED');

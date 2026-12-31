@@ -1,3 +1,5 @@
+import {evaluateCondition} from '@/lib/rule-engine/conditions';
+import {normalizeInputsForCompatibility} from './rule-precedence-compat';
 import { normalizeText } from '@/lib/rule-engine/conditions/normalize';
 import { bankAccountScopeAllows, isBankAccountCondition } from '@/lib/rule-engine/bank-account-scope';
 import { evaluateTransactionAgainstRules, type RuleMatchOutput, type RulePrecedenceRule, type RulePrecedenceTransaction } from './rule-precedence-engine';
@@ -23,13 +25,26 @@ function invalidRuleCouldAffect(tx:RulePrecedenceTransaction,rule:StoredRule):bo
     const value=(scope[0] as {value?:unknown}).value;
     if(bankAccountScopeAllows(scope,value)&&!bankAccountScopeAllows(scope,tx.bankAccountId))return false;
   }
-  if(!Array.isArray(rule.conditions)||!rule.conditions.length||!rule.conditionType||rule.conditionValue==null)return true;
-  try{
-    const complete={...rule,conditionType:null,conditionValue:null};
-    const legacy={...rule,conditions:undefined};
-    const representations=[complete,legacy].map(r=>({...r,conditions:validateBankRuleDefinition(r)}));
-    return representations.some(r=>evaluateTransactionAgainstRules(tx,[r]).candidates.length>0);
-  }catch{return true;}
+  // Each persisted representation is potentially authoritative until the user
+  // repairs it. A well-formed false conjunct proves that representation cannot
+  // match, even if another conjunct is unreadable. An invalid conjunct is
+  // UNKNOWN, never silently normalized (e.g. negative amount) or false.
+  // Restrict disjointness proof to validated elementary predicates. Complex
+  // condition evaluators can fail closed internally; that is not proof of absence.
+  const falsePredicate=(projection:StoredRule):boolean=>{
+    try{
+      const [condition]=validateBankRuleDefinition({...projection,transactionDirection:'any'});
+      if(!condition||!['description_eq','description_contains','description_starts_with','description_ends_with','amount_eq','amount_gt','amount_lt','amount_range'].includes(condition.type))return false;
+      const actual={...tx,id:tx.id??'',bankAccountId:tx.bankAccountId??'',companyId:tx.companyId??''};
+      const {cond,tx:compatible}=normalizeInputsForCompatibility(condition,actual);
+      return evaluateCondition(cond,compatible).match===false;
+    }catch{return false;}
+  };
+  const fullPresent=rule.conditions!=null;
+  const legacyPresent=rule.conditionType!=null||rule.conditionValue!=null;
+  const fullDisjoint=Array.isArray(rule.conditions)&&rule.conditions.some(condition=>condition&&typeof condition==='object'&&!(Object.hasOwn(condition,'type')&&Object.hasOwn(condition,'field'))&&falsePredicate({...rule,conditions:[condition],conditionType:null,conditionValue:null}));
+  const legacyDisjoint=Boolean(rule.conditionType&&rule.conditionValue!=null&&falsePredicate({...rule,conditions:undefined}));
+  return !((fullPresent||legacyPresent)&&(!fullPresent||fullDisjoint)&&(!legacyPresent||legacyDisjoint));
 }
 
 /** One authoritative candidate contract. Ranking is advisory: overlapping rules

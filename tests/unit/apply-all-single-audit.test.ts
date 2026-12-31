@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/db', () => ({ db: {
   $transaction: mocks.transaction,
+  company:{findUnique:vi.fn(async()=>({entityFirstMode:false}))},
   auditLog: { create: mocks.outsideAudit },
   bankTransaction: { findUnique: mocks.findTransaction },
   bankRule: { findUnique: mocks.findRule, findMany: mocks.findRules },
@@ -44,7 +45,7 @@ describe('manual rule ambiguity audit', () => {
     vi.resetAllMocks();
     persisted = { applied: false, audited: false };
     pending = { ...persisted };
-    const rule = { id: 'rule-1', companyId: 'company-1', name: 'Synthetic rule', isActive: true, priority: 1 };
+    const rule = { id: 'rule-1', companyId: 'company-1', name: 'Synthetic rule', isActive: true, priority: 1,transactionDirection:'debit',conditionType:'contains',conditionValue:'Synthetic',conditions:[{field:'description',operator:'contains',value:'Synthetic'}],glAccountId:'expense',debitGlAccountId:'expense',creditGlAccountId:null };
     mocks.findTransaction.mockResolvedValue({
       id: 'bank-1', date: new Date('2025-03-15'), description: 'Synthetic movement', amount: -20,
       journalEntryId: null, statement: { companyId: 'company-1', bankAccountId: 'account-1' },

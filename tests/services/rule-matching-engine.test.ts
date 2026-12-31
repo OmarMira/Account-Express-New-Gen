@@ -765,70 +765,8 @@ describe('Apply All reports rule conflicts instead of picking a winner', () => {
     expect(result.totalCount).toBe(1);
   });
 
-  it('writes nothing for a conflicted movement while an unambiguous movement still applies', async () => {
-    const gasRule = applyAllRule({ id: 'rule-a', name: 'Gas Rule', priority: 1, conditionValue: 'gas', glAccountId: 'gl-a' });
-    const stationRule = applyAllRule({ id: 'rule-b', name: 'Station Rule', priority: 2, conditionValue: 'station', glAccountId: 'gl-b' });
-    const groceryRule = applyAllRule({ id: 'rule-c', name: 'Grocery Rule', priority: 3, conditionValue: 'grocery', glAccountId: 'gl-c' });
-    const conflicted = movement({ id: 'tx-conflict' });
-    const unambiguous = movement({ id: 'tx-ok', description: 'GROCERY MARKET', amount: -20 });
-    setupMatch([gasRule, stationRule, groceryRule], [conflicted, unambiguous]);
-
-    const match = await matchTransactions('c1');
-    expect(match.conflicts).toHaveLength(1);
-    expect(match.conflicts![0].transaction.id).toBe('tx-conflict');
-    expect(match.matchedRules.map((r) => [r.rule.id, r.txIds])).toEqual([['rule-c', ['tx-ok']]]);
-    expect(match.totalCount).toBe(1);
-    expect(match.totalAmount).toBe(-20);
-
-    mockJournalService.createFromBankTransaction.mockResolvedValue('je-1');
-    const writeCalls: any[] = [];
-    const tx = {
-      bankRule: { findMany: vi.fn().mockResolvedValue([gasRule, stationRule, groceryRule]) },
-      pendingApproval: { findMany: vi.fn().mockResolvedValue([]) },
-      bankTransaction: {
-        findMany: vi.fn(async (args: any) => {
-          if (args?.where?.glAccountId) {
-            return [{
-              id: 'tx-ok', date: unambiguous.date, amount: unambiguous.amount,
-              description: unambiguous.description, glAccountId: 'gl-c', statementId: 'stmt-1',
-            }];
-          }
-          if (args?.select?.date) return [{ id: 'tx-ok', date: unambiguous.date }];
-          return [{ id: 'tx-ok' }];
-        }),
-        updateManyAndReturn: vi.fn(async (args: any) => {
-          writeCalls.push(args);
-          const ids = args.where.AND[1].id.in as string[];
-          return ids.map((id) => ({ id }));
-        }),
-        updateMany: vi.fn(),
-      },
-      bankStatement: { findMany: vi.fn().mockResolvedValue([{ id: 'stmt-1', bankAccountId: 'ba-1' }]) },
-      bankAccount: { findMany: vi.fn().mockResolvedValue([{ id: 'ba-1', glAccountId: 'gl-bank' }]) },
-      journalEntry: { updateMany: vi.fn() },
-      ruleApplyRecord: { create: vi.fn().mockResolvedValue({ id: 'record-1' }) },
-    };
-
-    const applied = await executeApplyAll('c1', tx, match, { userId: 'u1', origin: 'batch' });
-
-    expect(applied.appliedCount).toBe(1);
-    expect(tx.bankTransaction.updateManyAndReturn).toHaveBeenCalledTimes(1);
-    expect(writeCalls).toHaveLength(1);
-    expect(writeCalls[0].where.AND[1].id.in).toEqual(['tx-ok']);
-    expect(JSON.stringify(writeCalls)).not.toContain('tx-conflict');
-    expect(writeCalls[0].data).toEqual({ glAccountId: 'gl-c', matchedRuleId: 'rule-c' });
-    expect(mockJournalService.createFromBankTransaction).toHaveBeenCalledTimes(1);
-    expect(mockJournalService.createFromBankTransaction.mock.calls[0][1].bankTxId).toBe('tx-ok');
-    expect(tx.ruleApplyRecord.create).toHaveBeenCalledTimes(1);
-    expect(tx.bankTransaction.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ['tx-ok'] } },
-      data: { ruleApplyRecordId: 'record-1' },
-    });
-    expect(tx.journalEntry.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ['je-1'] } },
-      data: { ruleApplyRecordId: 'record-1' },
-    });
-  });
+  // The mixed-conflict financial write is covered using real PostgreSQL in
+  // bank-rule-reviewed-writer.pg.test.ts; the read-only cases remain here.
 
   it('creates no apply record or write when every movement conflicts', async () => {
     const gasRule = applyAllRule({ id: 'rule-a', name: 'Gas Rule', conditionValue: 'gas' });

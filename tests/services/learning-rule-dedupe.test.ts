@@ -27,6 +27,7 @@ vi.mock('@/lib/db', () => {
       create: mocks.ruleCreate,
     },
     entityContext: {
+      findUnique:vi.fn(async()=>null),
       upsert: mocks.entityContextUpsert,
     },
     $transaction: mocks.transaction,

@@ -44,17 +44,20 @@ vi.mock('@/lib/db', () => {
     },
     bankTransaction: {
       findMany: mocks.bankTransactionFindMany,
+      count:vi.fn(async()=>0),
     },
     pendingApproval: {
       findMany: mocks.pendingApprovalFindMany,
     },
     bankRule: {
       findFirst: mocks.ruleFindFirst,
+      findFirstOrThrow:mocks.ruleFindFirst,
       findMany: mocks.ruleFindMany,
       create: mocks.ruleCreate,
       update: mocks.ruleUpdate,
     },
     entityContext: {
+      findUnique:vi.fn(async()=>null),
       upsert: mocks.entityContextUpsert,
     },
     companyKnowledge: {
@@ -225,6 +228,7 @@ beforeEach(() => {
   mocks.pendingApprovalFindMany.mockResolvedValue([]);
 
   mocks.entityContextUpsert.mockResolvedValue({ id: 'ctx-1' });
+  mocks.queryRaw.mockImplementation(async(sql:{values?:unknown[]})=>[{id:String(sql.values?.at(-1)??'rule-1')}]);
   mocks.transaction.mockImplementation(async (work: (tx: unknown) => Promise<unknown>) => work(db));
 });
 

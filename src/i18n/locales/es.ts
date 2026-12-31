@@ -654,6 +654,9 @@ const es = {
       correction_answer: "Corrección de la respuesta",
       correction_previous: "Ver respuestas anteriores",
       correction_explanation: "Escribí el dato concreto y pulsá Enter o Guardar y reanalizar. Se conserva la respuesta anterior; no se cambian cuentas, reglas ni movimientos.",
+      correction_scope_reusable: "Propósito confirmado para futuros movimientos de esta regla, banco y dirección.",
+      correction_scope_selection_only: "La respuesta se guardó solo para esta selección; falta respaldo para reutilizarla en futuros movimientos.",
+      correction_scope_checkbox: "Recordar este propósito confirmado también para futuros movimientos que coincidan con esta regla, cuenta bancaria y dirección. No contabiliza nada.",
       correction_save: "Guardar y reanalizar",
       correction_saved: "Respuesta guardada. La ficha se volvió a analizar sin cambiar cuentas ni movimientos.",
       correction_saved_pending: "Respuesta guardada. No se pudo actualizar el análisis; volvé a analizar esta ficha.",
@@ -2206,6 +2209,7 @@ const es = {
     invalidObservedProfile:'No hay evidencia válida de la dirección. Volvé a escanear los movimientos.',
     missingSelectionEvidence:'No se pudo verificar la selección de movimientos para guardar tu explicación. Volvé a revisar el grupo.',
     existingRuleReview:'{count} movimientos requieren revisar reglas existentes. No se propondrá una regla automática para ellos.',
+    accountSelectionQuestion: '¿Qué cuenta seleccionaste?',
     confirmedMeaningWillBeSaved:'Al confirmar, se guardará tu explicación para los movimientos revisados, sin activar ni contabilizar la regla.',
     title: 'Asistente de Clasificación Inteligente',
     description:
@@ -4280,7 +4284,7 @@ const es = {
     "rules": {
       "correctClarification": {
         "title": "Corregir una aclaración",
-        "body": "Usá Editar o Responder para corregir o completar el dato. Enter guarda la aclaración y reanaliza la ficha; una respuesta idéntica solo reanaliza. Se conserva el historial confirmado de la regla y su alcance. No cambia cuentas ni asientos."
+        "body": "Usá Editar o Responder para corregir o completar el dato. Enter guarda la aclaración y reanaliza la ficha; una respuesta idéntica solo reanaliza. La identidad y la cuenta elegida no prueban el propósito. Confirmá por separado si el servicio ya se prestó, fue un anticipo o canceló un saldo anterior. Recordar para futuros movimientos es opcional y requiere una explicación respaldada. No cambia cuentas ni asientos."
       },
       "subaccountCreate": {
         "title": "Crear subcuenta",

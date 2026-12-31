@@ -12,7 +12,6 @@ import { validateDirectionProfile } from '@/lib/services/direction-validation';
 import { projectLegacyRuleFields, validateBankRuleDefinition } from '@/lib/services/bank-rule-definition';
 import { inspectRuleAccountScope,withScopedBankAccount } from '@/lib/services/scoped-bank-rule-write';
 import { exactBankClarificationId,saveBankClarifications,bindSelectionEvidenceToRule } from '@/lib/services/assistant-conversation-memory';
-import { economicClarificationQuestions } from '@/lib/services/economic-clarification-contract';
 import { ConflictError } from '@/lib/api-error';
 import { memoryDirectionCompatible } from '@/lib/services/direction-filter';
 
@@ -422,7 +421,10 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       if(meaning){
         const dbTx=tx as unknown as Prisma.TransactionClient;
         const id=exactBankClarificationId(companyId,userId,meaning.bankAccountId,meaning.ids);
-        const answers=[{question:economicClarificationQuestions.missing_purpose.es,answer:meaning.answer}];
+        const question=meaning.kind==='account_selection'
+          ? (meaning.locale==='en'?'Which account did you select?':'¿Qué cuenta seleccionaste?')
+          : (meaning.locale==='en'?`Who or what is "${pattern}" for your business?`:`¿Quién o qué es "${pattern}" para tu negocio?`);
+        const answers=[{question,answer:meaning.answer,kind:meaning.kind}];
         const saved=await saveBankClarifications(companyId,id,answers,[],{userId,bankAccountId:meaning.bankAccountId,ids:meaning.ids},dbTx);
         if(!saved||!await bindSelectionEvidenceToRule(dbTx,companyId,userId,meaning.bankAccountId,meaning.ids,newRule.id))
           throw new ConflictError('La evidencia existente o la selección cambió. Revisá los movimientos antes de guardar.');

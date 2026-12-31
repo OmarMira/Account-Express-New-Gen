@@ -23,6 +23,7 @@ import {
   type ResolvedBehaviorMeaning,
 } from '@/memory/classification-knowledge';
 import { resolveEntity } from '@/memory/entity-resolution';
+import {exactMovementDirection,memoryDirectionCompatible,roleIsValidForDirection} from './direction-filter';
 import { validateDirectionProfile } from '@/lib/services/direction-validation';
 
 type TxClient = Parameters<Parameters<typeof db.$transaction>[0]>[0];
@@ -430,7 +431,18 @@ export async function getEntityCandidates(companyId: string): Promise<EntityCand
     return state==='uncovered'?[{id:t.id,description:t.description,amount:t.amount,date:date.toISOString()}]:[];
   });
   if(!raw.length)return [];
-  return clusterCandidates(raw,config).map(c=>({...c,hasContext:false,contextRole:'',suggestedAccountId:undefined,suggestedAccountCode:undefined}));
+  // Remembered relationship and actual rule coverage are independent. Exact
+  // company-owned, operator-confirmed context is advisory, never a reason to
+  // remove a movement or to certify the economic posting.
+  const contexts=await db.entityContext.findMany({where:{companyId,source:'user'},include:{glAccount:{select:{id:true,code:true,companyId:true,isActive:true}}}});
+  return clusterCandidates(raw,config).map(c=>{
+    const direction=exactMovementDirection(c.directionProfile);
+    const matches=contexts.filter(ctx=>ctx.companyId===companyId&&ctx.source==='user'&&normalizePattern(ctx.pattern)===normalizePattern(c.canonicalName)&&memoryDirectionCompatible(ctx.transactionDirection,direction)&&roleIsValidForDirection(ctx.role,c.directionProfile).valid);
+    const known=matches.length===1?matches[0]:undefined;
+    // A remembered account is only an advisory choice; not a verified purpose.
+    const account=known?.glAccount?.companyId===companyId&&known.glAccount.isActive?known.glAccount:undefined;
+    return {...c,hasContext:Boolean(known),contextRole:known?.role??'',suggestedAccountId:account?.id,suggestedAccountCode:account?.code};
+  });
 }
 // ─── BR-04 part 1 — identity + remembered meaning (READ ONLY) ────────────
 //

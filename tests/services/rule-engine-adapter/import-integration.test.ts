@@ -45,7 +45,7 @@ describe('ImportService — V2 flag integration', () => {
   })
 
   describe('RULE_ENGINE_V2_ENABLED=false (legacy)', () => {
-    it('uses findMatchingRule and reports the unassigned candidate for review', async () => {
+    it('uses the canonical rule evaluator and reports the unassigned candidate for review', async () => {
       await db.bankRule.create({
         data: {
           companyId: company.id,
@@ -70,7 +70,7 @@ describe('ImportService — V2 flag integration', () => {
       expect(result.autoCategorizedCount).toBe(0)
       expect(result.deferredRuleReviews?.reduce((sum,r)=>sum+r.count,0)).toBe(1)
       expect(result.transactionCount).toBe(1)
-      expect(mockFindMatchingRule).toHaveBeenCalled()
+      expect(mockFindMatchingRule).not.toHaveBeenCalled()
 
       const txs = await db.bankTransaction.findMany({
         where: { statement: { companyId: company.id } },
@@ -93,7 +93,7 @@ describe('ImportService — V2 flag integration', () => {
       })
 
       expect(result.autoCategorizedCount).toBe(0)
-      expect(mockFindMatchingRule).toHaveBeenCalled()
+      expect(mockFindMatchingRule).not.toHaveBeenCalled()
 
       const txs = await db.bankTransaction.findMany({
         where: { statement: { companyId: company.id } },
@@ -109,7 +109,7 @@ describe('ImportService — V2 flag integration', () => {
       vi.stubEnv('RULE_ENGINE_V2_ENABLED', 'true')
     })
 
-    it('calls runRuleEngineV2 and maps matched outcome', async () => {
+    it('does not call V2 to decide an existing canonical rule match before review', async () => {
       const rule = await db.bankRule.create({
         data: {
           companyId: company.id,
@@ -140,7 +140,7 @@ describe('ImportService — V2 flag integration', () => {
       expect(result.autoCategorizedCount).toBe(0)
       expect(result.deferredRuleReviews?.reduce((sum,r)=>sum+r.count,0)).toBe(1)
       expect(result.transactionCount).toBe(1)
-      expect(mockRunRuleEngineV2).toHaveBeenCalledOnce()
+      expect(mockRunRuleEngineV2).not.toHaveBeenCalled()
 
       const txs = await db.bankTransaction.findMany({
         where: { statement: { companyId: company.id } },

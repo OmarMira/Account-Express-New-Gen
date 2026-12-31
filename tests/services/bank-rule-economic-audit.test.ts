@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {auditEconomicAccount} from '@/lib/services/bank-rule-economic-audit';
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import type {GuidanceAccount} from '@/lib/services/entity-account-guidance';
 type Input=Parameters<typeof auditEconomicAccount>[0];
 const make=(id:string,name:string,accountType:string,normalBalance:string,parentId:string|null=null):GuidanceAccount=>({id,name,code:'TEST-'+id,accountType,normalBalance,parentId,isActive:true});
@@ -12,6 +13,7 @@ const purchases=make('f','Purchases','expense','debit');
 const material=make('g','Purchases · Example Vendor','expense','debit','f');
 const chart=[fee,debt,equity,draws,revenue,purchases,material];
 const group=(...answers:string[])=>({samples:['signed bank transaction'],history:answers.map(answer=>({question:'Purpose?',answer}))});
+const earned=(g:ReturnType<typeof group>)=>({...g,history:[...g.history,{question:economicClarificationQuestions.recognition_basis.es,answer:receiptBasisLabels.earned_service.es,receiptBasis:'earned_service' as const}]});
 const audit=(overrides:Partial<Input>={})=>auditEconomicAccount({direction:'debit',account:fee,intent:null,chart,groups:[group('Bank fee')],identity:'Fictitious Co',companyName:'Example Company',...overrides});
 describe('independent economic audit',()=>{
  it('compares independent exact evidence to actual catalog, not fixed codes',()=>expect(audit()).toMatchObject({status:'supported',reason:'exact_account',reference:{code:'TEST-a'}}));
@@ -69,9 +71,10 @@ it('does not derive a subaccount scope from a negated historical answer',()=>{
 it('checks receivable ledger before repeating the question on a confirmed service receipt',()=>{
  const customer=make('service-customer','Example Customer','revenue','credit',revenue.id);
  const g=group('Cobro por servicio de reparación de una casa');
- expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Example Customer',groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
+ expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Example Customer',groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'recognition_basis'});
+ expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Example Customer',groups:[earned(g)],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
  const cash=make('cash','Cash and Cash Equivalents','asset','debit');
- expect(audit({direction:'credit',account:cash,chart:[...chart,customer,cash],identity:'Example Customer',groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'conflict',reason:'account_mismatch'});
+ expect(audit({direction:'credit',account:cash,chart:[...chart,customer,cash],identity:'Example Customer',groups:[earned(g)],receivableLedgerEmpty:true})).toMatchObject({status:'conflict',reason:'account_mismatch'});
  expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Example Customer',groups:[g],receivableLedgerEmpty:false})).toMatchObject({status:'review',reason:'recognition_basis'});
 });
 it('validates confirmed recurring rent using the same current chart instead of asking the purpose again',()=>{
@@ -93,7 +96,8 @@ it('recovers an existing intent only from confirmed economic purpose, not an acc
 it('uses explicit service purpose with plural or ordinary spelling variation without guessing from a company name',()=>{
   const customer=make('service-another','Another Customer','revenue','credit',revenue.id);
   for(const purpose of ['Cobro por transportes de pasajeros','Pago de trasportes de personas','Cobro por reparaciones de equipos']){
-    expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Another Customer',groups:[group(purpose)],receivableLedgerEmpty:true})).toMatchObject({status:'supported'});
+    expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Another Customer',groups:[group(purpose)],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'recognition_basis'});
+    expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Another Customer',groups:[earned(group(purpose))],receivableLedgerEmpty:true})).toMatchObject({status:'supported'});
   }
   expect(audit({direction:'credit',account:customer,chart:[...chart,customer],identity:'Another Customer',groups:[group('Anticipo por transportes')],receivableLedgerEmpty:true})).toMatchObject({status:'review'});
 });
@@ -106,10 +110,33 @@ it.each(['no','no tengo desglose de nada','No dispongo del documento','I need to
 
 it('distinguishes an affirmative economic purpose from explicitly excluded recognition alternatives',()=>{
  const positive=group('Ingreso por servicios de consultoría prestados por la empresa, no es un anticipo ni un saldo pendiente.');
- expect(audit({direction:'credit',account:revenue,groups:[positive],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
+ expect(audit({direction:'credit',account:revenue,groups:[positive],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'recognition_basis'});
+ expect(audit({direction:'credit',account:revenue,groups:[earned(positive)],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
  expect(audit({direction:'credit',account:revenue,groups:[positive],receivableLedgerEmpty:false})).toMatchObject({status:'review',reason:'recognition_basis'});
  for(const answer of ['No es un ingreso por servicios','Ingreso por servicios, no es un servicio','Ingreso por servicios, no estoy seguro','Anticipo por servicios, no es un saldo pendiente','Income from services, not an advance but a loan']){
   expect(audit({direction:'credit',account:revenue,groups:[group(answer)],receivableLedgerEmpty:true}).status).not.toBe('supported');
  }
- expect(audit({direction:'credit',account:revenue,groups:[group('Revenue for consulting services, not an advance or outstanding balance')],receivableLedgerEmpty:true})).toMatchObject({status:'supported'});
+ expect(audit({direction:'credit',account:revenue,groups:[earned(group('Revenue for consulting services, not an advance or outstanding balance'))],receivableLedgerEmpty:true})).toMatchObject({status:'supported'});
+});
+
+// Independent audit N2/N3: adversarial free text and provenance.
+it.each(['Ingreso por servicios que nunca se prestaron','Payment for consulting services never delivered','Es un cliente de servicios','Es una transaccion para Service Revenue (cuenta R1)'])('never certifies free text by matching service keywords: %s',answer=>{
+ expect(audit({direction:'credit',account:revenue,groups:[group(answer)],receivableLedgerEmpty:true}).status).not.toBe('supported');
+});
+it.each(['identity','account_selection'] as const)('does not treat wizard %s as economic purpose',kind=>{
+ const g={samples:['Payment'],history:[{question:'Who or what is the entity for your business?',answer:'Payment for consulting services',kind}]};
+ expect(audit({direction:'credit',account:revenue,groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'missing_purpose'});
+});
+it('does not accept an asserted recognition answer outside its question',()=>{
+ const g={samples:['Payment'],history:[{question:'Purpose?',answer:'Cobro por servicios prestados',receiptBasis:'earned_service' as const}]};
+ expect(audit({direction:'credit',account:revenue,groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'recognition_basis'});
+});
+it('a structured answer cannot silently override contrary economic evidence',()=>{
+ for(const answer of ['Ingreso por servicios que nunca se prestaron','Payment for consulting services never delivered','Anticipo por servicios'])expect(audit({direction:'credit',account:revenue,groups:[earned(group(answer))],receivableLedgerEmpty:true}).status).not.toBe('supported');
+});
+
+it('a new purpose outside the service vocabulary can be confirmed by the actual operator choice, not a hardcoded phrase',()=>{
+ const g=group('Clases de cerámica ya dictadas a los alumnos');
+ expect(audit({direction:'credit',account:revenue,groups:[g],receivableLedgerEmpty:true})).toMatchObject({status:'review',reason:'recognition_basis'});
+ expect(audit({direction:'credit',account:revenue,groups:[earned(g)],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
 });

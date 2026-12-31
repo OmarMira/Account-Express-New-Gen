@@ -33,14 +33,14 @@ describe('Apply All progression through unmatched prefixes', () => {
     mockDb.pendingApproval.findMany.mockResolvedValue([]);
   });
 
-  it('leaves a loan needing clarification pending while another movement proceeds', async () => {
+  it('describes both matching rows, leaving economic posting eligibility to the review gate', async () => {
     mockDb.bankRule.findMany.mockResolvedValue([{ ...rule, conditionValue: 'payment' }]);
     mockDb.bankTransaction.findMany.mockResolvedValue([
       row('01', 'Loan payment principal and interest'), row('02', 'Office payment'),
     ]);
     const result = await matchTransactions('c1');
-    expect(result.transactions.map(tx => tx.id)).toEqual(['02']);
-    expect(result.totalCount).toBe(1);
+    expect(result.transactions.map(tx => tx.id)).toEqual(['01','02']);
+    expect(result.totalCount).toBe(2);
     expect(result.remaining).toBe(0);
   });
 

@@ -47,7 +47,7 @@ describe('deterministic import and informational consultation',()=>{
     expect(await resolveImportRule(tx,[{...rule,companyId:'other'}],'c1')).toMatchObject({matchedRuleId:null});
   });
   it('invalid definition blocks rather than consulting another evaluator',async()=>{
-    await expect(resolveImportRule(tx,[{...rule,conditionValue:'contradiction'}],'c1')).rejects.toMatchObject({code:'RULE_DEFINITION_REVIEW_REQUIRED'});
+    await expect(resolveImportRule(tx,[{...rule,conditionValue:'contradiction'}],'c1')).resolves.toMatchObject({matchedRuleId:null,glAccountId:null,deterministicResult:'definition_review',definitionReviewRuleIds:[rule.id]});
     expect(m.proposal).not.toHaveBeenCalled();
   });
 });

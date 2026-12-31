@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -49,7 +50,7 @@ import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assi
 import { revertApplyRecord } from '@/lib/services/rollback-apply.service';
 async function confirmedContext(f:Awaited<ReturnType<typeof fixture>>,id:string){
  const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[id]);if(!key)throw Error('Missing evidence key');
- await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'}]);
+ await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
 }
 const options=(f:Awaited<ReturnType<typeof fixture>>)=>({requirePostingReview:true,userId:f.user.id});
 import { POST as journalAction } from '@/app/api/journal/[id]/route';
@@ -139,4 +140,34 @@ it('an unreadable rule remains safely blocked in its provable scope, never a sil
  expect(evaluateBankRuleDecision(tx,stored).winner?.ruleId).toBe(negative.id);
  const blocked=evaluateBankRuleDecision({...tx,amount:10},stored);
  expect(blocked).toMatchObject({reason:'RULE_DEFINITION_REVIEW',definitionReviewRuleIds:[malformed.id]});
+});
+it('N1 isolates a persisted negative amount condition without blocking unrelated matching rules',async()=>{
+ const f=await fixture();
+ const safe=await f.rule({name:'Safe workshop',conditionValue:'WORKSHOP',conditions:[{field:'description',operator:'contains',value:'WORKSHOP'}],postingMode:'classify_only'});
+ const bad=await f.rule({name:'Legacy invalid amount',conditionValue:'LARGE',conditions:[{field:'description',operator:'contains',value:'LARGE'},{field:'amount',operator:'amount_greater',value:-500}],postingMode:'classify_only'});
+ const stored=await db.bankRule.findMany({where:{companyId:f.company.id}});
+ const a={date:new Date('2025-04-05'),description:'WORKSHOP',amount:150,bankAccountId:f.bank.id,companyId:f.company.id};
+ const b={...a,description:'LARGE',amount:600};
+ expect(evaluateBankRuleDecision(a,stored).winner?.ruleId).toBe(safe.id);
+ expect(evaluateBankRuleDecision(b,stored)).toMatchObject({reason:'RULE_DEFINITION_REVIEW',definitionReviewRuleIds:[bad.id]});
+ expect((await resolveImportRule(a,stored,f.company.id)).matchedRuleId).toBe(safe.id);
+ expect((await resolveImportRule(b,stored,f.company.id)).matchedRuleId).toBeNull();
+ const csv=['Date,Description,Amount','2025-04-01,WORKSHOP,150.00','2025-04-02,LARGE,600.00'].join('\n');
+ const result=await ImportService.importFile({companyId:f.company.id,bankAccountId:f.bank.id,fileName:'n1-fictitious.csv',extension:'csv',buffer:Buffer.from(csv),content:csv,userId:f.user.id});
+ const rows=await db.bankTransaction.findMany({where:{statementId:result.statementId},orderBy:{date:'asc'}});
+ expect(rows.map(r=>r.matchedRuleId)).toEqual([safe.id,null]);expect(rows.every(r=>r.journalEntryId===null)).toBe(true);
+ expect((await db.bankRule.findUniqueOrThrow({where:{id:bad.id}})).conditions).toEqual([{field:'description',operator:'contains',value:'LARGE'},{field:'amount',operator:'amount_greater',value:-500}]);
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+});
+
+it('N1 exact debit attack: valid fee candidate survives a persisted invalid negative amount across apply and auto reconciliation',async()=>{
+ const f=await fixture();const expense=await createTestGlAccount({companyId:f.company.id,code:'F-'+f.tag,name:'Bank Fees',accountType:'expense',normalBalance:'debit'});
+ const account={transactionDirection:'debit',glAccountId:expense.id,debitGlAccountId:expense.id,creditGlAccountId:null,postingMode:'classify_only',intent:'OPERATING_EXPENSE'};
+ const safe=await f.rule({...account,name:'Fictitious valid fee',conditionValue:'WORKSHOP',conditions:[{field:'description',operator:'contains',value:'WORKSHOP'}]});
+ const bad=await f.rule({...account,name:'Fictitious invalid historical rule',conditionValue:'LARGE',conditions:[{field:'description',operator:'contains',value:'LARGE'},{field:'amount',operator:'amount_greater',value:-500}]});
+ const a=await f.movement(-25,'WORKSHOP EXAMPLE'),b=await f.movement(-600,'LARGE EXAMPLE');
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[a.id]);if(!key)throw Error('No evidence key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'bank fee'}]);
+ const preview=await executeApplyAllUseCase(f.company.id,options(f));expect(preview.matchResult.matchedRules.map(r=>r.rule.id)).toEqual([safe.id]);expect(preview.matchResult.conflicts?.find(c=>c.transaction.id===b.id)?.rules.map(r=>r.id)).toContain(bad.id);expect(preview.enforcement?.status).toBe('CONFIRMATION_REQUIRED');
+ const autoPreview=await f.run({createJournalEntries:false});expect(autoPreview.status).toBe(200);expect((await f.load(b.id)).matchedRuleId).toBeNull();expect((await f.load(b.id)).journalEntryId).toBeNull();
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
 });

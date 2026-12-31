@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -49,7 +50,7 @@ import { bankClarificationKey,saveBankClarifications } from '@/lib/services/assi
 import { revertApplyRecord } from '@/lib/services/rollback-apply.service';
 async function confirmedContext(f:Awaited<ReturnType<typeof fixture>>,id:string){
  const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[id]);if(!key)throw Error('Missing evidence key');
- await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'}]);
+ await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of the payment?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
 }
 const options=(f:Awaited<ReturnType<typeof fixture>>)=>({requirePostingReview:true,userId:f.user.id});
 import {POST as scan} from '@/app/api/ai-rules/scan/route';
@@ -124,4 +125,44 @@ it('an entity is not hidden by a name-matching rule whose additional amount cond
  expect(candidates.some(c=>c.canonicalName.toLowerCase()==='nova works')).toBe(true);
  const response=await scan(req(f,'/api/ai-rules/scan',{}),ctx);const body=await response.json();
  expect(body.patterns.some((p:any)=>p.description==='nova works')).toBe(true);
+});
+import {POST as auditRoute} from '@/app/api/bank-rules/audit/route';
+import {POST as correction} from '@/app/api/bank-rules/clarification-correction/route';
+async function readAudit(f:Awaited<ReturnType<typeof fixture>>,ruleId:string){
+ const response=await auditRoute(req(f,'/api/bank-rules/audit',{ruleIds:[ruleId]}),ctx);const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);return body.data[0];
+}
+async function reply(f:Awaited<ReturnType<typeof fixture>>,ruleId:string,ref:string,answer:string,receiptBasis?:string){
+ const response=await correction(req(f,'/api/bank-rules/clarification-correction',{ruleId,editRef:ref,answer,confirmed:true,...(receiptBasis?{receiptBasis}:{})}),ctx);return {status:response.status,body:await response.json()};
+}
+it.each(['Ingreso por servicios que nunca se prestaron','Payment for consulting services never delivered','Es un cliente de servicios','Es una transaccion para Service Revenue (cuenta R1)'])('N2 blocks posting after free-text attack: %s',async(answer)=>{
+ const f=await fixture();await f.rule({intent:'CUSTOMER_PAYMENT'});const m=await f.movement(100);
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('No evidence key');
+ await saveBankClarifications(f.company.id,key,[{question:'What was the purpose of this payment?',answer}]);
+ const response=await apply(req(f,'/api/bank-rules/apply-all',{}),ctx);const body=await response.json();expect(body.status).toBe('BLOCKED');
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);expect((await f.load(m.id)).journalEntryId).toBeNull();
+});
+it('N3 records identity as identity; only actual purpose and separate explicit recognition permit a reviewed posting',async()=>{
+ const f=await fixture();const m=await f.movement(150,'FICT SERVICE DES:PAYMENT');
+ const response=await learn(req(f,'/api/learning/rules',{pattern:'FICT SERVICE',role:'CLIENTE',lockedDirection:'credit',glAccountCode:f.first.code,conditions:[{field:'description',operator:'contains',value:'FICT SERVICE'},{field:'bankAccountId',operator:'equals',value:f.bank.id}],meaningEvidence:{confirmed:true,bankAccountId:f.bank.id,ids:[m.id],answer:'Es un cliente de servicios',kind:'identity',locale:'es'}}),ctx);
+ const body=await response.json();expect(response.status,JSON.stringify(body)).toBe(200);const ruleId=body.data.id;
+ let row=await readAudit(f,ruleId);expect(row.history[0].kind).toBe('identity');expect(row.history[0].question).toContain('FICT SERVICE');expect(row.economic[0].status).toBe('review');
+ const purpose=row.followups.find((q:any)=>q.key==='missing_purpose');expect(purpose).toBeTruthy();
+ const forged=await reply(f,ruleId,purpose.ref,'Cobro por servicios prestados','earned_service');expect(forged.status).toBe(400);
+ const saved=await reply(f,ruleId,purpose.ref,'Clases de cerámica ya dictadas a los alumnos');expect(saved.status,JSON.stringify(saved.body)).toBe(200);row=saved.body.row;
+ const recognition=row.followups.find((q:any)=>q.key==='recognition_basis');expect(recognition).toBeTruthy();expect(row.economic[0].status).toBe('review');
+ const unstructured=await reply(f,ruleId,recognition.ref,'Ingreso por servicios ya prestados');expect(unstructured.status).toBe(400);
+ const confirmed=await reply(f,ruleId,recognition.ref,'Ingreso por servicios ya prestados','earned_service');expect(confirmed.status,JSON.stringify(confirmed.body)).toBe(200);expect(confirmed.body.row.economic[0].status).toBe('supported');
+ expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);expect((await f.load(m.id)).matchedRuleId).toBeNull();
+});
+
+it('N5 preserves the exact user-confirmed context without claiming rule coverage or trusting another tenant',async()=>{
+ const f=await fixture(),other=await fixture();const desc='NOVA WORKS DES:PAYMENT';
+ await f.movement(100,desc);await f.movement(120,desc);
+ await db.entityContext.create({data:{companyId:f.company.id,pattern:'nova works',role:'CLIENTE',source:'user',transactionDirection:'credit',glAccountId:f.first.id}});
+ await db.entityContext.create({data:{companyId:other.company.id,pattern:'nova works',role:'SOCIO',source:'user',transactionDirection:'credit',glAccountId:other.second.id}});
+ const candidates=await getEntityCandidates(f.company.id);const candidate=candidates.find(c=>c.canonicalName.toLowerCase()==='nova works');
+ expect(candidate).toMatchObject({hasContext:true,contextRole:'CLIENTE',suggestedAccountId:f.first.id,suggestedAccountCode:f.first.code,occurrences:2});
+ expect(await db.bankRule.count({where:{companyId:f.company.id}})).toBe(0);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
+ await db.entityContext.updateMany({where:{companyId:f.company.id},data:{transactionDirection:'debit'}});
+ const incompatible=(await getEntityCandidates(f.company.id)).find(c=>c.canonicalName.toLowerCase()==='nova works');expect(incompatible?.hasContext).toBe(false);expect(incompatible?.suggestedAccountId).toBeUndefined();
 });

@@ -155,10 +155,10 @@ function scopedWizardConditions(conditions:RuleCondition[],candidate?:EntityCand
   const criteria=conditions.filter(c=>String(c.value).trim().length>0);
   return candidate?.sourceBankAccountId?[...criteria,{field:'bankAccountId',operator:'equals',value:candidate.sourceBankAccountId}]:criteria;
 }
-function explicitWizardEvidence(candidate:EntityCandidate,answer:string,errorMessage:string){
+function explicitWizardEvidence(candidate:EntityCandidate,answer:string,errorMessage:string,kind:'identity'|'account_selection',locale:string){
   if(!answer.trim())return {};
   if(!candidate.sourceBankAccountId||!candidate.matchedTransactionIds?.length||candidate.matchedTransactionIds.length>500)throw Error(errorMessage);
-  return {meaningEvidence:{confirmed:true,bankAccountId:candidate.sourceBankAccountId,ids:candidate.matchedTransactionIds,answer:answer.trim()}};
+  return {meaningEvidence:{confirmed:true,bankAccountId:candidate.sourceBankAccountId,ids:candidate.matchedTransactionIds,answer:answer.trim(),kind,locale:locale==='en'?'en':'es'}};
 }
 export interface ClientDirectionProfile {
   normalBalance: 'credit' | 'debit';
@@ -359,6 +359,7 @@ function StandaloneRuleBuilder({
 
   // Estados del flujo conversacional
   const [answer, setAnswer] = useState('');
+  const [answerKind,setAnswerKind]=useState<'identity'|'account_selection'>('identity');
   const [processingAnswer, setProcessingAnswer] = useState(false);
   const [suggestion, setSuggestion] = useState<AISuggestion | null>(null);
   const [creatingRule, setCreatingRule] = useState(false);
@@ -658,8 +659,9 @@ function StandaloneRuleBuilder({
 
   // Helper para procesar respuesta libre o Smart Chips
   const submitWithAnswer = useCallback(
-    async (value: string) => {
+    async (value: string,kind:'identity'|'account_selection'='identity') => {
       if (!value.trim() || !current) return;
+      setAnswerKind(kind);
 
       // Check session cache first
       const cacheKey = `${current.id}::${value.trim()}`;
@@ -786,7 +788,7 @@ function StandaloneRuleBuilder({
           createSubAccount: localSuggestSubAccount,
           subAccountName: localSuggestSubAccount ? (suggestion.subAccountName || current.canonicalName) : undefined,
           conditions: scopedWizardConditions(editableConditions,current),
-          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence')),
+          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence'),answerKind,language),
         }),
       });
       if (!res.ok) {
@@ -826,6 +828,8 @@ function StandaloneRuleBuilder({
     suggestion,
     current,
     answer,
+    answerKind,
+    language,
     companyId,
     onComplete,
     t,
@@ -946,7 +950,7 @@ function StandaloneRuleBuilder({
           createSubAccount: localSuggestSubAccount,
           subAccountName: localSuggestSubAccount ? glAccountNameInput : undefined,
           conditions: scopedWizardConditions(editableConditions,current),
-          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence')),
+          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence'),answerKind,language),
         }),
       });
       if (!retryRes.ok) {
@@ -977,6 +981,8 @@ function StandaloneRuleBuilder({
     suggestion,
     current,
     answer,
+    answerKind,
+    language,
     companyId,
     onComplete,
     t,
@@ -1267,6 +1273,7 @@ function StandaloneRuleBuilder({
                 </label>
 
                 {/* Smart Chips / Respuestas Rápidas */}
+                {topAccounts.length>0&&<p className="text-xs font-medium">{t('ruleBuilder.accountSelectionQuestion')}</p>}
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(topAccounts.length > 0
                     ? topAccounts.map((account) => {
@@ -1334,7 +1341,7 @@ function StandaloneRuleBuilder({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => submitWithAnswer(chip.value)}
+                      onClick={() => submitWithAnswer(chip.value,topAccounts.length>0?'account_selection':'identity')}
                       disabled={processingAnswer}
                       className="text-xs h-7 px-2.5 rounded-full hover:bg-primary/10 hover:text-primary transition-all duration-200"
                     >
@@ -1348,7 +1355,7 @@ function StandaloneRuleBuilder({
                 <Input
                   ref={questionInputRef}
                   value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
+                  onChange={(e) => {setAnswer(e.target.value);setAnswerKind('identity')}}
                   placeholder={t('ruleBuilder.answerPlaceholder')}
                   onKeyDown={(e) => e.key === 'Enter' && !processingAnswer && handleInterpret()}
                   disabled={processingAnswer}

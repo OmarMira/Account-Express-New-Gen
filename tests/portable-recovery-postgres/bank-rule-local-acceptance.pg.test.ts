@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { createSession } from '@/lib/sessions';
 import { activateLocalE5, isLocalE5Selected } from '@/lib/ai-config';
 import { POST as suggest } from '@/app/api/learning/suggest-role/route';
+import {economicClarificationQuestions} from '@/lib/services/economic-clarification-contract';
 import { readConfirmedBankSelection } from '@/lib/services/assistant-conversation-memory';
 import { createTestCompany, createTestCompanyMember, createTestUser, createTestGlAccount, createTestBankAccount, createTestBankStatement, createTestBankTransaction } from '../helpers/factories';
 import { initializeDefaultCompanyModuleEntitlements } from '@/lib/services/module-entitlement-initialization';
@@ -20,7 +21,7 @@ beforeAll(async()=>{
  expect(await isLocalE5Selected()).toBe(true);
 });
 afterAll(async()=>{await db.$disconnect()});
-it('real local model proposes a clarification; reply is retained and a second operator can reopen without a repeated question or financial writes',async()=>{
+it('local E5 harness detects an explicit loan split deterministically; persisted clarification reopens for another operator without financial writes',async()=>{
  const tag=randomUUID();
  const c=await createTestCompany('Fictitious '+tag);
  const u=await createTestUser(tag+'@example.com'), other=await createTestUser('other-'+tag+'@example.com');
@@ -47,7 +48,7 @@ it('real local model proposes a clarification; reply is retained and a second op
  const before=await financialSnapshot();
  const first=await req();
  expect(first.accountId).toBeNull();expect(first.localOnly).toBe(true);
- expect(first.question).toContain('loan principal');expect(first.question).toContain('loan interest');
+ expect(first.question).toBe(economicClarificationQuestions.financing_breakdown.en);
  const reply='Principal and interest on funded equipment';
  const second=await req({previewQuestion:first.question,previewAnswer:reply});
  expect(second.accountId).toBeNull();expect(second.question).toBeNull();

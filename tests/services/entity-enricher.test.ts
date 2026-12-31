@@ -280,19 +280,21 @@ describe('suggestGlAccount', () => {
 
 // ─── majorityDirection ─────────────────────────────────────────────
 describe('majorityDirection', () => {
-  it('returns "debit" when debitPct > 0.5', () => {
+  it('does not turn a mixed debit-majority profile into a pure debit', () => {
     const candidate = makeCandidate({
       directionProfile: { creditPct: 0.3, debitPct: 0.7 },
     });
-    expect(majorityDirection(candidate)).toBe('debit');
+    expect(majorityDirection(candidate)).toBeNull();
   });
 
-  it('returns "credit" when creditPct > 0.5', () => {
+  it('does not turn a mixed credit-majority profile into a pure credit', () => {
     const candidate = makeCandidate({
       directionProfile: { creditPct: 0.9, debitPct: 0.1 },
     });
-    expect(majorityDirection(candidate)).toBe('credit');
+    expect(majorityDirection(candidate)).toBeNull();
   });
+
+  it('returns each exact signed direction when all movements agree',()=>{expect(majorityDirection(makeCandidate({directionProfile:{creditPct:0,debitPct:1}}))).toBe('debit');expect(majorityDirection(makeCandidate({directionProfile:{creditPct:1,debitPct:0}}))).toBe('credit')});
 
   it('returns null when ambiguous (50/50)', () => {
     const candidate = makeCandidate({
@@ -319,7 +321,7 @@ describe('roleIsValidForDirection', () => {
 
   // F2: CLIENTE expects credit but profile is pure debit → invalid
   it('returns invalid when CLIENTE expects credit but profile is pure debit', () => {
-    const result = roleIsValidForDirection('CLIENTE', { creditPct: 0.2, debitPct: 0.8 });
+    const result = roleIsValidForDirection('CLIENTE', { creditPct: 0, debitPct: 1 });
     expect(result.valid).toBe(false);
     expect(result.reason).toContain('expects credit');
     expect(result.reason).toContain('debit');
@@ -334,14 +336,14 @@ describe('roleIsValidForDirection', () => {
 
   // F4: INGRESO expects credit but profile is pure debit → invalid
   it('returns invalid when INGRESO expects credit but profile is pure debit', () => {
-    const result = roleIsValidForDirection('INGRESO', { creditPct: 0.2, debitPct: 0.8 });
+    const result = roleIsValidForDirection('INGRESO', { creditPct: 0, debitPct: 1 });
     expect(result.valid).toBe(false);
     expect(result.reason).toContain('expects credit');
   });
 
   // F5: PROVEEDOR expects debit but profile is pure credit → invalid
   it('returns invalid when PROVEEDOR expects debit but profile is pure credit', () => {
-    const result = roleIsValidForDirection('PROVEEDOR', { creditPct: 0.8, debitPct: 0.2 });
+    const result = roleIsValidForDirection('PROVEEDOR', { creditPct: 1, debitPct: 0 });
     expect(result.valid).toBe(false);
     expect(result.reason).toContain('expects debit');
     expect(result.reason).toContain('credit');

@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -132,7 +133,7 @@ it('complete V1 rules stay compatible; contradictions and unsupported conditions
   expect(evaluateBankRuleDecision(movement,[old]).winner?.ruleId).toBe(old.id);
   const bad=await f.rule({name:'Disagrees',conditions:[{field:'description',operator:'contains',value:'CONTRARY PATTERN'}]});
   expect(()=>validateBankRuleDefinition(bad)).toThrow();
-  expect(()=>evaluateBankRuleDecision(movement,[old,bad])).toThrow();
+  expect(evaluateBankRuleDecision(movement,[old,bad])).toMatchObject({reason:'RULE_DEFINITION_REVIEW',definitionReviewRuleIds:[bad.id],candidates:[]});
   expect(()=>validateBankRuleDefinition({...old,conditions:[{field:'reference',operator:'contains',value:'x'}]})).toThrow();
   expect(()=>validateBankRuleDefinition({...old,conditions:[],conditionType:null,conditionValue:null})).toThrow();
   expect(()=>validateBankRuleDefinition({...old,conditions:[{field:'amount',operator:'amount_greater',value:'NaN'}],conditionType:null,conditionValue:null})).toThrow();
@@ -145,7 +146,7 @@ it('actual reconciliation previews the complete condition and cannot apply befor
   const rule=await f.rule({intent:'CUSTOMER_PAYMENT',conditions:[{field:'description',operator:'contains',value:f.tag},{field:'amount',operator:'amount_greater',value:100}]});
   const low=await f.movement(5),high=await f.movement(150);
   const noConsent=await f.run();expect(noConsent.status).toBe(200);expect(noConsent.body.unresolvedRuleMatches).toBe(1);expect((await f.load(low.id)).matchedRuleId).toBeNull();expect((await f.load(high.id)).matchedRuleId).toBeNull();
-  const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[high.id]);if(!key)throw Error('missing evidence');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[high.id]});
+  const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[high.id]);if(!key)throw Error('missing evidence');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}],[],{userId:f.user.id,bankAccountId:f.bank.id,ids:[high.id]});
   const review=await f.run({createJournalEntries:true});expect(review.body.status).toBe('CONFIRMATION_REQUIRED');expect(review.body.postingReview.rows[0].transactionIds).toEqual([high.id]);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
   const confirmed=await f.run({createJournalEntries:true,confirmed:true,reviewSnapshot:review.body.postingReview.snapshot});expect(confirmed.status).toBe(200);expect(confirmed.body.status).toBe('EXECUTED');
   expect((await f.load(low.id)).matchedRuleId).toBeNull();expect((await f.load(low.id)).isReconciled).toBe(false);expect((await f.load(high.id)).matchedRuleId).toBe(rule.id);expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(1);

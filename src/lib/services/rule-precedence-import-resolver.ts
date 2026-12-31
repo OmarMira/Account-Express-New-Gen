@@ -4,6 +4,7 @@ import { getEngineMode, isRuleEngineV2Enabled, type EngineMode } from '@/lib/rul
 import { runRuleEngineV2 } from '@/lib/services/rule-engine-adapter';
 import { loadEntityFirstContext } from './rule-matching-engine';
 import { deriveMovementDirection } from './active-rule-integrity';
+import {logger} from '@/lib/logger';
 import { evaluateBankRuleDecision } from './bank-rule-decision';
 
 export type { ImportRuleResolution } from './rule-precedence-adapters';
@@ -47,6 +48,7 @@ export async function resolveImportRule(
   // active rule through a second engine. Keep the existing optional V2 AI gate.
   if (direction && getEngineMode() === 'v2' && isRuleEngineV2Enabled()) {
     const proposal = await runRuleEngineV2(txData, [], { status: 'not_run' }, companyId);
+    if(proposal.outcome==='pending'&&proposal.errorCode)logger.warn('Rule Engine v2 import evaluation failed',{errorCode:proposal.errorCode,companyId,bankAccountId:txData.bankAccountId,transactionId:txData.id});
     if (proposal.outcome === 'pending' && proposal.aiProposal) {
       return { matchedRuleId: null, glAccountId: null, deterministicResult: 'no_match', aiProposal: proposal.aiProposal };
     }

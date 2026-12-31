@@ -646,6 +646,9 @@ const en = {
       correction_answer: "Corrected answer",
       correction_previous: "View previous answers",
       correction_explanation: "Enter the specific fact and press Enter or Save and reanalyze. The previous answer is retained; accounts, rules and transactions are not changed.",
+      correction_scope_reusable: "Purpose confirmed for future movements matching this rule, bank account and direction.",
+      correction_scope_selection_only: "The answer was saved for this selection only; future reuse needs confirmed purpose.",
+      correction_scope_checkbox: "Also remember this confirmed purpose for future movements matching this rule, bank account and direction. This does not post anything.",
       correction_save: "Save and reanalyze",
       correction_saved: "Answer saved. This rule was reanalyzed without changing accounts or transactions.",
       correction_saved_pending: "Answer saved. The analysis could not be refreshed; reanalyze this rule.",
@@ -2184,6 +2187,7 @@ const en = {
     invalidObservedProfile:'There is no valid evidence of movement direction. Scan the movements again.',
     missingSelectionEvidence:'The selected movements could not be verified to save your explanation. Review the group again.',
     existingRuleReview:'{count} movements require review of existing rules. No automatic rule will be proposed for them.',
+    accountSelectionQuestion: 'Which account did you select?',
     confirmedMeaningWillBeSaved:'Confirming saves your explanation for the reviewed movements, without activating or posting the rule.',
     title: 'Smart Classification Assistant',
     description:
@@ -4258,7 +4262,7 @@ const en = {
     "rules": {
       "correctClarification": {
         "title": "Correct a clarification",
-        "body": "Use Edit or Answer to correct or provide the missing fact. Enter saves and reanalyzes; an identical reply only reanalyzes. Confirmed rule history and scope are retained. Accounts and journal entries remain unchanged."
+        "body": "Use Edit or Answer to correct or provide the missing fact. Enter saves and reanalyzes; an identical reply only reanalyzes. Identity and account choice do not prove purpose. Separately confirm whether a service was delivered, prepaid, or settled an existing receivable. Future reuse is optional and requires supported evidence. Accounts and journal entries remain unchanged."
       },
       "subaccountCreate": {
         "title": "Create subaccount",

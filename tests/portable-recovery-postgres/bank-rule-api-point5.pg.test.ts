@@ -1,3 +1,4 @@
+import {economicClarificationQuestions,receiptBasisLabels} from '@/lib/services/economic-clarification-contract';
 import { beforeAll, afterAll, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
@@ -54,7 +55,7 @@ function request(f:Awaited<ReturnType<typeof fixture>>,body:unknown,method='POST
 }
 it('two simultaneous confirmations from the real API create exactly one journal and one durable application',async()=>{
  const f=await fixture();const rule=await f.rule({intent:'CUSTOMER_PAYMENT'});const m=await f.movement(100);
- const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'What was the purpose?',answer:'service income'}]);
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'What was the purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
  const preview=await apply(request(f,{}),context);const body=await preview.json();expect(preview.status).toBe(200);expect(body.status).toBe('CONFIRMATION_REQUIRED');expect(body.postingReview.snapshot).toBeTruthy();
  expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
  const confirmed={confirmed:true,reviewSnapshot:body.postingReview.snapshot};
@@ -75,7 +76,7 @@ it('actual rule creation and edit expose mode; invalid mode is refused and never
 });
 it('audit failure rolls back movement, journal, balance and application as one operation',async()=>{
  const f=await fixture();await f.rule({intent:'CUSTOMER_PAYMENT'});const m=await f.movement(100);
- const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'}]);
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
  const snapshot=async()=>JSON.stringify({movement:await f.load(m.id),journals:await db.journalEntry.findMany({where:{companyId:f.company.id},orderBy:{id:'asc'},include:{lines:{orderBy:{id:'asc'}}}}),accounts:await db.glAccount.findMany({where:{companyId:f.company.id},orderBy:{id:'asc'}}),applications:await db.ruleApplyRecord.findMany({where:{companyId:f.company.id},orderBy:{id:'asc'}}),audit:await db.auditLog.findMany({where:{companyId:f.company.id},orderBy:{id:'asc'}})});
  const preview=await apply(request(f,{}),context);const p=await preview.json();expect(p.status).toBe('CONFIRMATION_REQUIRED');
  const before=await snapshot();
@@ -96,7 +97,7 @@ import { POST as previewSingle } from '@/app/api/bank-rules/[id]/apply-preview/r
 import { POST as applySingle } from '@/app/api/bank-rules/[id]/apply/route';
 it('single-rule history review supports explicit classify-only without journal, as the other routes do',async()=>{
  const f=await fixture();const rule=await f.rule({intent:'CUSTOMER_PAYMENT',postingMode:'classify_only'});const m=await f.movement(100);
- const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'}]);
+ const key=await bankClarificationKey(f.company.id,f.user.id,f.bank.id,[m.id]);if(!key)throw Error('missing key');await saveBankClarifications(f.company.id,key,[{question:'Purpose?',answer:'service income'},{question:economicClarificationQuestions.recognition_basis.en,answer:receiptBasisLabels.earned_service.en,receiptBasis:'earned_service'}]);
  const ctx={params:Promise.resolve({id:rule.id})};const base='/api/bank-rules/'+rule.id;
  const preview=await previewSingle(request(f,{period:'2025-03'},'POST',base+'/apply-preview'),ctx);const p=await preview.json();expect(preview.status,JSON.stringify(p)).toBe(200);expect(p.postingReview.rows[0].postingMode).toBe('classify_only');expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);
  const response=await applySingle(request(f,{reviewedTxIds:[m.id],period:'2025-03',previewSnapshot:p.previewSnapshot,postingReviewSnapshot:p.postingReview.snapshot},'POST',base+'/apply'),ctx);const result=await response.json();expect(response.status,JSON.stringify(result)).toBe(200);expect(result.status).toBe('APPLIED');expect(result.classifyOnlyCount).toBe(1);expect(result.journalEntryCount).toBe(0);

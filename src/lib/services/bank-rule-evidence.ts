@@ -6,7 +6,7 @@ import {evaluateBankRuleDecision,validateBankRuleDefinition} from './bank-rule-d
 import {deriveMovementDirection,resolveEffectiveRuleGlAccountId} from './active-rule-integrity';
 import {loadEntityFirstContext} from './rule-matching-engine';
 
-const scopeSchema=z.object({version:z.literal(1),kind:z.literal('rule-evidence'),bankAccountId:z.string().min(1),sourceIds:z.array(z.string().min(1)).min(1).max(500),confirmedBy:z.string().min(1),direction:z.enum(['credit','debit']).nullable(),ruleId:z.string().min(1).nullable(),definitionHash:z.string().regex(/^[a-f0-9]{64}$/).nullable(),supersedes:z.array(z.string().min(1)).max(100).optional()});
+const scopeSchema=z.object({version:z.literal(1),kind:z.literal('rule-evidence'),bankAccountId:z.string().min(1),sourceIds:z.array(z.string().min(1)).min(1).max(500),confirmedBy:z.string().min(1),direction:z.enum(['credit','debit']).nullable(),ruleId:z.string().min(1).nullable(),definitionHash:z.string().regex(/^[a-f0-9]{64}$/).nullable(),coverage:z.enum(['selection','matching_rule']).optional(),supersedes:z.array(z.string().min(1)).max(100).optional()});
 export type RuleEvidenceScope=z.infer<typeof scopeSchema>;
 export function parseRuleEvidenceScope(value:string|null|undefined):RuleEvidenceScope|null{
  try{const parsed=scopeSchema.safeParse(JSON.parse(value??''));return parsed.success?parsed.data:null;}catch{return null;}

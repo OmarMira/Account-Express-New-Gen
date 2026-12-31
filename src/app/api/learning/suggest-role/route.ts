@@ -2,7 +2,8 @@ import {loadCompanyEntityDetectionConfig} from '@/lib/services/entity-detector';
 import { readReceivableLedger } from '@/lib/services/receivable-ledger';
 import { asksPriorReceivable, readConfirmedAssetAcquisition, readExplicitOperatorPurpose } from '@/lib/services/asset-acquisition-evidence';
 import { isExplicitOwnerWithdrawal, normalizePreviewQuestion, ownerWithdrawalAccounts, generalWithdrawalRoots, withdrawalBranchRoot, ownersCapitalDisposition, ownersPaymentPerspective, isOwnersCapitalQuestion, isPaymentRecoveryQuestion, ownersPaymentDisposition, identifiesPersonalCard, confirmsPersonalCardExpenses, isPersonalCardExpensesQuestion, confirmsBusinessCardExpenses, ownersCapitalQuestion, paymentRecoveryQuestion, personalCardExpensesQuestion } from '@/lib/services/owner-account-evidence';
-import { e5LabPreviewDetailed } from '@/lib/services/e5-lab-preview';
+import {detectConcepts} from '@/lib/services/concept-clarification';
+import { e5LabPreviewDetailed,hasLiteralAmountEvidence } from '@/lib/services/e5-lab-preview';
 import { e5ConfirmedGuidance } from '@/lib/services/e5-confirmed-guidance';
 import { parseConfirmedBusinessIdentity } from '@/lib/services/public-business-domain';
 import { bankAnswerText, readConfirmedBankSelection, saveBankClarifications, readBankRelationships } from '@/lib/services/assistant-conversation-memory';
@@ -342,6 +343,12 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       // Changing screen/operator does not reset confirmed facts. Explicitly
       // contradictory records ask for one new fact, never a hidden winner.
       if(confirmedSelection.conflict&&!previewAnswer)return NextResponse.json({accountId:null,question:locale==='es'?'Hay aclaraciones contradictorias. ¿A qué corresponden estos movimientos?':'There are contradictory clarifications. What do these movements represent?'});
+      // Do not present one remembered subset as proof for an entire mixed
+      // selection. An explicit new explanation can confirm the whole selection.
+      if(confirmedSelection.partial&&confirmedSelection.uncoveredIds.length<ids.length&&!previewAnswer){
+        const count=confirmedSelection.uncoveredIds.length;
+        return NextResponse.json({accountId:null,unreviewedMovementIds:confirmedSelection.uncoveredIds,question:locale==='es'?`Ya hay una explicación registrada para parte de la selección. Quedan ${count} movimientos sin confirmar. ¿Los movimientos nuevos corresponden al mismo concepto? Indicá cuál.`:`Part of this selection already has a recorded explanation. ${count} movements remain unconfirmed. Do the new movements share the same purpose? State which purpose.`});
+      }
       const previous=storedPrevious;
       const last = previous.at(-1);
       const sameTurn = typeof last === 'object' && last.answer === previewAnswer && last.question === previousPreviewQuestion;
@@ -1112,12 +1119,19 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         if(reviewed?.kind==='suggestion')return NextResponse.json({accountId:reviewed.guidance.account!.id,question:null,interpretation:reviewed.guidance.reason,accountGuidance:reviewed.guidance,localOnly:true});
         return NextResponse.json({accountId:null,question:null,accountIssue:'unresolved',localOnly:true,interpretation:locale==='es'?'Tu explicacion quedo conservada. No hay una cuenta unica compatible; revisa el plan de cuentas sin repetir la respuesta.':'Your explanation is retained. No unique compatible account was found; review the chart without repeating your answer.'});
       }
+      // Facts explicitly present in a verified statement do not depend on a
+      // local model's availability or on a particular classifier hypothesis.
+      // Preserve the validated literal-split path when monetary evidence exists.
+      const mixedLoan=outgoing&&selected.some(row=>detectConcepts([row.description]).concepts.length===2);
+      const breakdown=()=>NextResponse.json({accountId:null,question:economicClarificationQuestions.financing_breakdown[locale],localOnly:true,interpretation:locale==='es'?'El movimiento menciona capital e intereses. Falta un desglose verificable; no corresponde imputar todo a una sola cuenta.':'The movement mentions principal and interest. A verifiable breakdown is required; the total must not be assigned to a single account.'});
+      if(mixedLoan&&(selected.length!==1||!hasLiteralAmountEvidence(selected[0].description)))return breakdown();
       const trustedCents=selected.length===1?Math.abs(toCents(selected[0].amount)):undefined;
       const preview=await e5LabPreviewDetailed(selected.map(row=>row.description),incoming?'in':'out',locale,trustedCents);
       if(preview.parts.length){
         const evidence=preview.parts.map(part=>part.label+': '+(part.cents/100).toFixed(2)+' ('+part.quote+')').join('; ');
         return NextResponse.json({accountId:null,question:locale==='es'?'¿Confirmás este desglose del único movimiento seleccionado: '+evidence+'?': 'Can you confirm this breakdown of the selected transaction: '+evidence+'?',interpretation:locale==='es'?'Desglose propuesto con importes literales; pendiente de confirmación.':'Proposed breakdown using literal amounts; awaiting confirmation.',localOnly:true});
       }
+      if(mixedLoan)return breakdown();
       const hypotheses=preview.hypotheses;
       if (!hypotheses.length) return localPreviewFallback();
       return NextResponse.json({accountId:null,question: locale==='es'

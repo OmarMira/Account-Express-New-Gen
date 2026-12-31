@@ -20,6 +20,10 @@ const LABELS: Record<string, readonly [string, string]> = {
 type Part={label:string;cents:number;quote:string};
 type Detailed={hypotheses:string[];parts:Part[]};
 const empty=():Detailed=>({hypotheses:[],parts:[]});
+// Share the same literal-money criterion with the deterministic clarification
+// route; a bank reference or date is not a verifiable split amount.
+const monetaryLiterals=(text:string)=>[...text.matchAll(/\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?!\d|[.,]\d)/g)];
+export const hasLiteralAmountEvidence=(text:string)=>monetaryLiterals(text).length>0;
 export function parseE5PreviewRows(rows:unknown[],texts:string[],locale:'es'|'en',trustedCents?:number):Detailed{
  if(rows.length!==texts.length||!rows.length)return empty();
  const valid=rows.map(row=>{
@@ -40,7 +44,7 @@ export function parseE5PreviewRows(rows:unknown[],texts:string[],locale:'es'|'en
    for(const item of raw.parts){
     const {purpose,cents,quote}=item??{};
     if(typeof purpose!=='string'||!Object.hasOwn(LABELS,purpose)||seen.has(purpose)||!Number.isSafeInteger(cents)||cents<=0||typeof quote!=='string'||!quote||!texts[0].includes(quote))return {hypotheses,parts:[]};
-    const literal=[...quote.matchAll(/\$\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?!\d|[.,]\d)/g)].some(m=>{try{return toCents(m[0].replace(/[$,\s]/g,''))===cents}catch{return false}});
+    const literal=monetaryLiterals(quote).some(m=>{try{return toCents(m[0].replace(/[$,\s]/g,''))===cents}catch{return false}});
     if(!literal)return {hypotheses,parts:[]};
     seen.add(purpose);sum+=cents;if(!Number.isSafeInteger(sum))return {hypotheses,parts:[]};
     parts.push({label:LABELS[purpose][lang],cents,quote});

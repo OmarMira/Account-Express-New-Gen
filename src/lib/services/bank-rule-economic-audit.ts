@@ -1,5 +1,5 @@
 import { inspectBankMovementVariants } from './bank-movement-variants';
-import { isEvidenceAvailabilityQuestion } from './economic-clarification-contract';
+import { isEvidenceAvailabilityQuestion, clarificationKeyForQuestion, type ReceiptBasis } from './economic-clarification-contract';
 import { toCents } from '@/lib/money';
 import { asksPriorReceivable, readConfirmedAssetAcquisition } from './asset-acquisition-evidence';
 import { readRecurringRentMemo } from './recurring-rent-memo';
@@ -9,7 +9,7 @@ import { e5ConfirmedGuidance } from './e5-confirmed-guidance';
 import { intentConflictsWithDirection, readOutgoingCapitalFacts, resolveConfirmedExpensePurpose, resolveEconomicAccountGuidance, resolveRecurringRentRevenue, resolveScopedAccount, type GuidanceAccount } from './entity-account-guidance';
 import { confirmsBusinessCardExpenses, confirmsPersonalCardExpenses, identifiesPersonalCard, isExplicitOwnerWithdrawal, normalizePreviewQuestion, ownersPaymentDisposition, ownersPaymentPerspective, withdrawalBranchRoot } from './owner-account-evidence';
 
-export type HistoricalTurn = { question: string; answer: string };
+export type HistoricalTurn = { question: string; answer: string; kind?:'identity'|'account_selection'; receiptBasis?:ReceiptBasis };
 export type EconomicAuditResult = {
   direction: 'debit' | 'credit';
   status: 'supported' | 'conflict' | 'review';
@@ -155,9 +155,12 @@ export function auditEconomicAccount(input: Input): EconomicAuditResult {
     const {samples}=group;
     // An answer about availability of documentary evidence does not replace
     // the previously confirmed economic purpose or established relationship.
-    const history=group.history.filter(turn=>!isEvidenceAvailabilityQuestion(turn.question));
-    if(!history.length)return relationshipEvidence(group)??result('review','incomplete_history');
-    const rawAnswers=history.map(t=>t.answer).filter(Boolean);
+    const history=group.history.filter(turn=>!turn.kind&&!isEvidenceAvailabilityQuestion(turn.question));
+    if(!history.length)return relationshipEvidence(group)??result('review',group.history.some(t=>t.kind)?'missing_purpose':'incomplete_history');
+    const basisTurns=history.filter(t=>clarificationKeyForQuestion(t.question)==='recognition_basis'&&t.receiptBasis);
+    const bases=new Set(basisTurns.map(t=>t.receiptBasis));
+    if(bases.size>1)return result('review','conflicting_evidence');
+    const rawAnswers=history.filter(t=>!basisTurns.includes(t)).map(t=>t.answer).filter(Boolean);
     if(rawAnswers.some(isUncertain))return result('review','conflicting_evidence');
     const answers:string[]=[];
     for(const answer of rawAnswers){
@@ -231,8 +234,14 @@ export function auditEconomicAccount(input: Input): EconomicAuditResult {
     if(direction==='credit'){
       const service=answers.find(answer=>explicitServicePurpose(answer)&&
         !/\b(?:anticipo|advance|deposito|deposit|devolucion|reembolso|refund|prestamo|loan|no|not)\b/.test(words(answer)));
-      if(service && !answers.some(answer=>/\b(?:anticipo|advance|deposito|deposit|devolucion|reembolso|refund|prestamo|loan)\b/.test(words(answer))))
-        return receiptDecision('service',service);
+      // Vocabulary can route a question, never authorize a receipt. The
+      // explicit, server-bound recognition answer can establish an earned
+      // service even when its actual purpose uses completely new language.
+      if(bases.has('earned_service')){
+        if(!answers.length||(intent&&intent!=='CUSTOMER_PAYMENT')||candidates.some(c=>c.intent&&c.intent!=='CUSTOMER_PAYMENT')||answers.some(answer=>/\b(?:anticipo|advance|deposito|deposit|devolucion|reembolso|refund|prestamo|loan|no|not|never|nunca|ni|nor)\b/.test(words(answer))))return result('review','conflicting_evidence');
+        return receiptDecision('service',service??explicit);
+      }
+      if(service||bases.size||(account.accountType==='revenue'&&answers.length))return result('review','recognition_basis',undefined,service||bases.size?'CUSTOMER_PAYMENT':undefined);
     }
     // A service/rent receipt is not enough to decide cash-basis revenue vs a
     // recorded receivable or advance. Do not certify the exact posting here.

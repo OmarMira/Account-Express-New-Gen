@@ -1,3 +1,4 @@
+import {bankClarificationKey,saveBankClarifications} from '@/lib/services/assistant-conversation-memory';
 import { computeReviewedSnapshot } from '@/lib/services/reviewed-activation-service';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createTestUser, createTestCompany, createTestCompanyMember, createTestGlAccount, createTestBankAccount, createTestBankStatement, createTestBankTransaction, clearDatabase } from '../helpers/factories';
@@ -61,8 +62,15 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
     const movements = (await db.bankTransaction.findMany({
       where: { statementId }, select: { id: true, date: true, description: true, amount: true },
     })).map(row => ({ ...row, amount: Number(row.amount), date: row.date.toISOString().slice(0,10) }));
-    return { reviewedTxIds: movements.map(row => row.id), period,
-      previewSnapshot: computeReviewedSnapshot(companyId, ruleId, period, movements, await db.bankRule.findUniqueOrThrow({ where: { id: ruleId } })) };
+    const userId=(await db.companyMember.findFirstOrThrow({where:{companyId}})).userId;
+    const statement=await db.bankStatement.findUniqueOrThrow({where:{id:statementId}});
+    const ids=movements.map(row=>row.id);const key=await bankClarificationKey(companyId,userId,statement.bankAccountId,ids);if(!key)throw Error('Missing review fixture scope');
+    expect(await saveBankClarifications(companyId,key,[{question:'Purpose?',answer:'bank fee'}])).toBe(true);
+    const {POST:previewRoute}=await import('../../src/app/api/bank-rules/[id]/apply-preview/route');
+    const response=await previewRoute(new NextRequest(`http://localhost/api/bank-rules/${ruleId}/apply-preview?companyId=${companyId}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({period})}),{params:Promise.resolve({id:ruleId})});
+    const preview=await response.json();
+    return { reviewedTxIds:ids,period,postingReviewSnapshot:preview.postingReview?.snapshot,
+      previewSnapshot: computeReviewedSnapshot(companyId,ruleId,period,movements,await db.bankRule.findUniqueOrThrow({where:{id:ruleId}})) };
   }
 
   async function createRule(companyId: string, glAccountId: string) {
@@ -72,8 +80,8 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
         name: 'Test Rule',
         conditionType: 'contains',
         conditionValue: 'TEST',
-        transactionDirection: 'any',
-        glAccountId,
+        transactionDirection: 'debit',
+        glAccountId,debitGlAccountId:glAccountId,intent:'OPERATING_EXPENSE',
         priority: 10,
         isActive: true,
       },
@@ -86,18 +94,19 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
     await createTestCompanyMember(user.id, company.id);
     mockGetSessionUserId.mockResolvedValue(user.id);
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6000', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6000', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE',
     });
     await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-16',
-      amount: 200,
+      amount: -200,
       description: 'TEST EXPENSE 2',
     });
 
@@ -135,31 +144,32 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
   });
 
   it('rollback: si createAuditLogWithRetry falla las transacciones no se clasifican', async () => {
-    mockCreateAuditLog.mockRejectedValueOnce(new Error('Simulated audit log failure'));
-
     const user = await createTestUser('h3-rollback@example.com');
     const company = await createTestCompany('H3 Rollback');
     await createTestCompanyMember(user.id, company.id);
     mockGetSessionUserId.mockResolvedValue(user.id);
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6001', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6001', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     const tx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE',
     });
 
     const rule = await createRule(company.id, gl.id);
     const { POST } = await import('../../src/app/api/bank-rules/[id]/apply/route');
 
+    const payload=await reviewedPayload(company.id,rule.id,statement.id);
+    mockCreateAuditLog.mockClear();mockCreateAuditLog.mockRejectedValueOnce(new Error('Simulated audit log failure'));
     const res = await POST(
       new NextRequest(`http://localhost/api/bank-rules/${rule.id}/apply?companyId=${company.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(await reviewedPayload(company.id, rule.id, statement.id)),
+        body: JSON.stringify(payload),
       }),
       { params: Promise.resolve({ id: rule.id }) },
     );
@@ -194,13 +204,14 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
       },
     });
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6002', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6002', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE',
     });
 
@@ -216,7 +227,7 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
       { params: Promise.resolve({ id: rule.id }) },
     );
 
-    expect(res.status, await res.clone().text()).toBe(403);
+    expect(res.status, await res.clone().text()).toBe(200);const blocked=await res.json();expect(blocked.status).toBe('BLOCKED');expect(blocked.preview.postingReview.rows.some((r:any)=>r.reasons.includes('fiscal_period_locked'))).toBe(true);
 
     const auditLogs = await db.auditLog.findMany({
       where: { entity: 'BankRule', entityId: rule.id },
@@ -230,13 +241,14 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
     await createTestCompanyMember(user.id, company.id);
     mockGetSessionUserId.mockResolvedValue(user.id);
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6010', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6010', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     const tx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE PENDING',
     });
     const importHash = `single-rule-guard-match-${RUN}`;
@@ -273,13 +285,14 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
     const company = await createTestCompany(`H3 Guard TOCTOU ${RUN}`);
     await createTestCompanyMember(user.id, company.id);
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6011', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6011', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     const tx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE TOCTOU',
     });
     const importHash = `single-rule-guard-toctou-${RUN}`;
@@ -307,8 +320,8 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
           debitGlAccountId: rule.debitGlAccountId,
           creditGlAccountId: rule.creditGlAccountId,
         },
-        debitIds: [],
-        creditIds: staleIds,
+        debitIds: staleIds,
+        creditIds: [],
       }),
     );
 
@@ -333,13 +346,14 @@ describe('H3 — POST /api/bank-rules/[id]/apply (reviewed history)', () => {
     await createTestCompanyMember(user.id, company.id);
     mockGetSessionUserId.mockResolvedValue(user.id);
 
-    const gl = await createTestGlAccount({ companyId: company.id, code: '6012', name: 'Expense' });
-    const bankAccount = await createTestBankAccount(company.id, gl.id);
+    const gl = await createTestGlAccount({ companyId: company.id, code: '6012', name: 'Bank Fees',accountType:'expense',normalBalance:'debit' });
+    const bankGl=await createTestGlAccount({companyId:company.id,code:'BANK-CASH',name:'Bank Cash',accountType:'asset',normalBalance:'debit'});
+    const bankAccount = await createTestBankAccount(company.id, bankGl.id);
     const statement = await createTestBankStatement(company.id, bankAccount.id);
 
     const tx = await createTestBankTransaction(company.id, statement.id, {
       date: '2025-06-15',
-      amount: 100,
+      amount: -100,
       description: 'TEST EXPENSE POSITIVE',
     });
     // Same shape as the blocked case: importHash set, but NO pending decision.
