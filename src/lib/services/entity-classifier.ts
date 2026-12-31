@@ -10,7 +10,9 @@ import type { EntityCandidate } from '@/lib/services/entity-detector';
 import { Prisma, type EntityContext, type ConfidenceLevel, type ObservedNameRole } from '@prisma/client';
 import type { TransactionIntent } from '@/lib/constants/transaction-intent';
 import type { EntityRole } from '@/lib/constants/entity-roles';
-import { eligibleForClassificationWhere } from '@/lib/services/transaction-invariants';
+import { eligibleForClassificationWhere,loadPendingHumanDecisionRefs,withoutPendingHumanDecision } from '@/lib/services/transaction-invariants';
+import {movementRuleCoverage} from './bank-rule-coverage';
+import {loadEntityFirstContext} from './rule-matching-engine';
 import { ValidationError, ConflictError } from '@/lib/api-error';
 import {
   createAdapter,
@@ -404,73 +406,32 @@ export async function classifyEntity(
 }
 
 export async function getEntityCandidates(companyId: string): Promise<EntityCandidate[]> {
-  const bankAccounts = await db.bankAccount.findMany({
-    where: { companyId, isActive: true },
-    select: { id: true },
+  const banks=await db.bankAccount.findMany({where:{companyId,isActive:true},select:{id:true}});
+  if(!banks.length)return [];
+  const pending=await loadPendingHumanDecisionRefs(db,companyId);
+  const transactions=await db.bankTransaction.findMany({
+    where:{AND:[eligibleForClassificationWhere({statement:{companyId,bankAccountId:{in:banks.map(b=>b.id)},bankAccount:{companyId}}}),withoutPendingHumanDecision(pending)]},
+    select:{description:true,amount:true,date:true,id:true,statement:{select:{bankAccountId:true}}},
+    take:2000,
   });
-
-  if (bankAccounts.length === 0) return [];
-
-  const transactions = await db.bankTransaction.findMany({
-    where: eligibleForClassificationWhere({
-      statement: { bankAccountId: { in: bankAccounts.map((a) => a.id) } },
-    }),
-    select: { description: true, amount: true, date: true, id: true },
-    take: 2000,
+  if(!transactions.length)return [];
+  const [config,rules,policy]=await Promise.all([
+    loadCompanyEntityDetectionConfig(companyId),
+    db.bankRule.findMany({where:{companyId}}),
+    loadEntityFirstContext(companyId),
+  ]);
+  // An identity or textual rule mention does not establish movement coverage.
+  // Only the shared canonical decision can remove a movement from preparation.
+  const raw=transactions.flatMap(t=>{
+    const amount=Number(t.amount);
+    if(!Number.isFinite(amount)||amount===0)return [];
+    const date=t.date instanceof Date?t.date:new Date(t.date);
+    const state=movementRuleCoverage({id:t.id,date,description:t.description,amount,bankAccountId:t.statement.bankAccountId,companyId},rules,policy);
+    return state==='uncovered'?[{id:t.id,description:t.description,amount:t.amount,date:date.toISOString()}]:[];
   });
-
-  if (transactions.length === 0) return [];
-
-  const config = await loadCompanyEntityDetectionConfig(companyId);
-  const raw = transactions.map((t) => ({
-    description: t.description,
-    amount: t.amount,
-    date: t.date instanceof Date ? t.date.toISOString() : String(t.date),
-    id: t.id,
-  }));
-
-  const candidates = clusterCandidates(raw, config);
-
-  const existingContexts = await db.entityContext.findMany({
-    where: { companyId },
-  });
-  const contextByPattern = new Map(existingContexts.map((c) => [c.pattern.toLowerCase(), c]));
-
-  const rules = await db.bankRule.findMany({
-    where: { companyId, isActive: true },
-    select: { conditionValue: true, conditions: true },
-  });
-
-  return candidates
-    .map((c) => {
-      const patternLower = c.canonicalName.toLowerCase();
-      const ctx = contextByPattern.get(patternLower);
-
-      if (ctx) return null;
-
-      const hasRule = rules.some((rule) => {
-        if (rule.conditionValue && String(rule.conditionValue).toLowerCase().includes(patternLower))
-          return true;
-        if (Array.isArray(rule.conditions)) {
-          return (rule.conditions as Array<{ value: unknown }>).some((cond) =>
-            String(cond.value).toLowerCase().includes(patternLower),
-          );
-        }
-        return false;
-      });
-
-      if (hasRule) return null;
-
-      c.hasContext = false;
-      c.contextRole = '';
-      c.suggestedAccountId = undefined;
-      c.suggestedAccountCode = undefined;
-
-      return c;
-    })
-    .filter((c): c is EntityCandidate => c !== null);
+  if(!raw.length)return [];
+  return clusterCandidates(raw,config).map(c=>({...c,hasContext:false,contextRole:'',suggestedAccountId:undefined,suggestedAccountCode:undefined}));
 }
-
 // ─── BR-04 part 1 — identity + remembered meaning (READ ONLY) ────────────
 //
 // One read path answers exactly four questions and nothing else:

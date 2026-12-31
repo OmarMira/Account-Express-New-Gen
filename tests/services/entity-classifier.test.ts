@@ -5,6 +5,7 @@ import { ValidationError, ConflictError } from '@/lib/api-error';
 
 vi.mock('@/lib/db', () => ({
   db: {
+    company: { findUnique: vi.fn().mockResolvedValue({entityFirstMode:false}) },
     glAccount: { findFirst: vi.fn() },
     bankAccount: { findMany: vi.fn() },
     bankTransaction: { findMany: vi.fn() },
@@ -16,6 +17,7 @@ vi.mock('@/lib/db', () => ({
 
 vi.mock('@/lib/services/entity-detector', () => ({
   loadConfig: vi.fn(),
+  loadCompanyEntityDetectionConfig: vi.fn(),
   clusterCandidates: vi.fn(),
   extractComponents: vi.fn(),
 }));
@@ -35,7 +37,7 @@ vi.mock('@/memory/classification-knowledge', () => ({
 // ─── Imports after mocks ──────────────────────────────────────────────
 
 import { db } from '@/lib/db';
-import { loadConfig, clusterCandidates, extractComponents } from '@/lib/services/entity-detector';
+import { loadCompanyEntityDetectionConfig, clusterCandidates, extractComponents } from '@/lib/services/entity-detector';
 import { saveContext } from '@/lib/services/entity-context-service';
 import {
   classifyEntity,
@@ -692,67 +694,35 @@ describe('getEntityCandidates()', () => {
     expect(clusterCandidates).not.toHaveBeenCalled();
   });
 
-  it('returns candidates after filtering existing contexts and rules', async () => {
-    mockDb.bankAccount.findMany.mockResolvedValue([{ id: 'ba-1' }, { id: 'ba-2' }]);
-    mockDb.bankTransaction.findMany.mockResolvedValue([
-      { description: 'Zelle from ACME', amount: 100, date: '2026-06-01', id: 'tx-1' },
-      { description: 'Zelle from WAL-MART', amount: 200, date: '2026-06-01', id: 'tx-2' },
-    ]);
-
-    const mockConfig = { rules: { anchor: { regex: '^.*$' } } };
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue(mockConfig);
-
-    const walMartCandidate = makeCandidate({
-      id: 'cand-wm',
-      canonicalName: 'WAL-MART',
-      count: 1,
-      totalAmount: 200,
-    });
-
-    (clusterCandidates as ReturnType<typeof vi.fn>).mockReturnValue([walMartCandidate]);
-
-    // Existing context for ACME — prevents ACME from appearing in candidates
-    mockDb.entityContext.findMany.mockResolvedValue([
-      { pattern: 'acme corp', glAccount: { code: '4010' } },
-    ]);
-
-    // No rules exist — doesn't filter anything out
+  it('does not hide uncovered movements solely because an entity is remembered', async () => {
+    mockDb.bankAccount.findMany.mockResolvedValue([{id:'ba-1'}]);
+    mockDb.bankTransaction.findMany.mockResolvedValue([{description:'Fictional customer',amount:100,date:new Date('2026-06-01'),id:'tx-1',statement:{bankAccountId:'ba-1'}}]);
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    mockDb.entityContext.findMany.mockResolvedValue([{pattern:'fictional customer'}]);
     mockDb.bankRule.findMany.mockResolvedValue([]);
-
-    const result = await getEntityCandidates('comp-1');
-
+    (clusterCandidates as ReturnType<typeof vi.fn>).mockReturnValue([makeCandidate({canonicalName:'Fictional customer'})]);
+    const result=await getEntityCandidates('comp-1');
     expect(result).toHaveLength(1);
-    expect(result[0].canonicalName).toBe('WAL-MART');
-    expect(result[0].hasContext).toBe(false);
+    expect(clusterCandidates).toHaveBeenCalledWith([expect.objectContaining({id:'tx-1'})],{});
   });
 
-  it('filters out candidates that match existing rules', async () => {
-    mockDb.bankAccount.findMany.mockResolvedValue([{ id: 'ba-1' }]);
+  it('excludes only movements that satisfy the entire active rule', async () => {
+    mockDb.bankAccount.findMany.mockResolvedValue([{id:'ba-1'}]);
     mockDb.bankTransaction.findMany.mockResolvedValue([
-      { description: 'Zelle from STARBUCKS', amount: 10, date: '2026-06-01', id: 'tx-1' },
-      { description: 'Zelle from MCDONALDS', amount: 20, date: '2026-06-01', id: 'tx-2' },
+      {description:'Fictional service',amount:150,date:new Date('2026-06-01'),id:'tx-1',statement:{bankAccountId:'ba-1'}},
+      {description:'Fictional service',amount:20,date:new Date('2026-06-01'),id:'tx-2',statement:{bankAccountId:'ba-1'}},
     ]);
-
-    const mockConfig = { rules: { anchor: { regex: '^.*$' } } };
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue(mockConfig);
-
-    const starbucks = makeCandidate({ id: 'cand-sb', canonicalName: 'STARBUCKS' });
-    const mcdonalds = makeCandidate({ id: 'cand-md', canonicalName: 'MCDONALDS' });
-    (clusterCandidates as ReturnType<typeof vi.fn>).mockReturnValue([starbucks, mcdonalds]);
-
-    mockDb.entityContext.findMany.mockResolvedValue([]);
-
-    // Rule matches STARBUCKS
-    mockDb.bankRule.findMany.mockResolvedValue([
-      { conditionValue: 'starbucks', conditions: [] },
-    ]);
-
-    const result = await getEntityCandidates('comp-1');
-
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    mockDb.bankRule.findMany.mockResolvedValue([{
+      id:'rule-1',name:'Fictional service',companyId:'comp-1',isActive:true,priority:1,transactionDirection:'credit',
+      glAccountId:'gl-1',creditGlAccountId:'gl-1',debitGlAccountId:null,conditionType:'contains',conditionValue:'Fictional service',
+      conditions:[{field:'description',operator:'contains',value:'Fictional service'},{field:'amount',operator:'amount_greater',value:100}],
+    }]);
+    (clusterCandidates as ReturnType<typeof vi.fn>).mockReturnValue([makeCandidate({canonicalName:'Fictional service'})]);
+    const result=await getEntityCandidates('comp-1');
     expect(result).toHaveLength(1);
-    expect(result[0].canonicalName).toBe('MCDONALDS');
+    expect(clusterCandidates).toHaveBeenCalledWith([expect.objectContaining({id:'tx-2'})],{});
   });
-
   it('selects bank accounts with correct companyId filter', async () => {
     mockDb.bankAccount.findMany.mockResolvedValue([]);
 
@@ -764,29 +734,13 @@ describe('getEntityCandidates()', () => {
     });
   });
 
-  it('handles candidate filtering by checking rule conditions array', async () => {
-    mockDb.bankAccount.findMany.mockResolvedValue([{ id: 'ba-1' }]);
-    mockDb.bankTransaction.findMany.mockResolvedValue([
-      { description: 'Zelle from ACME', amount: 100, date: '2026-06-01', id: 'tx-1' },
-    ]);
-
-    const mockConfig = { rules: { anchor: { regex: '^.*$' } } };
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue(mockConfig);
-
-    const acme = makeCandidate({ id: 'cand-acme', canonicalName: 'ACME CORP' });
-    (clusterCandidates as ReturnType<typeof vi.fn>).mockReturnValue([acme]);
-
-    mockDb.entityContext.findMany.mockResolvedValue([]);
-
-    // Rule with conditions array matching ACME
-    // Note: getEntityCandidates checks if cond.value contains patternLower, not the reverse
-    mockDb.bankRule.findMany.mockResolvedValue([
-      { conditionValue: null, conditions: [{ field: 'description', operator: 'contains', value: 'acme corp payment' }] },
-    ]);
-
-    const result = await getEntityCandidates('comp-1');
-
-    expect(result).toHaveLength(0);
+  it('does not cluster when every eligible movement is actually covered', async () => {
+    mockDb.bankAccount.findMany.mockResolvedValue([{id:'ba-1'}]);
+    mockDb.bankTransaction.findMany.mockResolvedValue([{description:'Fictional service',amount:100,date:new Date('2026-06-01'),id:'tx-1',statement:{bankAccountId:'ba-1'}}]);
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
+    mockDb.bankRule.findMany.mockResolvedValue([{id:'rule-1',name:'Fictional service',companyId:'comp-1',isActive:true,priority:1,transactionDirection:'credit',glAccountId:'gl-1',creditGlAccountId:'gl-1',debitGlAccountId:null,conditionType:'contains',conditionValue:'Fictional service',conditions:[{field:'description',operator:'contains',value:'Fictional service'}]}]);
+    expect(await getEntityCandidates('comp-1')).toEqual([]);
+    expect(clusterCandidates).not.toHaveBeenCalled();
   });
 });
 
@@ -796,7 +750,7 @@ describe('getEntityCandidates()', () => {
 
 describe('detectConflictSync()', () => {
   it('detects merchant in description', () => {
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue({});
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (extractComponents as ReturnType<typeof vi.fn>).mockReturnValue({
       merchant: 'AMERICAN EXPRESS',
       indnName: null,
@@ -810,7 +764,7 @@ describe('detectConflictSync()', () => {
   });
 
   it('detects SOCIO in INDN', () => {
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue({});
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (extractComponents as ReturnType<typeof vi.fn>).mockReturnValue({
       merchant: null,
       indnName: 'SONIA PRADO',
@@ -824,7 +778,7 @@ describe('detectConflictSync()', () => {
   });
 
   it('returns hasSocioInIndn false when known patterns do not match', () => {
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue({});
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (extractComponents as ReturnType<typeof vi.fn>).mockReturnValue({
       merchant: null,
       indnName: 'MARIA GOMEZ',
@@ -837,7 +791,7 @@ describe('detectConflictSync()', () => {
   });
 
   it('returns empty conflict info when no merchant and no INDN', () => {
-    (loadConfig as ReturnType<typeof vi.fn>).mockReturnValue({});
+    (loadCompanyEntityDetectionConfig as ReturnType<typeof vi.fn>).mockResolvedValue({});
     (extractComponents as ReturnType<typeof vi.fn>).mockReturnValue({
       merchant: null,
       indnName: null,

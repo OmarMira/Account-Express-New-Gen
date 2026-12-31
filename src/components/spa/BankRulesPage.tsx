@@ -457,7 +457,8 @@ export function BankRulesPage() {
   const [applyDialogOpen, setApplyDialogOpen] = useState(false);
   const [applySelection,setApplySelection]=useState<{transactionId:string;forcedRuleId:string}|null>(null);
   const [applyRuleIds,setApplyRuleIds]=useState<string[]|undefined>();
-  const [reviewReturn,setReviewReturn]=useState<{selection:typeof applySelection;companyId:string}|null>(null);
+  const [applyMovementIds,setApplyMovementIds]=useState<string[]|undefined>();
+  const [reviewReturn,setReviewReturn]=useState<{selection:typeof applySelection;companyId:string;ruleIds?:string[];movementIds?:string[]}|null>(null);
   const [applyState, setApplyState] = useState<{
     view: 'idle' | 'loading' | 'result' | 'confirm' | 'blocked';
     data: ApplyAllResponse | null;
@@ -709,7 +710,7 @@ export function BankRulesPage() {
         : Boolean(effectiveAccounts.credit);
 
   const amountValueInvalid =
-    isAmountConditionType(form.conditionType) && !isNumericAmount(form.conditionValue);
+    isAmountConditionType(form.conditionType) && (!isNumericAmount(form.conditionValue)||Number(form.conditionValue)<0);
 
   // Real preview — the shared service decides it, never the screen. Debounced
   // and re-asked whenever the condition or its direction changes.
@@ -791,7 +792,7 @@ export function BankRulesPage() {
   ));
 
   const handleSave = async () => {
-    if (!activeCompany?.id || accountDirectionIssue || !hasDestinationAccount || !form.name.trim() || (ruleSuggestion && !form.conditionValue.trim())) return;
+    if (!activeCompany?.id || accountDirectionIssue || !hasDestinationAccount || !form.name.trim() || (!form.conditionValue.trim() || amountValueInvalid)) return;
     if (ruleSuggestion && ruleSuggestion.companyId !== activeCompany.id) return;
     if (scopedEdit && editingRule) {
       if (scopedFieldsChanged) {
@@ -811,12 +812,11 @@ export function BankRulesPage() {
     }
     const preview = conditionPreview;
     // Active rule whose preview already counted matches: always pause and show
-    // that count before writing. A preview that answered zero matches needs no
-    // confirmation step; without a preview, keep the existing Fase 3 guard.
+    // that count before writing. Activation always requires explicit consent,
+    // even if zero historical movements matched.
     const matchesMovements = form.isActive && preview !== null && preview.matchCount > 0;
-    const zeroMatches = preview !== null && preview.matchCount === 0;
     const needsActivationGuard = !editingRule?.isActive && form.isActive;
-    if ((ruleSuggestion && form.isActive) || matchesMovements || (!zeroMatches && needsActivationGuard)) {
+    if ((ruleSuggestion && form.isActive) || matchesMovements || needsActivationGuard) {
       setActivateConfirmOpen(true);
       return;
     }
@@ -911,7 +911,7 @@ export function BankRulesPage() {
         setModalOpen(false);
         fetchRules();
         if(reviewReturn?.companyId===activeCompany.id){
-          setApplySelection(reviewReturn.selection);setApplyState({view:'idle',data:null});setApplyDialogOpen(true);setReviewReturn(null);
+          setApplySelection(reviewReturn.selection);setApplyRuleIds(reviewReturn.ruleIds);setApplyMovementIds(reviewReturn.movementIds);setApplyState({view:'idle',data:null});setApplyDialogOpen(true);setReviewReturn(null);
         }
       } else {
         const errData = await res.json().catch(() => ({}));
@@ -1086,13 +1086,13 @@ export function BankRulesPage() {
   };
 
   // Apply all rules
-  const handleApplyAll = async (confirmed = false, selection=applySelection, selectedRules=applyRuleIds) => {
+  const handleApplyAll = async (confirmed = false, selection=applySelection, selectedRules=applyRuleIds,selectedMovements=applyMovementIds) => {
     if (!activeCompany?.id) return;
     setApplyState({ view: 'loading', data: null });
     try {
       const body: Record<string, unknown> = { companyId: activeCompany.id };
       if(selection)Object.assign(body,{mode:'single',...selection});
-      else if(selectedRules?.length){body.selectedRuleIds=selectedRules;setApplyRuleIds(selectedRules);}
+      else {if(selectedRules?.length)body.selectedRuleIds=selectedRules;if(selectedMovements?.length)body.selectedMovementIds=selectedMovements;setApplyRuleIds(selectedRules);setApplyMovementIds(selectedMovements);}
       if (confirmed) {
         body.confirmed = true;
         if(applyState.data?.status==='CONFIRMATION_REQUIRED'&&applyState.data.postingReview)
@@ -1128,7 +1128,7 @@ export function BankRulesPage() {
   const handleConfirmApplyAll = () => handleApplyAll(true);
   const handleCancelApplyAll = () => {
     setApplyDialogOpen(false);
-    setApplySelection(null);setApplyRuleIds(undefined);
+    setApplySelection(null);setApplyRuleIds(undefined);setApplyMovementIds(undefined);
     setApplyState({ view: 'idle', data: null });
   };
 
@@ -1143,12 +1143,12 @@ export function BankRulesPage() {
   const openPostingRule=(id:string,locked:boolean)=>{
     const rule=rules.find(r=>r.id===id);
     if(!rule)return;
-    const returnSelection=applySelection;
+    const returnSelection=applySelection;const returnRuleIds=applyRuleIds;const returnMovementIds=applyMovementIds;
     handleCancelApplyAll();
     if(locked){
       setSelectedIds([id]);
       document.getElementById('bank-rule-row-'+id)?.scrollIntoView({block:'center'});
-    }else {if(activeCompany?.id)setReviewReturn({selection:returnSelection,companyId:activeCompany.id});handleEdit(rule);}
+    }else {if(activeCompany?.id)setReviewReturn({selection:returnSelection,companyId:activeCompany.id,ruleIds:returnRuleIds,movementIds:returnMovementIds});handleEdit(rule);}
   };
 
   /* ─── Render ─── */
@@ -1201,7 +1201,7 @@ export function BankRulesPage() {
             size="sm"
             disabled={!activeCompany}
             onClick={() => {
-              setApplySelection(null);
+              setApplySelection(null);setApplyRuleIds(undefined);setApplyMovementIds(undefined);
               setApplyState({ view: 'idle', data: null });
               setApplyDialogOpen(true);
             }}
@@ -1228,7 +1228,7 @@ export function BankRulesPage() {
         onChooseRule={(conflict, keptRuleId) => {
           void handleChooseConflictRule(conflict, keptRuleId);
         }}
-        resolvingTransactionId={resolvingConflictTxId}
+        resolvingTransactionId={resolvingConflictTxId} onReviewDefinition={(id)=>openPostingRule(id,false)}
       />
 
       {/* Rules Table */}
@@ -1619,7 +1619,7 @@ export function BankRulesPage() {
               disabled={
                 saving ||
                 !form.name.trim() ||
-                (Boolean(ruleSuggestion) && !form.conditionValue.trim()) ||
+                !form.conditionValue.trim() ||
                 !hasDestinationAccount ||
                 amountValueInvalid ||
                 Boolean(accountDirectionIssue)
@@ -1736,7 +1736,7 @@ export function BankRulesPage() {
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 py-2">
-                {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewSelected={applySelection?undefined:(ids)=>handleApplyAll(false,null,ids)}/>:<Card className="bg-warning/15 border-warning/40">
+                {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewMovements={applySelection?undefined:(ids)=>handleApplyAll(false,null,undefined,ids)}/>:<Card className="bg-warning/15 border-warning/40">
                   <CardContent className="p-4 space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">{t('bankRules.reason')}</span>
@@ -1962,7 +1962,7 @@ export function BankRulesPage() {
                 <DialogTitle>{t('bankRules.applyAllBlocked')}</DialogTitle>
                 <DialogDescription>{t('bankRules.applyAllBlockedDesc')}</DialogDescription>
               </DialogHeader>
-              {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewSelected={applySelection?undefined:(ids)=>handleApplyAll(false,null,ids)}/>:<Card className="bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800">
+              {applyState.data.postingReview?<PostingReviewPanel review={applyState.data.postingReview} onReviewRule={openPostingRule} onPreviewMovements={applySelection?undefined:(ids)=>handleApplyAll(false,null,undefined,ids)}/>:<Card className="bg-red-50 border-red-200 dark:bg-red-900/20 dark:border-red-800">
                 <CardContent className="p-4 space-y-2">
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">{t('bankRules.reason')}</span>

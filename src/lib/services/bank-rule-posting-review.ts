@@ -26,7 +26,7 @@ export async function buildPostingReview(companyId:string,userId:string,match:Ma
  if(new Set(ids).size!==ids.length||new Set(movementIds).size!==movementIds.length)throw Error('Posting review received duplicate rules or movements');
  if(!ids.length)return {snapshot:createHash('sha256').update(JSON.stringify([companyId,userId,[]])).digest('hex'),rows:[],blocked:false};
  const [audited,rules,movements,accounts,lockedPeriods]=await Promise.all([
-  auditBankRules(companyId,userId,ids,{forPosting:true,reader:reader as typeof db}),
+  auditBankRules(companyId,userId,ids,{forPosting:true,reader:reader as typeof db,postingMovementIds:movementIds}),
   reader.bankRule.findMany({where:{companyId,id:{in:ids}},select:{id:true,name:true,isActive:true,postingMode:true,transactionDirection:true,intent:true,conditions:true,conditionType:true,conditionValue:true,glAccountId:true,debitGlAccountId:true,creditGlAccountId:true}}),
   reader.bankTransaction.findMany({where:{id:{in:movementIds},statement:{companyId,bankAccount:{companyId}},OR:[{companyId},{companyId:null}]},select:{id:true,date:true,description:true,amount:true,glAccountId:true,matchedRuleId:true,journalEntryId:true,isReconciled:true,isIgnored:true,statement:{select:{bankAccountId:true,bankAccount:{select:{glAccountId:true}}}}}}),
   reader.glAccount.findMany({where:{companyId},select:{id:true,code:true,name:true,accountType:true,normalBalance:true,parentId:true,isActive:true}}),

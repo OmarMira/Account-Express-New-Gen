@@ -532,6 +532,8 @@ const es = {
       classifyOnly: "Solo clasificar (sin asiento)",
       createEntry: "Generar asiento",
       previewSelected: "Revisar reglas seleccionadas",
+      previewSelectedMovements:"Revisar movimientos seleccionados",
+      selectMovement:"Seleccionar movimiento",
       drafts: "Asientos en borrador pendientes de contabilizar",
       reconciliationPending: "La aplicación fue guardada. Todavía falta la conciliación.",
       importPending: "Hay reglas coincidentes pendientes de confirmar. No se generaron sus imputaciones autom\u00e1ticamente.",
@@ -907,6 +909,8 @@ const es = {
     applySelectedRule: 'Aplicar',
     ambiguityResolved: 'Ambigüedad resuelta correctamente',
     conflicts: {
+      definitionReviewReason:'Una regla requiere corregir su definición. El movimiento no se aplicó.',
+      reviewDefinition:'Revisar definición',
       title: 'Reglas en conflicto',
       description:
         'Más de una regla activa coincide con estos movimientos, así que no se aplicaron. Elegí qué regla sigue activa: las demás se desactivan.',
@@ -2199,6 +2203,10 @@ const es = {
     OTHER: 'Otro',
   },
   ruleBuilder: {
+    invalidObservedProfile:'No hay evidencia válida de la dirección. Volvé a escanear los movimientos.',
+    missingSelectionEvidence:'No se pudo verificar la selección de movimientos para guardar tu explicación. Volvé a revisar el grupo.',
+    existingRuleReview:'{count} movimientos requieren revisar reglas existentes. No se propondrá una regla automática para ellos.',
+    confirmedMeaningWillBeSaved:'Al confirmar, se guardará tu explicación para los movimientos revisados, sin activar ni contabilizar la regla.',
     title: 'Asistente de Clasificación Inteligente',
     description:
       'Analiza entidades recurrentes y genera reglas contables precisas con contexto conversacional.',
@@ -3524,7 +3532,7 @@ const es = {
       },
       "create": {
         "title": "Crear primera empresa",
-        "body": "Solicita registrar una nueva empresa cuando no hay empresas disponibles. No reutiliza ni sobrescribe empresas existentes."
+        "body": "Definí al menos una condición válida, la dirección y la cuenta del plan. Se guarda como borrador salvo activación expresamente confirmada. Crear no imputa movimientos."
       }
     },
     "admin": {
@@ -4288,7 +4296,7 @@ const es = {
       },
       "postingMovements": {
         "title": "Ver movimientos y montos",
-        "body": "Despliega los movimientos exactos de esta propuesta. Compará importes, fechas y dirección antes de confirmar. Consultar el detalle no cambia datos."
+        "body": "Revisá los movimientos, importes y fechas. Si solo querés avanzar con algunos, marcalos y generá una nueva vista previa de esa selección. Consultar o seleccionar no cambia datos."
       },
       "reviewRule": {
         "title": "Revisar regla",
@@ -4308,7 +4316,7 @@ const es = {
       },
       "auditResult": {
         "title": "Resultado del reanálisis",
-        "body": "Verde: cuenta respaldada. Ámbar: falta verificar un dato decisivo. Rojo: conflicto comprobado. Azul: concepto sin guardar o regla con asientos protegidos. La etiqueta combina ambos estados; pulsá Ver detalle para leer las razones."
+        "body": "El resumen separa cuentas respaldadas, reglas que necesitan una acción, revisión manual y reglas con asientos protegidos. Abrí Ver detalle para entender qué falta; una cuenta respaldada no autoriza contabilizar."
       },
       "audit": {
         "title": "Reanalizar reglas",
@@ -4352,7 +4360,7 @@ const es = {
       },
       "bulkDelete": {
         "title": "Eliminar seleccionadas",
-        "body": "Solicita confirmación antes de eliminar las reglas marcadas. No es una operación de ayuda ni se ejecuta aquí."
+        "body": "Una regla sin historial puede eliminarse tras confirmación. Las reglas ya utilizadas conservan su historial, incluso si se revirtieron sus asientos: desactivalas."
       },
       "table": {
         "title": "Listado de reglas",
@@ -4420,7 +4428,7 @@ const es = {
       },
       "conflicts": {
         "title": "Conflictos de reglas",
-        "body": "Muestra coincidencias incompatibles que requieren revisión. No se decide automáticamente cuál regla conservar."
+        "body": "Muestra coincidencias incompatibles o definiciones inválidas que podrían afectar un movimiento. Corregí la definición antes de usarla; el sistema no elige una regla a escondidas."
       },
       "keep": {
         "title": "Conservar regla activa",

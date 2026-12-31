@@ -39,6 +39,8 @@ export interface EntityDetectionConfig {
   validation: {
     minOccurrences: number;
     ignorePatterns: string[];
+    /** Bank-channel and movement vocabulary, never merchant or company names. */
+    technicalTokens?: string[];
   };
 }
 
@@ -60,6 +62,8 @@ export interface EntityCandidate {
   sampleDescriptions: string[];
   /** Exact transaction IDs belonging to this cluster (populated only on demand). */
   matchedTransactionIds?: string[];
+  sourceBankAccountId?:string;
+  sourceBankAccountName?:string;
   totalAmount?: number;
   hasContext?: boolean;
   contextRole?: string;
@@ -78,6 +82,26 @@ export interface EntityCandidate {
   avgAmount?: number;
   /** Whether this entity has an active FK-linked BankRule */
   isCovered?: boolean;
+}
+
+/** Partition an already clustered entity using its real member IDs, bank and
+ * signed amounts. Even a single opposite-direction member is retained. */
+export function partitionEntityCandidate(candidate:EntityCandidate,rows:Map<string,BankTransactionRaw&{bankAccountId:string;bankAccountName?:string}>):EntityCandidate[]{
+  const groups=new Map<string,{direction:'debit'|'credit';bankAccountId:string;bankAccountName?:string;rows:Array<BankTransactionRaw&{bankAccountId:string}>}>();
+  for(const id of candidate.matchedTransactionIds??[]){
+    const movement=rows.get(id);if(!movement||!Number.isFinite(Number(movement.amount))||Number(movement.amount)===0)continue;
+    const direction=Number(movement.amount)<0?'debit':'credit';
+    const key=JSON.stringify([movement.bankAccountId,direction]);
+    if(!groups.has(key))groups.set(key,{direction,bankAccountId:movement.bankAccountId,bankAccountName:movement.bankAccountName,rows:[]});
+    groups.get(key)!.rows.push(movement);
+  }
+  return [...groups.values()].map(g=>({...candidate,
+    id:crypto.createHash('sha256').update(JSON.stringify([candidate.id,g.bankAccountId,g.direction])).digest('hex').slice(0,24),
+    occurrences:g.rows.length,directionProfile:{creditPct:Number(g.direction==='credit'),debitPct:Number(g.direction==='debit')},
+    direction:g.direction,sourceBankAccountId:g.bankAccountId,sourceBankAccountName:g.bankAccountName,
+    matchedTransactionIds:g.rows.map(r=>r.id!),sampleDescriptions:[...new Set(g.rows.map(r=>r.description))].slice(0,5),
+    totalAmount:g.rows.reduce((sum,r)=>sum+Math.abs(Number(r.amount)),0)
+  }));
 }
 
 // ========== CACHE DE CONFIGURACIÓN ==========
@@ -117,6 +141,7 @@ const DEFAULT_ENTITY_DETECTION_CONFIG: EntityDetectionConfig = {
   validation: {
     minOccurrences: 2,
     ignorePatterns: ['CASH', 'CHECK', 'FEE', 'INTEREST', 'BALANCE', 'MOBILE'],
+    technicalTokens: ['ACH','CCD','WEB','PPD','POS','WIRE','EDI','EFT','ATM','CHECK','CHEQUE','CASH','MOBILE','COUNTER','ELECTRONIC','ONLINE','BANK','CREDIT','DEBIT','TRANSFER','DEPOSIT','WITHDRAWAL','PAYMENT','PURCHASE','REVERSAL','ADJUSTMENT','FEE','INTEREST','BALANCE','DIRECT','CARD','AUTO','AUTOMATIC','TRANSACTION','ENTRY','RETURN','DES'],
   },
 };
 
@@ -171,6 +196,15 @@ export interface ExtractedComponents {
   indnName: string | null; // P3: INDN: ACH individual
 }
 
+/** A label made entirely of bank-protocol / movement tokens is structural
+ * evidence of a transaction, not of a counterparty. An otherwise unknown
+ * business remains eligible when it contains genuine non-channel words. */
+function isStructuralParticipantLabel(value:string,config:EntityDetectionConfig):boolean{
+  const words=value.normalize('NFKC').toUpperCase().match(/[\p{L}\p{N}]+/gu)??[];
+  const vocabulary=new Set((config.validation.technicalTokens??DEFAULT_ENTITY_DETECTION_CONFIG.validation.technicalTokens??[]).map(v=>v.toUpperCase()));
+  return words.length>0&&words.every(word=>vocabulary.has(word));
+}
+
 export function extractComponents(
   desc: string,
   config: EntityDetectionConfig,
@@ -184,7 +218,7 @@ export function extractComponents(
       const match = desc.match(rx);
       if (match) {
         const extracted = (match[1] || match[0]).trim();
-        if (extracted.length >= config.clustering.minLength) {
+        if (extracted.length >= config.clustering.minLength && !isStructuralParticipantLabel(extracted,config)) {
           if (strategy.priority === 1 && !result.merchant) result.merchant = extracted;
           else if (strategy.priority === 2 && !result.transferName) result.transferName = extracted;
           else if (strategy.priority === 3 && !result.indnName) result.indnName = extracted;
@@ -209,7 +243,7 @@ export function extractStatementParticipants(description: string, config: Entity
     // INDN fields in truncated bank descriptions may end with the next
     // technical marker rather than its value. Retain the name, not the marker.
     if (kind === 'indn') value = value?.replace(/\s+(?:CO(?:\s+ID)?|ID)$/i, '').trim();
-    if (kind === 'merchant' && !/\bDES:/i.test(description) && /\b(?:MOBILE|DEPOSIT|FEE|INTEREST|BALANCE)\b/i.test(description)) return [];
+    if(value&&isStructuralParticipantLabel(value,config))return [];
     return value && value.length >= 3 && !/^(?:conf|for|ref|memo|id|ach|edi|co)$/i.test(value) ? [{ kind, name: value }] : [];
   });
 }

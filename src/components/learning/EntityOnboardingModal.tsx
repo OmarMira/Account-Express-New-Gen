@@ -2684,8 +2684,8 @@ function CompanyOnboarding({
                       <Label htmlFor={`rule-direction-${candidate.id}`}>{t('learning.ruleDirectionLabel')}</Label>
                       <Select disabled={accountCreationFlags[name]} value={ruleDirection(name)} onValueChange={(value) => {
                         setRuleDirections((prev) => ({ ...prev, [name]: value }));
-                        const previous = ruleDirections[name] || classifyDirection(candidate.directionProfile);
-                        if (previous !== 'ambas' && value !== previous) {
+                        const previous = ruleDirections[name] || knownDirection(candidate.directionProfile);
+                        if (value !== previous) {
                           setGlAccountCodes(name, '');
                           setIntentValues(prev => ({ ...prev, [name]: '' }));
                         }

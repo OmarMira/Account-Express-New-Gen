@@ -1015,6 +1015,8 @@ describe('BankRulesPage', () => {
         within(dialog).getByTestId('account-selector:bankRules.creditAccount'),
         'acc-credit',
       );
+      await user.type(within(dialog).getByPlaceholderText('WALMART'), 'EXAMPLE PAYMENT');
+      await user.click(within(dialog).getByRole('switch'));
       await user.click(within(dialog).getByText('common.save'));
 
       // A rule created as active still goes through the activation confirmation.
@@ -1046,7 +1048,7 @@ describe('BankRulesPage', () => {
         creditGlAccountId: 'acc-credit',
       });
       expect(body).not.toHaveProperty('glAccountId');
-      expect(body.conditions).toEqual([{ field: 'description', operator: 'contains', value: '' }]);
+      expect(body.conditions).toEqual([{ field: 'description', operator: 'contains', value: 'EXAMPLE PAYMENT' }]);
     });
   });
 
@@ -1532,6 +1534,7 @@ describe('BankRulesPage', () => {
       );
       const previewsBefore = previewCalls().length;
 
+      await user.click(within(dialog).getByRole('switch'));
       await user.click(within(dialog).getByText('common.save'));
 
       const confirm = await screen.findByTestId('activate-rule-confirm');
@@ -1545,7 +1548,7 @@ describe('BankRulesPage', () => {
       expect(previewCalls().length).toBe(previewsBefore);
     });
 
-    it('saving active with zero matches needs no extra step', async () => {
+    it('saving active with zero matches still asks for explicit activation', async () => {
       setupPreviewFetch({ matchCount: 0, sample: [], window: matched.window });
       render(<BankRulesPage />);
       const { user, dialog } = await openNewRuleForm();
@@ -1557,7 +1560,11 @@ describe('BankRulesPage', () => {
         ),
       );
 
+      await user.click(within(dialog).getByRole('switch'));
       await user.click(within(dialog).getByText('common.save'));
+      const confirm=await screen.findByTestId('activate-rule-confirm');
+      expect(postCalls()).toHaveLength(0);
+      await user.click(within(confirm).getByRole('button',{name:'accounts.activate'}));
 
       await waitFor(() => expect(postCalls()).toHaveLength(1));
       expect(screen.queryByTestId('activate-rule-confirm')).not.toBeInTheDocument();
@@ -1574,7 +1581,7 @@ describe('BankRulesPage', () => {
           'bankRules.previewMatches',
         ),
       );
-      await user.click(within(dialog).getByRole('switch'));
+      expect(within(dialog).getByRole('switch')).not.toBeChecked();
       await user.click(within(dialog).getByText('common.save'));
 
       await waitFor(() => expect(postCalls()).toHaveLength(1));
@@ -1633,6 +1640,8 @@ describe('BankRulesPage', () => {
         within(dialog).getByTestId('account-selector:bankRules.creditAccount'),
         'acc-credit',
       );
+      await user.type(within(dialog).getByPlaceholderText('WALMART'), 'EXAMPLE PAYMENT');
+      await user.click(within(dialog).getByRole('switch'));
       await user.click(within(dialog).getByText('common.save'));
 
       // Creating as active still asks for the explicit activation confirmation.
@@ -1689,6 +1698,8 @@ describe('BankRulesPage', () => {
         within(dialog).getByTestId('account-selector:bankRules.creditAccount'),
         'acc-credit',
       );
+      await user.type(within(dialog).getByPlaceholderText('WALMART'), 'EXAMPLE PAYMENT');
+      await user.click(within(dialog).getByRole('switch'));
       await user.click(within(dialog).getByText('common.save'));
 
       const confirm = await screen.findByTestId('activate-rule-confirm');
@@ -2005,6 +2016,10 @@ describe('BankRulesPage', () => {
       dialog: HTMLElement,
       realT: (key: string) => string,
     ) {
+      const input=within(dialog).getByPlaceholderText('WALMART') as HTMLInputElement;
+      if(!input.value)await user.type(input,'EXAMPLE PAYMENT');
+      const status=within(dialog).getByRole('switch');
+      if(status.getAttribute('aria-checked')!=='true')await user.click(status);
       await user.click(within(dialog).getByText(realT('common.save')));
       const confirm = await screen.findByTestId('activate-rule-confirm');
       await user.click(within(confirm).getByRole('button', { name: realT('accounts.activate') }));
@@ -2269,6 +2284,8 @@ describe('BankRulesPage', () => {
       );
 
       expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+      await user.type(within(dialog).getByPlaceholderText('WALMART'),'EXAMPLE PAYMENT');
+      await user.click(within(dialog).getByRole('switch'));
       const saveBtn = within(dialog).getByText('common.save');
       expect(saveBtn).toBeEnabled();
       await user.click(saveBtn);
@@ -2303,6 +2320,7 @@ describe('BankRulesPage', () => {
       const { user, dialog } = await openNewRuleForm();
 
       await user.type(within(dialog).getByLabelText('bankRules.ruleName'), 'Bifurcated any');
+      await user.type(within(dialog).getByPlaceholderText('WALMART'),'EXAMPLE TRANSFER');
       await user.selectOptions(
         within(dialog).getByTestId('account-selector:bankRules.debitAccount'),
         'acc-debit',
@@ -2325,11 +2343,12 @@ describe('BankRulesPage', () => {
       await user.type(within(dialog).getByLabelText('bankRules.ruleName'), 'Loan payment');
       await selectDirection(user, dialog, 'bankRules.debit');
       await user.selectOptions(within(dialog).getByTestId('account-selector:bankRules.debitAccount'), 'acc-credit');
+      await user.type(within(dialog).getByPlaceholderText('WALMART'),'EXAMPLE PAYMENT');
       const save = within(dialog).getByText('common.save');
       if (allowOpposite) {
         await waitFor(() => expect(save).toBeEnabled());
         expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
-        await user.click(within(dialog).getByRole('switch'));
+        expect(within(dialog).getByRole('switch')).not.toBeChecked();
         await user.click(save);
         await waitFor(() => expect(postCalls()).toHaveLength(1));
         expect(JSON.parse(String(postCalls()[0][1]?.body))).toMatchObject({ transactionDirection: 'debit', glAccountId: 'acc-credit', isActive: false });

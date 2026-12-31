@@ -116,6 +116,7 @@ export interface ApplyAllConflict {
     amount: number;
   };
   rules: Array<{ id: string; name: string }>;
+  reason?:'rule_definition_review';
 }
 
 export interface MatchResult {
@@ -437,13 +438,14 @@ async function executeMatching(
     // Callers that need the legacy answer instead (the read-only simulator,
     // BR-01) pass conflictPolicy 'legacy-winner'. Reviewed-candidate matching
     // keeps its own attribution semantics.
+    const decision=evaluateBankRuleDecision({...movement,companyId},ruleRecords,efCtx);
+    if(decision.reason==='RULE_DEFINITION_REVIEW'){
+      conflictTxs.push({transaction:{id:tx.id,date:tx.date,description:tx.description,amount:movement.amount},
+        rules:ruleRecords.filter(r=>decision.definitionReviewRuleIds.includes(r.id)).map(r=>({id:r.id,name:r.name})),reason:'rule_definition_review'});
+      continue;
+    }
     if (!reviewed && conflictPolicy === 'report') {
-      const matchingRules = await matchingActiveRules(
-        movement,
-        ruleRecords,
-        efCtx,
-        isRuleEngineAdapterEnabled(),
-      );
+      const matchingRules=ruleRecords.filter(r=>decision.candidates.some(c=>c.ruleId===r.id));
       if (matchingRules.length > 1) {
         conflictTxs.push({
           transaction: {
@@ -743,13 +745,14 @@ export async function findConflictingMovement(
     orderBy: { priority: 'asc' },
   });
   // One matching rule can never be a conflict.
-  if (activeRules.length < 2) return null;
+  if (activeRules.length === 0) return null;
 
   const ruleRecords = activeRules.map(toRuleRecord);
-  const adapterEnabled = isRuleEngineAdapterEnabled();
   for (const movement of movements) {
-    const matching = await matchingActiveRules(movement, ruleRecords, efCtx, adapterEnabled);
-    if (matching.length > 1) {
+    const decision=evaluateBankRuleDecision({...movement,companyId},ruleRecords,efCtx);
+    const ids=decision.reason==='RULE_DEFINITION_REVIEW'?decision.definitionReviewRuleIds:decision.candidates.map(c=>c.ruleId);
+    const matching=ruleRecords.filter(r=>ids.includes(r.id));
+    if (decision.reason==='RULE_DEFINITION_REVIEW'||matching.length > 1) {
       return {
         transactionId: movement.id,
         rules: matching.map((rule) => ({ id: rule.id, name: rule.name })),

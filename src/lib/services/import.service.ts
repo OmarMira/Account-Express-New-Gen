@@ -44,7 +44,8 @@ import {
   resolveImportRule,
   type ActiveRuleConsultation,
 } from '@/lib/services/rule-precedence-import-resolver';
-import { matchingActiveRules,executeApplyAll,type MatchResult } from '@/lib/services/apply-all-engine';
+import { executeApplyAll,type MatchResult } from '@/lib/services/apply-all-engine';
+import {evaluateBankRuleDecision} from '@/lib/services/bank-rule-decision';
 import { persistRuleApplicationSnapshot } from '@/lib/services/rule-application-evidence';
 import {sumCents,toCents,fromCents} from '@/lib/money';
 import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
@@ -137,6 +138,7 @@ export interface ImportRuleConflict {
   description: string;
   amount: number;
   rules: Array<{ id: string; name: string }>;
+  reason?:'rule_definition_review';
 }
 
 export interface ImportAuthorityConflictSummary {
@@ -1275,28 +1277,20 @@ export class ImportService {
           : undefined;
 
         // ─── Two active rules match: report the conflict, apply nothing ───
-        const conflictingRules = direction
-          ? await matchingActiveRules(
-              {
-                id: uniqueHashes[idx]!,
-                date: txn.date,
-                description: txn.description,
-                amount: txn.amount,
-                bankAccountId,
-              },
-              bankRules,
-              entityFirstCtx,
-              getEngineMode() === 'precedence',
-            )
-          : [];
+        const ruleDecision=direction?evaluateBankRuleDecision({id:uniqueHashes[idx]!,date:txn.date,
+          description:txn.description,amount:txn.amount,bankAccountId,companyId},bankRules,entityFirstCtx):null;
+        const definitionReview=ruleDecision?.reason==='RULE_DEFINITION_REVIEW';
+        const candidateIds=definitionReview?ruleDecision.definitionReviewRuleIds:ruleDecision?.candidates.map(c=>c.ruleId)??[];
+        const conflictingRules=bankRules.filter(r=>candidateIds.includes(r.id));
 
-        if (conflictingRules.length > 1) {
+        if (definitionReview || conflictingRules.length > 1) {
           ruleConflicts.push({
             rowIndex: (rowIndexOfHash.get(uniqueHashes[idx]!) ?? idx) + 1,
             date: toDateString(txn.date),
             description: txn.description,
             amount: txn.amount,
             rules: conflictingRules.map((rule) => ({ id: rule.id, name: rule.name })),
+            ...(definitionReview?{reason:'rule_definition_review' as const}:{}),
           });
           transactionsToInsert.push({
             statementId: statement.id,

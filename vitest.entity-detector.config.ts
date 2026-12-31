@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // Dedicated offline runner for entity-detector sampling tests:
 // never inherit database bootstrap or load .env.
-process.env.DATABASE_URL = 'postgresql://blocked:blocked@127.0.0.1:1/never_connect';
+process.env.DATABASE_URL = 'postgresql://blocked:blocked@127.0.0.1:1/accountexpress_test';
 
 export default defineConfig({
   envDir: false,

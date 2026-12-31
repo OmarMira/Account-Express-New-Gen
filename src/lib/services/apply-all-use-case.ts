@@ -430,6 +430,7 @@ async function resolveCandidateForSingleTx(
 
   const match = evaluateBankRuleDecision({ ...txData, companyId }, engineRules, await loadEntityFirstContext(companyId));
 
+  if(match.reason==='RULE_DEFINITION_REVIEW')throw new AppError(409,'La regla requiere revisión antes de continuar.','RULE_DEFINITION_REVIEW_REQUIRED',{ruleIds:match.definitionReviewRuleIds});
   const isCandidate = match.candidates.some((c) => c.ruleId === forcedRule.id);
   if (!isCandidate) {
     throw new ValidationError(

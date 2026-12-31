@@ -7,7 +7,7 @@ import { ConflictError, NotFoundError } from '@/lib/api-error';
 import { Prisma } from '@prisma/client';
 import { toCents } from '@/lib/money';
 import { lockBankTransactionsForDecision } from './transaction-invariants';
-import { readCommittedRuleApplicationSnapshot, readRuleApplicationSnapshot } from './rule-application-evidence';
+import { readCommittedRuleApplicationSnapshot, matchesCommittedRuleApplication } from './rule-application-evidence';
 
 export interface RevertApplyResult {
   status: 'reverted' | 'already-reverted';
@@ -66,8 +66,7 @@ export async function revertApplyRecord(
     if(!bankTransactionIds.length||JSON.stringify(bankTransactionIds)!==JSON.stringify(initialIds)||JSON.stringify(journalEntryIds)!==JSON.stringify(initialJournalIds))throw new ConflictError('Rule application scope changed; manual review required.');
     const evidence=await readCommittedRuleApplicationSnapshot(tx,companyId,record.id);
     if(evidence){
-      const live=await readRuleApplicationSnapshot(tx,companyId,record.id);
-      if(JSON.stringify(live)!==evidence)throw new ConflictError('The original application has changed; manual review required.');
+      if(!await matchesCommittedRuleApplication(tx,companyId,record.id,evidence))throw new ConflictError('The original application has changed; manual review required.');
     }else{
       // Old records lack a full immutable snapshot. Only an internally
       // consistent, uniquely linked original journal can prove ownership.

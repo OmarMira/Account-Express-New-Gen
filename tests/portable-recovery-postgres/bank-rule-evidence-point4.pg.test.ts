@@ -80,8 +80,9 @@ it('new answer persistence uses the signed rule scope and works after a new impo
 it('draft creation preserves the confirmed entity without activating; partial coverage is not declared full',async()=>{
  const f=await fixture();const name='Fictitious Workshop';await f.movement(75,'Zelle payment from '+name);await f.movement(90,'Zelle payment from '+name);
  const before=await pending(request(f,'/api/learning/pending-entities'),ctx);expect(before.status).toBe(200);expect((await before.json()).candidates?.find((c:any)=>c.canonicalName.toLowerCase()===name.toLowerCase())?.isCovered).toBe(false);
+ const confirmed=await db.entityContext.create({data:{companyId:f.company.id,pattern:name.toLowerCase(),role:'CLIENTE',source:'user',transactionDirection:'credit'}});
  const result=await learn(request(f,'/api/learning/rules',{pattern:name,role:'CLIENTE',glAccountCode:f.first.code,lockedDirection:'credit'}),ctx);expect(result.status).toBe(200);
- const draft=await db.bankRule.findFirstOrThrow({where:{companyId:f.company.id}});expect(draft.isActive).toBe(false);expect(draft.entityContextId).toBeTruthy();expect((await db.entityContext.findUniqueOrThrow({where:{id:draft.entityContextId!}})).role).toBe('CLIENTE');
+ const draft=await db.bankRule.findFirstOrThrow({where:{companyId:f.company.id}});expect(draft.isActive).toBe(false);expect(draft.entityContextId).toBe(confirmed.id);expect(await db.entityContext.count({where:{companyId:f.company.id}})).toBe(1);
  const after=await pending(request(f,'/api/learning/pending-entities'),ctx);const c=(await after.json()).candidates?.find((c:any)=>c.canonicalName.toLowerCase()===name.toLowerCase());expect(c?.isCovered).toBe(true);expect(c?.coverageStatus).toBe('draft');
  await f.movement(-45,'Zelle payment to '+name);const partial=await pending(request(f,'/api/learning/pending-entities'),ctx);const result2=(await partial.json()).candidates?.find((c:any)=>c.canonicalName.toLowerCase()===name.toLowerCase());expect(result2?.coverageStatus).toBe('partial');expect(result2?.isCovered).toBe(false);
  expect(await db.journalEntry.count({where:{companyId:f.company.id}})).toBe(0);

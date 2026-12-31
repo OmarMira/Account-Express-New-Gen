@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { wildcardExclusionError } from '@/lib/rule-engine/wildcard';
 
 export const conditionSchema = z.object({
-  field: z.enum(['description', 'amount']),
+  field: z.enum(['description', 'amount','bankAccountId']),
   operator: z.enum([
     'contains',
     'equals',
@@ -31,6 +31,9 @@ export const createLearningRuleSchema = z
     creditGlAccountCode: z.string().optional(),
     name: z.string().optional(),
     priority: z.number().int().min(0).max(20).optional(),
+    meaningEvidence:z.object({confirmed:z.literal(true),bankAccountId:z.string().min(1),
+      ids:z.array(z.string().min(1)).min(1).max(500).refine(ids=>new Set(ids).size===ids.length),
+      answer:z.string().trim().min(2).max(4000)}).optional(),
     // BR-03: optional candidate state. When omitted the rule is persisted
     // inactive ("entender ≠ recordar ≠ crear inactiva ≠ activar"). Activation is
     // a separate permission, so this create path only accepts `false`; an

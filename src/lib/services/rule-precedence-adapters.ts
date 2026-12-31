@@ -1,4 +1,4 @@
-import type { RuleMatchOutput } from './rule-precedence-engine';
+import type { BankRuleDecisionOutput } from './bank-rule-decision';
 import {
   resolveEffectiveRuleGlAccountId,
   type MovementDirection,
@@ -23,7 +23,8 @@ export interface AiProposalData {
 
 export interface ImportRuleResolution extends RuleResolution {
   glAccountId: string | null;
-  deterministicResult?: 'winner' | 'no_match' | 'ambiguous';
+  deterministicResult?: 'winner' | 'no_match' | 'ambiguous' | 'definition_review';
+  definitionReviewRuleIds?:string[];
   aiProposal?: AiProposalData;
 }
 
@@ -61,10 +62,11 @@ export interface ApplyAllRuleResolution extends RuleResolution {
   specificityScore?: number;
   evaluatedConditions?: { type: string; detail: string }[];
   ambiguousCandidates?: AmbiguousCandidate[];
+  definitionReviewRuleIds?:string[];
 }
 
 export function importAdapter(
-  match: RuleMatchOutput,
+  match: BankRuleDecisionOutput,
   rules: AdapterRule[],
   direction?: MovementDirection,
 ): ImportRuleResolution {
@@ -83,13 +85,14 @@ export function importAdapter(
 }
 
 export function applyAllAdapter(
-  match: RuleMatchOutput,
+  match: BankRuleDecisionOutput,
   rules: AdapterRule[],
 ): ApplyAllRuleResolution {
   if (!match.winner) {
     return {
       matchedRuleId: null,
       resolvedRule: null,
+      ...(match.reason==='RULE_DEFINITION_REVIEW'?{definitionReviewRuleIds:match.definitionReviewRuleIds}:{}),
       ambiguousCandidates: match.ambiguous
         ? match.candidates.map((c) => {
             const ruleInfo = rules.find((r) => r.id === c.ruleId);
@@ -126,12 +129,12 @@ export function applyAllAdapter(
   };
 }
 
-export function previewAdapter(match: RuleMatchOutput): boolean {
+export function previewAdapter(match: BankRuleDecisionOutput): boolean {
   return match.winner !== undefined;
 }
 
 export function reconAdapter(
-  match: RuleMatchOutput,
+  match: BankRuleDecisionOutput,
   rules: AdapterRule[],
 ): { ruleId: string; glAccountId: string | null } | null {
   if (!match.winner) return null;

@@ -29,7 +29,7 @@ export async function buildRuleEvidenceScope(tx:Prisma.TransactionClient,company
  const scope:RuleEvidenceScope={version:1,kind:'rule-evidence',bankAccountId,sourceIds:unique,confirmedBy:userId,direction,ruleId:null,definitionHash:null};
  if(!direction)return scope;
  const stored=await tx.bankRule.findMany({where:{companyId}});
- const valid=stored.filter(r=>{try{validateBankRuleDefinition(r);return true;}catch{return false;}}).map(r=>({...r,isActive:true}));
+ const valid=stored.map(r=>({...r,isActive:true}));
  const policy=await loadEntityFirstContext(companyId,tx as unknown as typeof db);
  const winners=new Set(movements.map(m=>evaluateBankRuleDecision({...m,amount:Number(m.amount),bankAccountId,companyId},valid,policy).winner?.ruleId??null));
  const winner=winners.size===1?[...winners][0]:null;

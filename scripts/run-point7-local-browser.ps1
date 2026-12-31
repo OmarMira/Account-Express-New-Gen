@@ -29,6 +29,8 @@ try{
  if($LASTEXITCODE -ne 0){throw 'Migration failed'}
  node scripts/e2e-seed.mjs *>> $LogFile
  if($LASTEXITCODE -ne 0){throw 'Seed failed'}
+ node scripts/e2e-bank-rule-audit-seed.mjs *>> $LogFile
+ if($LASTEXITCODE -ne 0){throw 'Bank-rule fixture failed'}
  $sql='INSERT INTO "SystemConfig" ("id","key","value","createdAt","updatedAt") VALUES (''point7-local-config'',''ai_local_mode'',''e5-local'',NOW(),NOW()) ON CONFLICT ("key") DO UPDATE SET "value"=''e5-local'',"updatedAt"=NOW();'
  docker exec $cid psql -U lab -d accountexpress_test_point7 -v ON_ERROR_STOP=1 -c $sql *>> $LogFile
  if($LASTEXITCODE -ne 0){throw 'Local selection failed'}
@@ -37,6 +39,11 @@ try{
  $check='SELECT COUNT(*) AS rules, COUNT(*) FILTER (WHERE "isActive") AS active FROM "BankRule"; SELECT COUNT(*) AS journals FROM "JournalEntry";'
  docker exec $cid psql -U lab -d accountexpress_test_point7 -v ON_ERROR_STOP=1 -c $check *>> $LogFile
  if($LASTEXITCODE -ne 0){$code=1}
+ if($code -eq 0){
+   $integrity='DO $$ BEGIN IF (SELECT COUNT(*) FROM "BankTransaction") <> 2 OR EXISTS(SELECT 1 FROM "BankTransaction" WHERE "glAccountId" IS NOT NULL OR "matchedRuleId" IS NOT NULL OR "journalEntryId" IS NOT NULL OR "isReconciled") THEN RAISE EXCEPTION ''Browser rollback did not restore movement baseline''; END IF; IF (SELECT COUNT(*) FROM "JournalEntry") <> 2 OR EXISTS(SELECT 1 FROM "JournalEntry" WHERE status <> ''void'') THEN RAISE EXCEPTION ''Browser rollback failed to retain two void journals''; END IF; END $$;'
+   docker exec $cid psql -U lab -d accountexpress_test_point7 -v ON_ERROR_STOP=1 -c $integrity *>> $LogFile
+   if($LASTEXITCODE -ne 0){$code=1}else{ 'BROWSER_FINAL_INTEGRITY_GREEN' | Out-File -Append -Encoding utf8 $LogFile }
+ }
  Get-Content -LiteralPath $LogFile -Tail 35
  Write-Output "POINT7_LOCAL_BROWSER_EXIT=$code"
 }finally{

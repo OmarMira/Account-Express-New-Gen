@@ -524,6 +524,8 @@ const en = {
       classifyOnly: "Classify only (no journal entry)",
       createEntry: "Generate journal entry",
       previewSelected: "Review selected rules",
+      previewSelectedMovements:"Review selected movements",
+      selectMovement:"Select movement",
       drafts: "Draft journal entries awaiting posting",
       reconciliationPending: "The application was saved. Reconciliation is still pending.",
       importPending: "Matching rules await confirmation. Their postings were not generated automatically.",
@@ -899,6 +901,8 @@ const en = {
     applySelectedRule: 'Apply',
     ambiguityResolved: 'Ambiguity resolved successfully',
     conflicts: {
+      definitionReviewReason:'A rule definition needs review. The movement was not applied.',
+      reviewDefinition:'Review definition',
       title: 'Conflicting rules',
       description:
         'More than one active rule matches these movements, so they were not applied. Choose which rule stays active: the others are deactivated.',
@@ -2177,6 +2181,10 @@ const en = {
     OTHER: 'Other',
   },
   ruleBuilder: {
+    invalidObservedProfile:'There is no valid evidence of movement direction. Scan the movements again.',
+    missingSelectionEvidence:'The selected movements could not be verified to save your explanation. Review the group again.',
+    existingRuleReview:'{count} movements require review of existing rules. No automatic rule will be proposed for them.',
+    confirmedMeaningWillBeSaved:'Confirming saves your explanation for the reviewed movements, without activating or posting the rule.',
     title: 'Smart Classification Assistant',
     description:
       'Analyzes recurring entities and generates precise accounting rules with conversational context.',
@@ -3502,7 +3510,7 @@ const en = {
       },
       "create": {
         "title": "Create first company",
-        "body": "Requests registering a new company when none are available. Does not reuse or overwrite existing companies."
+        "body": "Define at least one valid condition, direction and chart account. The rule remains a draft unless activation is explicitly confirmed. Creating does not post transactions."
       }
     },
     "admin": {
@@ -4266,7 +4274,7 @@ const en = {
       },
       "postingMovements": {
         "title": "View transactions and amounts",
-        "body": "Expands the exact transactions in this proposal. Compare amounts, dates and direction before confirming. Viewing details changes nothing."
+        "body": "Review the transactions, amounts and dates. To proceed with only some transactions, select them and generate a new preview for that selection. Viewing or selecting does not change data."
       },
       "reviewRule": {
         "title": "Review rule",
@@ -4286,7 +4294,7 @@ const en = {
       },
       "auditResult": {
         "title": "Reanalysis result",
-        "body": "Green: account supported by evidence. Amber: decisive information still missing. Red: confirmed conflict. Blue: unsaved purpose or rule with protected entries. One label combines both statuses; choose View details to read the reasons."
+        "body": "The summary separates supported accounts, rules requiring action, manual review, and rules with protected entries. Open View details to understand what remains; a supported account does not authorize posting."
       },
       "audit": {
         "title": "Reanalyze rules",
@@ -4330,7 +4338,7 @@ const en = {
       },
       "bulkDelete": {
         "title": "Delete selected",
-        "body": "Requests confirmation before removing selected rules. It is not executed in help mode."
+        "body": "An unused rule may be removed after confirmation. Previously used rules retain their history even if entries were reversed; deactivate them instead."
       },
       "table": {
         "title": "Rules list",
@@ -4398,7 +4406,7 @@ const en = {
       },
       "conflicts": {
         "title": "Rule conflicts",
-        "body": "Shows conflicting matches that require review. The system does not automatically decide which rule to keep."
+        "body": "Shows incompatible matches or invalid definitions that may affect a transaction. Correct the definition before use; the system never selects a rule silently."
       },
       "keep": {
         "title": "Keep rule active",

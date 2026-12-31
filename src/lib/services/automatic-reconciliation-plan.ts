@@ -69,6 +69,7 @@ export async function buildAutomaticReconciliationPlan(
   let match;
   try{match=evaluateBankRuleDecision({id:row.id,date:row.date,description:row.description,amount,bankAccountId,companyId},rules,policy);}
   catch(error){if(error instanceof BankRuleDefinitionError){unresolved(row.id,'rule_definition_review');continue;}throw error;}
+  if(match.reason==='RULE_DEFINITION_REVIEW'){unresolved(row.id,'rule_definition_review',match.definitionReviewRuleIds[0]);continue;}
   if(match.ambiguous){
     result.conflicts.push({transaction:{id:row.id,date:row.date,description:row.description,amount},rules:match.candidates.map(c=>({id:c.ruleId,name:rules.find(r=>r.id===c.ruleId)?.name??c.ruleId}))});
     continue;

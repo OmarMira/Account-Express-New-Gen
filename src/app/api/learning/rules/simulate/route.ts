@@ -1,125 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
 import { z } from 'zod';
-import { handleRouteError } from '@/lib/route-error-handler';
-import { eligibleForClassificationWhere } from '@/lib/services/transaction-invariants';
+import { previewRuleDraft, RuleDraftPreviewError } from '@/lib/services/rule-draft-preview';
 
-// Condition schema validation
-const conditionSchema = z.object({
-  field: z.enum(['description', 'amount']),
-  operator: z.enum([
-    'contains',
-    'equals',
-    'greater_than',
-    'less_than',
-    'starts_with',
-    'ends_with',
-    'amount_greater',
-    'amount_less',
-  ]),
-  value: z.string(),
+const simulateRequestSchema=z.object({
+  conditions:z.array(z.unknown()).min(1).max(6),
+  transactionDirection:z.enum(['debit','credit','any']),
 });
 
-// Request body validation schema
-const simulateRequestSchema = z.object({
-  conditions: z.array(conditionSchema),
-});
-
-// Condition matching logic
-function matchCondition(
-  tx: { description: string; amount: number; reference?: string | null },
-  cond: z.infer<typeof conditionSchema>,
-): boolean {
-  const field = cond.field.toLowerCase();
-  const operator = cond.operator;
-  const value = cond.value;
-
-  if (!value) return false;
-
-  if (field === 'amount') {
-    const absAmount = Math.abs(tx.amount);
-    const valNum = parseFloat(value);
-    if (isNaN(valNum)) return false;
-
-    if (operator === 'equals') return absAmount === valNum;
-    if (operator === 'greater_than' || operator === 'amount_greater') return absAmount > valNum;
-    if (operator === 'less_than' || operator === 'amount_less') return absAmount < valNum;
-    return false;
-  } else {
-    const desc = tx.description.toLowerCase();
-    const val = value.toLowerCase();
-    switch (operator) {
-      case 'contains':
-        return desc.includes(val);
-      case 'starts_with':
-        return desc.startsWith(val);
-      case 'ends_with':
-        return desc.endsWith(val);
-      case 'equals':
-        return desc === val;
-      default:
-        return false;
-    }
-  }
-}
-
-export const POST = apiHandler(async (request: NextRequest, context: RouteContext) => {
-  const { userId, companyId } = requireCompanyContext();
+/** Compatibility transport only. The same draft predicate, direction, bank
+ * scope and eligible movement window used by the manual preview own matching. */
+export const POST=apiHandler(async(request:NextRequest,_context:RouteContext)=>{
+  const {companyId}=requireCompanyContext();
   await requireModuleEntitlement('banking');
-
-  try {
-    const body = await request.json();
-
-    // Validate request parameters using Zod
-    const validation = simulateRequestSchema.safeParse(body);
-    if (!validation.success) {
-      return NextResponse.json(
-        { error: 'Invalid request payload', details: validation.error.format() },
-        { status: 400 },
-      );
-    }
-
-    const { conditions } = validation.data;
-
-    // Fetch all unreconciled transactions for the company
-    const transactions = await db.bankTransaction.findMany({
-      where: eligibleForClassificationWhere({
-        statement: { companyId },
-      }),
-      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      select: {
-        id: true,
-        date: true,
-        description: true,
-        amount: true,
-        reference: true,
-      },
-    });
-
-    // Evaluate matching rules on the dataset
-    const matched = transactions.filter((tx) =>
-      conditions.every((cond) => matchCondition(tx, cond)),
-    );
-
-    const matchCount = matched.length;
-
-    // Take at most 5 samples for UI preview
-    const samples = matched.slice(0, 5).map((tx) => ({
-      date: tx.date,
-      description: tx.description,
-      amount: tx.amount,
-      reference: tx.reference,
-    }));
-
-    return NextResponse.json({
-      success: true,
-      matchCount,
-      samples,
-    });
-  } catch (error) {
-    return handleRouteError(error, '[POST RULE SIMULATION ERROR]');
+  let payload:unknown;
+  try{payload=await request.json();}catch{return NextResponse.json({error:'Solicitud JSON inválida.'},{status:400});}
+  const validation=simulateRequestSchema.safeParse(payload);
+  if(!validation.success)return NextResponse.json({error:'Indicá condiciones y dirección explícitas.',details:validation.error.format()},{status:400});
+  try{
+    const preview=await previewRuleDraft(companyId,validation.data);
+    return NextResponse.json({success:true,matchCount:preview.matchCount,samples:preview.sample,window:preview.window});
+  }catch(error){
+    if(error instanceof RuleDraftPreviewError)return NextResponse.json({error:error.message},{status:400});
+    throw error;
   }
 });

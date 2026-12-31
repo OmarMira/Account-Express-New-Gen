@@ -59,6 +59,32 @@ function explicitServicePurpose(text:string):boolean{
   return /\b(?:pago|cobro|ingreso|payment|receipt|income)\b/.test(normalized)&&
     tokens.some(token=>token.length>=7&&serviceTerms.some(term=>term.length>=8&&(singleInsertion(token,term)||singleInsertion(term,token))));
 }
+/** Preserve the actual operator answer; interpret only grammatical exclusions
+ * of alternative receipt bases. Unknown, contradictory, or unscoped negation
+ * remains unresolved rather than being dropped or counted as positive evidence.
+ * This is a domain grammar, independent of account code, company and model. */
+const unparsedNegation = /\b(?:no es|no fue|no son|not a|not an|not the|not for|no corresponde|no era)\b/;
+const excludedReceiptBasis = /^(?:anticipo(?:s)?|advance(?:s)?|deposito(?:s)?|deposit(?:s)?|devolucion(?:es)?|reembolso(?:s)?|refund(?:s)?|prestamo(?:s)?|loan(?:s)?|saldo(?:s)? pendiente(?:s)?|cuenta(?:s)? por cobrar|outstanding balance(?:s)?|accounts? receivable)$/;
+const alternativeReceiptTerms=/\b(?:anticipo|anticipos|advance|advances|deposito|depositos|deposit|deposits|devolucion|reembolso|refund|prestamo|loan|saldo pendiente|cuentas? por cobrar|outstanding balance|accounts? receivable)\b/;
+function affirmativeReceiptEvidence(answer:string):string|null{
+  if(!unparsedNegation.test(normal(answer)))return answer;
+  const clauses=normal(answer).split(/[,;.!?]+|\s+(?:pero|but)\s+/).map(c=>c.trim()).filter(Boolean);
+  const positive:string[]=[];
+  let excluded=0;
+  for(const clause of clauses){
+    const denial=clause.match(/^(?:no (?:es|fue|son|era)|not)\s+(.+)$/);
+    if(denial){
+      const alternatives=denial[1].split(/\s+(?:ni|o|nor|or|y|and)\s+/).map(p=>p.replace(/^(?:un|una|unos|unas|el|la|los|las|a|an|the)\s+/,'').trim());
+      if(!alternatives.length||alternatives.some(p=>!excludedReceiptBasis.test(p)))return null;
+      excluded+=alternatives.length;
+    }else{
+      if(/\b(?:no|not|never|nunca|ni|nor)\b/.test(clause)||alternativeReceiptTerms.test(clause))return null;
+      positive.push(clause);
+    }
+  }
+  const asserted=positive.join(' ');
+  return excluded>0&&positive.length>0&&explicitServicePurpose(asserted)&&/\b(?:ingreso|ingresos|cobro|pago|revenue|income|receipt|payment)\b/.test(asserted)?asserted:null;
+}
 const isUncertain = (text: string) => /\b(?:no se|no estoy segur[oa]|quizas|tal vez|dudo|maybe|not sure|unsure|perhaps)\b/.test(normal(text));
 const sameBranch = (child: GuidanceAccount, ancestor: GuidanceAccount, chart: GuidanceAccount[]) => {
   const seen=new Set<string>(); let node: GuidanceAccount | undefined=child;
@@ -131,11 +157,16 @@ export function auditEconomicAccount(input: Input): EconomicAuditResult {
     // the previously confirmed economic purpose or established relationship.
     const history=group.history.filter(turn=>!isEvidenceAvailabilityQuestion(turn.question));
     if(!history.length)return relationshipEvidence(group)??result('review','incomplete_history');
-    const answers=history.map(t=>t.answer).filter(Boolean);
-    if(answers.some(isUncertain))return result('review','conflicting_evidence');
+    const rawAnswers=history.map(t=>t.answer).filter(Boolean);
+    if(rawAnswers.some(isUncertain))return result('review','conflicting_evidence');
+    const answers:string[]=[];
+    for(const answer of rawAnswers){
+      if(!unparsedNegation.test(normal(answer))){answers.push(answer);continue;}
+      const asserted=direction==='credit'?affirmativeReceiptEvidence(answer):null;
+      if(!asserted)return result('review','conflicting_evidence');
+      answers.push(asserted);
+    }
     const explicit=answers.join('\n');
-    // Avoid treating an unparsed negation or correction as positive evidence.
-    if(answers.some(a=>/\b(?:no es|no fue|no son|not a|not the|not for|no corresponde|no era)\b/.test(normal(a))))return result('review','conflicting_evidence');
     if(resolveScopedAccount(account,chart,[identity,...samples,...answers]).scopeMismatch)
       return result('review','scope_mismatch');
     const e5=e5ConfirmedGuidance({answers,samples,accounts:chart,eligibleIds:new Set(chart.filter(a=>a.isActive!==false).map(a=>a.id)),direction:direction==='debit'?'out':'in',locale:'es',identity});

@@ -14,7 +14,7 @@ export class BankRuleDefinitionError extends AppError {
 }
 
 function canonicalValue(type: string, value: unknown): string {
-  if (type.startsWith('amount_')) return String(Math.abs(Number(value)));
+  if (type.startsWith('amount_')) return String(Number(value));
   if (type === 'description_matches' || type === 'description_reviewed_variants' || type === 'description_recurring_rent') return String(value);
   return normalizeText(String(value ?? ''));
 }
@@ -32,8 +32,8 @@ export function validateBankRuleDefinition(rule: StoredRule) {
       if (!supported.has(condition.type)) throw new Error('unsupported_condition');
       if (condition.type.startsWith('amount_')) {
         if (condition.type === 'amount_range') {
-          if (!condition.range || condition.range.length !== 2 || !condition.range.every(Number.isFinite)) throw new Error('invalid_amount_range');
-        } else if (String(condition.value).trim() === '' || !Number.isFinite(Number(condition.value))) throw new Error('invalid_amount');
+          if (!condition.range || condition.range.length !== 2 || !condition.range.every(n=>Number.isFinite(n)&&n>=0)) throw new Error('invalid_amount_range');
+        } else if (String(condition.value).trim() === '' || !Number.isFinite(Number(condition.value)) || Number(condition.value)<0) throw new Error('invalid_amount');
       } else if (!String(condition.value).trim()) throw new Error('empty_condition');
     }
     const scope = conditions.filter(c => c.type === 'bank_account_eq');

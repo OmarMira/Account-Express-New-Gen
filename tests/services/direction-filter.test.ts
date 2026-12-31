@@ -1,17 +1,11 @@
 import { memoryDirectionCompatible, exactMovementDirection } from '@/lib/services/direction-filter';
 import { describe, it, expect } from 'vitest';
-import { roleIsValidForDirection, DIRECTION_THRESHOLD } from '@/lib/services/direction-filter';
-
-describe('DIRECTION_THRESHOLD', () => {
-  it('is set to 80', () => {
-    expect(DIRECTION_THRESHOLD).toBe(0.8);
-  });
-});
+import { roleIsValidForDirection, classifyDirection } from '@/lib/services/direction-filter';
 
 describe('roleIsValidForDirection', () => {
   // ── Pure credit profiles (creditPct >= 0.8) ──────────────────────
-  describe('with pure credit profile (creditPct=0.85, debitPct=0.1)', () => {
-    const creditProfile = { creditPct: 0.85, debitPct: 0.1 };
+  describe('with pure credit profile (creditPct=1, debitPct=0)', () => {
+    const creditProfile = { creditPct: 1, debitPct: 0 };
 
     it('allows CLIENTE (expects credit)', () => {
       const result = roleIsValidForDirection('CLIENTE', creditProfile);
@@ -60,8 +54,8 @@ describe('roleIsValidForDirection', () => {
   });
 
   // ── Pure debit profiles (debitPct >= 0.8) ────────────────────────
-  describe('with pure debit profile (creditPct=0.1, debitPct=0.9)', () => {
-    const debitProfile = { creditPct: 0.1, debitPct: 0.9 };
+  describe('with pure debit profile (creditPct=0, debitPct=1)', () => {
+    const debitProfile = { creditPct: 0, debitPct: 1 };
 
     it('allows PROVEEDOR (expects debit)', () => {
       const result = roleIsValidForDirection('PROVEEDOR', debitProfile);
@@ -167,35 +161,14 @@ describe('roleIsValidForDirection', () => {
   });
 
   // ── Threshold boundary test (0.79 vs 0.80) ────────────────────────
-  describe('threshold boundary at 0.8', () => {
-    it('treats 79% credit as ambas (not pure credit)', () => {
-      const result = roleIsValidForDirection('PROVEEDOR', { creditPct: 0.79, debitPct: 0.21 });
-      // At 79% it's "ambas" — PROVEEDOR (debit) should be allowed
-      expect(result).toEqual({ valid: true });
-    });
-
-    it('treats 80% credit as pure credit', () => {
-      const result = roleIsValidForDirection('PROVEEDOR', { creditPct: 0.80, debitPct: 0.20 });
-      // At 80% it's pure credit — PROVEEDOR (debit) should be rejected
-      expect(result).toMatchObject({ valid: false });
-      expect(result.reason).toBeTruthy();
-    });
-
-    it('treats 79% debit as ambas (not pure debit)', () => {
-      const result = roleIsValidForDirection('CLIENTE', { creditPct: 0.21, debitPct: 0.79 });
-      // At 79% it's "ambas" — CLIENTE (credit) should be allowed
-      expect(result).toEqual({ valid: true });
-    });
-
-    it('treats 80% debit as pure debit', () => {
-      const result = roleIsValidForDirection('CLIENTE', { creditPct: 0.20, debitPct: 0.80 });
-      // At 80% it's pure debit — CLIENTE (credit) should be rejected
-      expect(result).toMatchObject({ valid: false });
-      expect(result.reason).toBeTruthy();
+  describe('mixed profiles including minority movements', () => {
+    it.each([{creditPct:.8,debitPct:.2},{creditPct:.2,debitPct:.8},{creditPct:.99,debitPct:.01},{creditPct:.01,debitPct:.99}])('retains both directions for %j', profile => {
+      expect(classifyDirection(profile)).toBe('ambas');
+      expect(roleIsValidForDirection('CLIENTE',profile)).toEqual({valid:true});
+      expect(roleIsValidForDirection('PROVEEDOR',profile)).toEqual({valid:true});
     });
   });
 });
-
 describe('recorded memory direction', () => {
   it('distinguishes observed pure direction from mixed or unknown', () => {
     expect(exactMovementDirection({ debitPct: 1, creditPct: 0 })).toBe('debit');

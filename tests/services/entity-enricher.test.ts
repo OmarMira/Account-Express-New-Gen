@@ -447,18 +447,11 @@ describe('enrichCandidates', () => {
     expect(result[0].canonicalName).toBe('ACME CORP');
   });
 
-  it('skips candidates that already have an existing rule', async () => {
-    const candidate = makeCandidate({ canonicalName: 'ACME CORP' });
-    const descs = new Map([['acme corp', 'Zelle payment to ACME CORP']]);
-    const inputWithRules: EnrichmentInput = {
-      ...input,
-      existingRules: [
-        { conditionValue: 'acme corp', conditionType: 'contains' },
-      ],
-    };
-    const result = await enrichCandidates([candidate], descs, inputWithRules);
-
-    expect(result).toHaveLength(0);
+  it('enrichment preserves the upstream reviewed candidate instead of hiding it by a text-only rule heuristic', async () => {
+    const candidate=makeCandidate({canonicalName:'ACME CORP'});
+    const result=await enrichCandidates([candidate],new Map([['acme corp','Zelle payment to ACME CORP']]),input);
+    expect(result).toHaveLength(1);
+    expect(result[0].canonicalName).toBe(candidate.canonicalName);
   });
 
   it('preserves directionProfile and occurrences in enriched output', async () => {

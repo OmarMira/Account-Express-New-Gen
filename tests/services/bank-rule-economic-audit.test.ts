@@ -103,3 +103,13 @@ it.each(['no','no tengo desglose de nada','No dispongo del documento','I need to
  const g={history:[{question:economicClarificationQuestions.financing_breakdown.en,answer}],samples:['Example Lender vehicle financing'],operations:[{description:'Example Lender vehicle financing',amount:-400}]};
  expect(audit({account:debt,groups:[g],identity:'Example Lender',relationships:['Tu empresa realiza pagos vinculados a financiación vehicular / préstamo en su relación con esta entidad.']})).toMatchObject({status:'review',reason:'financing_breakdown',intentCandidate:'LOAN_PAYMENT'});
 });
+
+it('distinguishes an affirmative economic purpose from explicitly excluded recognition alternatives',()=>{
+ const positive=group('Ingreso por servicios de consultoría prestados por la empresa, no es un anticipo ni un saldo pendiente.');
+ expect(audit({direction:'credit',account:revenue,groups:[positive],receivableLedgerEmpty:true})).toMatchObject({status:'supported',reason:'exact_account'});
+ expect(audit({direction:'credit',account:revenue,groups:[positive],receivableLedgerEmpty:false})).toMatchObject({status:'review',reason:'recognition_basis'});
+ for(const answer of ['No es un ingreso por servicios','Ingreso por servicios, no es un servicio','Ingreso por servicios, no estoy seguro','Anticipo por servicios, no es un saldo pendiente','Income from services, not an advance but a loan']){
+  expect(audit({direction:'credit',account:revenue,groups:[group(answer)],receivableLedgerEmpty:true}).status).not.toBe('supported');
+ }
+ expect(audit({direction:'credit',account:revenue,groups:[group('Revenue for consulting services, not an advance or outstanding balance')],receivableLedgerEmpty:true})).toMatchObject({status:'supported'});
+});

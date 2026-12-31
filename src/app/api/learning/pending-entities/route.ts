@@ -1,5 +1,5 @@
 import {loadCompanyEntityDetectionConfig} from '@/lib/services/entity-detector';
-import { evaluateBankRuleDecision,validateBankRuleDefinition } from '@/lib/services/bank-rule-decision';
+import { movementRuleCoverage } from '@/lib/services/bank-rule-coverage';
 import { loadEntityFirstContext } from '@/lib/services/rule-matching-engine';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -40,38 +40,20 @@ export const GET = apiHandler(async (request: NextRequest, context: RouteContext
     const config = await loadCompanyEntityDetectionConfig(companyId);
     const candidates = clusterCandidates(rawTransactions, config,{includeMatchedTransactionIds:true});
 
-    // ── FK-based coverage detection ──────────────────────────────────
-    const entityContexts = await db.entityContext.findMany({
-      where: { companyId },
-      select: { id: true, pattern: true },
-    });
-
-    const contextByPattern = new Map<string, string>(
-      entityContexts.map((ctx) => [ctx.pattern.toLowerCase(), ctx.id]),
-    );
-
     const stored=await db.bankRule.findMany({where:{companyId}});
-    const valid=stored.filter(rule=>{try{validateBankRuleDefinition(rule);return true;}catch{return false;}});
-    const active=valid.filter(rule=>rule.isActive);
-    const drafts=valid.filter(rule=>!rule.isActive).map(rule=>({...rule,isActive:true}));
     const policy=await loadEntityFirstContext(companyId);
     const byId=new Map(transactions.map(row=>[row.id,row]));
-    const byRule=new Map(valid.map(rule=>[rule.id,rule]));
     const candidatesWithCoverage=candidates.map(c=>{
-      const contextId=contextByPattern.get(c.canonicalName.toLowerCase());
       const ids=c.matchedTransactionIds??[];
       const covered=ids.map(id=>{
-        const movement=byId.get(id);if(!movement||!contextId)return 'uncovered';
-        const input={id,description:movement.description,date:movement.date,amount:Number(movement.amount),bankAccountId:movement.statement.bankAccountId,companyId};
-        const match=evaluateBankRuleDecision(input,active,policy);
-        if(match.ambiguous)return 'uncovered';
-        if(match.winner)return byRule.get(match.winner.ruleId)?.entityContextId===contextId?'active':'uncovered';
-        const draft=evaluateBankRuleDecision(input,drafts,policy);
-        return draft.winner&&byRule.get(draft.winner.ruleId)?.entityContextId===contextId?'draft':'uncovered';
+        const movement=byId.get(id);if(!movement)return 'uncovered';
+        return movementRuleCoverage({id,description:movement.description,date:movement.date,
+          amount:Number(movement.amount),bankAccountId:movement.statement.bankAccountId,companyId},stored,policy);
       });
-      const isCovered=covered.length===c.occurrences&&covered.every(state=>state!=='uncovered');
-      const coverageStatus=isCovered?(covered.every(state=>state==='active')?'active':'draft'):covered.some(state=>state!=='uncovered')?'partial':'uncovered';
-      return {...c,isCovered,coverageStatus};
+      const isCovered=covered.length===c.occurrences&&covered.every(state=>state==='active'||state==='draft');
+      const coverageStatus=isCovered?(covered.every(state=>state==='active')?'active':'draft'):
+        covered.some(state=>state==='active'||state==='draft')?'partial':'uncovered';
+      return {...c,isCovered,coverageStatus,reviewCount:covered.filter(state=>state==='review').length};
     });
     const sorted = candidatesWithCoverage.sort((a, b) => b.occurrences - a.occurrences);
 

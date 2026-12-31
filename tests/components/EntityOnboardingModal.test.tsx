@@ -789,8 +789,8 @@ describe('EntityOnboardingModal', () => {
       expect(save).toBeDisabled();
       expect(mockFetch.mock.calls.filter(([url]) => url.includes('/classify-entity'))).toHaveLength(0);
       await user.selectOptions(screen.getByTestId('rule-direction-select'), direction);
-      // Choosing the opposite direction invalidates the previous account and concept.
-      if (direction === 'credit') {
+      // Choosing a scope for mixed movements invalidates the unscoped account and concept.
+      {
         expect(save).toBeDisabled();
         await user.selectOptions(screen.getByTestId('intent-select'), 'OPERATING_EXPENSE');
         await user.selectOptions(screen.getByTestId('gl-account-select'), '4010');
@@ -982,7 +982,7 @@ describe('EntityOnboardingModal', () => {
       const writes = () => mockFetch.mock.calls.filter(([url, req]) => req?.method !== 'GET' && !url.includes('/suggest-role'));
       beforeEach(() => {
         vi.useRealTimers();
-        setupFetch([creditCandidate], { accounts: [rentAccount, other, sibling], suggestRoleResponse: response });
+        setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount, other, sibling], suggestRoleResponse: response });
       });
       it('preselects valid existing guidance', async () => {
         render(modal('a')); await ask(); expect(await select()).toHaveValue('4020');
@@ -996,6 +996,7 @@ describe('EntityOnboardingModal', () => {
         render(modal('a')); await ask(); expect(await select()).toHaveValue('');
       });
       it('clears selection on movement and company changes', async () => {
+        setupFetch([creditCandidate], { accounts: [rentAccount, other, sibling], suggestRoleResponse: response });
         const view = render(modal('a')); await ask(); fireEvent.change(await select(), { target: { value: '4030' } });
         fireEvent.click(screen.getByTestId('create-rule-toggle'));
         fireEvent.change(screen.getByTestId('rule-direction-select'), { target: { value: 'debit' } });
@@ -1057,7 +1058,7 @@ describe('EntityOnboardingModal', () => {
     });
     it('UX-RB-04B does not promote an existing suggestion without chart evidence', async () => {
       vi.useRealTimers();
-      setupFetch([creditCandidate], { accounts: [rentAccount], suggestRoleResponse: { suggestedRole: 'INQUILINO', explanation: 'Tenant payments.', accountGuidance: guidance } });
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount], suggestRoleResponse: { suggestedRole: 'INQUILINO', explanation: 'Tenant payments.', accountGuidance: guidance } });
       render(<EntityOnboardingModal isOpen onClose={vi.fn()} companyId="comp_1" />);
       fireEvent.click(await screen.findByTestId('pre-classify-btn'));
       expect(await screen.findByTestId('guidance-account-select')).toHaveValue('4020');
@@ -1072,7 +1073,7 @@ describe('EntityOnboardingModal', () => {
       vi.useRealTimers();
       languageState.language = 'es';
       const other = { ...rentAccount, id: 'other', code: '4030' };
-      setupFetch([creditCandidate], { accounts: [rentAccount, sibling, ...(ambiguous ? [other, { ...sibling, id: 'other-child', code: '4031', parentId: 'other' }] : [])], suggestRoleResponse: { suggestedRole: 'INQUILINO', explanation: 'Clarify', accountGuidance: { ...guidance, account: null, needsClarification: false } } });
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount, sibling, ...(ambiguous ? [other, { ...sibling, id: 'other-child', code: '4031', parentId: 'other' }] : [])], suggestRoleResponse: { suggestedRole: 'INQUILINO', explanation: 'Clarify', accountGuidance: { ...guidance, account: null, needsClarification: false } } });
       render(<EntityOnboardingModal isOpen onClose={vi.fn()} companyId="comp_1" />);
       fireEvent.click(await screen.findByTestId('pre-classify-btn'));
       fireEvent.click(await screen.findByRole('button', { name: 'Separarlo en una subcuenta' }));
@@ -1083,7 +1084,7 @@ describe('EntityOnboardingModal', () => {
       expect(mockFetch.mock.calls.filter(([url, req]) => url.includes('/api/accounts') && req?.method === 'POST')).toHaveLength(0);
     });
     function setupGuidance(accountStatus = 201) {
-      setupFetch([creditCandidate], { accounts: [rentAccount, sibling], accountStatus, suggestRoleResponse: {
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount, sibling], accountStatus, suggestRoleResponse: {
         suggestedRole: 'INQUILINO', confidence: 0.9, explanation: 'Tenant payments.', accountGuidance: guidance,
       } });
     }
@@ -1113,7 +1114,7 @@ describe('EntityOnboardingModal', () => {
       vi.useRealTimers();
       languageState.language = 'es';
       const user = userEvent.setup();
-      setupFetch([creditCandidate], { accounts: [rentAccount], suggestRoleResponse: {
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount], suggestRoleResponse: {
         suggestedRole: 'INQUILINO', confidence: 0.9, explanation: 'Son cobros de alquiler.',
         accountGuidance: { ...guidance, reason: 'Corresponden a ingresos, no a gastos.' },
       } });
@@ -1132,7 +1133,7 @@ describe('EntityOnboardingModal', () => {
     it('UX-RB-05 lets the user choose another existing account without creating one', async () => {
       vi.useRealTimers();
       const user = userEvent.setup();
-      setupFetch([creditCandidate], { accounts: [rentAccount, { ...rentAccount, id: 'other-income', code: '4030', name: 'Other income' }], suggestRoleResponse: {
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount, { ...rentAccount, id: 'other-income', code: '4030', name: 'Other income' }], suggestRoleResponse: {
         suggestedRole: 'INQUILINO', confidence: 0.9, explanation: 'Tenant.', accountGuidance: guidance,
       } });
       render(<EntityOnboardingModal isOpen onClose={vi.fn()} companyId="comp_1" />);
@@ -1150,7 +1151,7 @@ describe('EntityOnboardingModal', () => {
     it('UX-RB-05 sends the clarification for reevaluation instead of saving a guessed account', async () => {
       vi.useRealTimers();
       const user = userEvent.setup();
-      setupFetch([creditCandidate], { accounts: [rentAccount], suggestRoleResponse: {
+      setupFetch([{...creditCandidate,directionProfile:{creditPct:1,debitPct:0}}], { accounts: [rentAccount], suggestRoleResponse: {
         suggestedRole: 'INQUILINO', confidence: 0.6, explanation: 'Purpose unclear.',
         accountGuidance: { account: null, intent: null, needsClarification: true, reason: '', question: 'Rent or security deposit?' },
       } });
@@ -1677,10 +1678,11 @@ describe('EntityOnboardingModal', () => {
       const toggle = screen.getByTestId<HTMLInputElement>('create-rule-toggle');
       await user.click(toggle);
 
+      await user.selectOptions(screen.getByTestId('rule-direction-select'), 'debit');
       const intentSelect = screen.getByTestId('intent-select');
       await user.selectOptions(intentSelect, 'OPERATING_EXPENSE');
 
-      await user.selectOptions(screen.getByTestId('rule-direction-select'), 'debit');
+
       const glSelect = screen.getByTestId('gl-account-select');
       await user.selectOptions(glSelect, '4010');
 

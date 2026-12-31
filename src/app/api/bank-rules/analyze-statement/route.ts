@@ -88,7 +88,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
     try { return validateBankRuleDefinition(rule).length > 0; } catch { return false; }
   });
   // Drafts are evaluated separately only for informational display.
-  const readable = validRules.filter(rule => rule.isActive);
+  const readable = rules.filter(rule => rule.isActive);
   const drafts = validRules.filter(rule => !rule.isActive);
   const draftPreview = drafts.map(rule => ({ ...rule, isActive: true }));
   const byDraft = new Map(drafts.map(rule => [rule.id, rule]));
@@ -154,6 +154,7 @@ export const GET = apiHandler(async (request: NextRequest) => {
       return { ...row, state: 'pending' as const };
     }
     const match = evaluateBankRuleDecision({ ...row, date: tx.date, bankAccountId: tx.statement.bankAccountId, companyId }, readable, entityPolicy);
+    if (match.reason==='RULE_DEFINITION_REVIEW') return { ...row, state: 'conflict' as const, definitionReviewRuleIds:match.definitionReviewRuleIds };
     if (match.ambiguous || match.candidates.length > 1) return { ...row, state: 'conflict' as const };
     const rule = match.winner ? byRule.get(match.winner.ruleId) : undefined;
     const destination = rule && (amount < 0 ? rule.debitGlAccountId : rule.creditGlAccountId) || rule?.glAccountId;

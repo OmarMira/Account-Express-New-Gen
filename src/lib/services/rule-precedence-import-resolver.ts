@@ -40,6 +40,7 @@ export async function resolveImportRule(
   const policy = await loadEntityFirstContext(companyId);
   const match = evaluateBankRuleDecision({ ...txData, companyId }, bankRules, policy);
   const direction = deriveMovementDirection(txData.amount);
+  if(match.reason==='RULE_DEFINITION_REVIEW')return {matchedRuleId:null,glAccountId:null,deterministicResult:'definition_review',definitionReviewRuleIds:match.definitionReviewRuleIds};
   if (match.winner) return importAdapter(match, bankRules, direction);
   if (match.ambiguous) return { matchedRuleId: null, glAccountId: null, deterministicResult: 'ambiguous' };
   // The model may propose only for a genuine no-match, and never select an
@@ -54,7 +55,7 @@ export async function resolveImportRule(
 }
 
 export type ActiveRuleConsultationStatus = 'matched' | 'no_match' | 'ambiguous' | 'invalid' | 'unavailable';
-export type ActiveRuleConsultationReason = 'matched' | 'no_match' | 'ambiguous' | 'missing_effective_gl' | 'invalid_direction' | 'engine_disabled' | 'engine_error';
+export type ActiveRuleConsultationReason = 'matched' | 'no_match' | 'ambiguous' | 'missing_effective_gl' | 'invalid_direction' | 'rule_definition_review' | 'engine_disabled' | 'engine_error';
 export interface ActiveRuleConsultation {
   engineMode: EngineMode;
   status: ActiveRuleConsultationStatus;
@@ -73,6 +74,7 @@ export async function consultActiveImportRule(
   const direction = deriveMovementDirection(txData.amount);
   if (!direction) return { engineMode, status: 'invalid', matchedRuleId: null, glAccountId: null, evidence: { candidateRuleIds: [], reason: 'invalid_direction' } };
   const match = evaluateBankRuleDecision({ ...txData, companyId }, bankRules, await loadEntityFirstContext(companyId));
+  if(match.reason==='RULE_DEFINITION_REVIEW')return {engineMode,status:'invalid',matchedRuleId:null,glAccountId:null,evidence:{candidateRuleIds:match.definitionReviewRuleIds,reason:'rule_definition_review'}};
   const candidateRuleIds = match.candidates.map(c => c.ruleId);
   const resolved = importAdapter(match, bankRules, direction);
   if (resolved.matchedRuleId && resolved.glAccountId) return { engineMode, status: 'matched', ...resolved, evidence: { candidateRuleIds, reason: 'matched' } };

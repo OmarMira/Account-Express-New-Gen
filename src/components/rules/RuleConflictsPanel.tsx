@@ -17,6 +17,7 @@ export interface RuleConflict {
     amount: number;
   };
   rules: Array<{ id: string; name: string }>;
+  reason?:'rule_definition_review';
 }
 
 interface RuleConflictsPanelProps {
@@ -24,6 +25,7 @@ interface RuleConflictsPanelProps {
   /** The operator picked which competing rule stays active. */
   onChooseRule: (conflict: RuleConflict, keptRuleId: string) => void;
   resolvingTransactionId?: string | null;
+  onReviewDefinition?:(id:string)=>void;
 }
 
 /* ─── Component ─── */
@@ -39,6 +41,7 @@ export function RuleConflictsPanel({
   conflicts,
   onChooseRule,
   resolvingTransactionId = null,
+  onReviewDefinition,
 }: RuleConflictsPanelProps) {
   const t = useLanguageStore((s) => s.t);
 
@@ -75,12 +78,12 @@ export function RuleConflictsPanel({
                   · {conflict.transaction.amount}
                 </span>
               </div>
-              <p className="text-xs text-muted-foreground">{t('bankRules.conflicts.reason')}</p>
+              <p className="text-xs text-muted-foreground">{t(conflict.reason==='rule_definition_review'?'bankRules.conflicts.definitionReviewReason':'bankRules.conflicts.reason')}</p>
               <div className="space-y-1">
                 {conflict.rules.map((rule) => (
                   <div key={rule.id} className="flex items-center justify-between gap-2">
                     <span className="truncate">{rule.name}</span>
-                    <Button
+                    {conflict.reason==='rule_definition_review'?(onReviewDefinition&&<Button size="sm" variant="outline" onClick={()=>onReviewDefinition(rule.id)}>{t('bankRules.conflicts.reviewDefinition')}</Button>):<Button
                       size="sm"
                       variant="outline"
                       data-context-help="rules.keep" data-testid={`conflict-keep-${rule.id}`}
@@ -88,7 +91,7 @@ export function RuleConflictsPanel({
                       onClick={() => onChooseRule(conflict, rule.id)}
                     >
                       {t('bankRules.conflicts.keepActive').replace('{name}', rule.name)}
-                    </Button>
+                    </Button>}
                   </div>
                 ))}
               </div>

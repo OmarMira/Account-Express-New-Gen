@@ -41,7 +41,7 @@ const norm = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, '
 // Read-only reanalysis. Uses the existing canonical matcher and direction validator.
 // Historical matching includes already assigned movements; it is NOT an apply preview.
 export class BankRuleAuditScopeError extends Error {}
-export async function auditBankRules(companyId: string, userId: string, ruleIds?: readonly string[], options:{forPosting?:boolean;forCorrection?:boolean;reader?:typeof db}={}): Promise<BankRuleAuditRow[]> {
+export async function auditBankRules(companyId: string, userId: string, ruleIds?: readonly string[], options:{forPosting?:boolean;forCorrection?:boolean;reader?:typeof db;postingMovementIds?:readonly string[]}={}): Promise<BankRuleAuditRow[]> {
   const reader=options.reader??db;
   const capabilities=await resolveCompanyCapabilities(companyId);
   if(!hasCapability(capabilities,'bank_rules.review'))throw new BankRuleAuditScopeError('Bank rule review unavailable');
@@ -102,7 +102,9 @@ export async function auditBankRules(companyId: string, userId: string, ruleIds?
       rule.transactionDirection==='credit'&&intentConflictsWithDirection(rule.intent,{creditPct:1,debitPct:0}))add(row,'intent_direction');
   }
   const entityPolicy = await loadEntityFirstContext(companyId,reader);
+  const postingScope=options.forPosting&&options.postingMovementIds?new Set(options.postingMovementIds):null;
   for(const tx of movements){
+    if(postingScope&&!postingScope.has(tx.id))continue;
     const amount=Number(tx.amount), direction=deriveMovementDirection(amount);
     const matchedRules=direction?evaluateBankRuleDecision({id:tx.id,date:tx.date,description:tx.description,amount,bankAccountId:tx.statement.bankAccountId,companyId},readable,entityPolicy).candidates:[];
     const ids=new Set(matchedRules.map(r=>r.ruleId));

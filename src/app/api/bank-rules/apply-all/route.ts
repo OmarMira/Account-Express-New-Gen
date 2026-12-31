@@ -3,6 +3,7 @@ import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
 import { requireCompanyContext } from '@/lib/context-storage';
 import { requireCompanyRole } from '@/lib/rbac';
+import { db } from '@/lib/db';
 import { serverT } from '@/lib/server-i18n';
 import { executeApplyAllUseCase } from '@/lib/services/apply-all-use-case';
 
@@ -35,6 +36,7 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
   let transactionId: string | undefined;
   let forcedRuleId: string | undefined;
   let selectedRuleIds: string[] | undefined;
+  let selectedMovementIds:string[]|undefined;
   try {
     const data = await request.json();
     if (typeof data?.reviewSnapshot==='string'&&/^[a-f0-9]{64}$/.test(data.reviewSnapshot))reviewSnapshot=data.reviewSnapshot;
@@ -46,11 +48,21 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       if(!Array.isArray(data.selectedRuleIds)||!data.selectedRuleIds.length||data.selectedRuleIds.length>200||!data.selectedRuleIds.every((id:unknown)=>typeof id==='string'&&id.length>0)||new Set(data.selectedRuleIds).size!==data.selectedRuleIds.length)return NextResponse.json({error:'Invalid selected rules.',code:'INVALID_RULE_SELECTION'},{status:400});
       selectedRuleIds=data.selectedRuleIds;
     }
+    if(data?.selectedMovementIds!==undefined){
+      if(mode==='single'||!Array.isArray(data.selectedMovementIds)||!data.selectedMovementIds.length||data.selectedMovementIds.length>200||
+        !data.selectedMovementIds.every((id:unknown)=>typeof id==='string'&&id.length>0)||new Set(data.selectedMovementIds).size!==data.selectedMovementIds.length)
+        return NextResponse.json({error:'Selección de movimientos inválida.',code:'INVALID_MOVEMENT_SELECTION'},{status:400});
+      selectedMovementIds=data.selectedMovementIds;
+    }
   } catch {
     // Body already validated by apiHandler — this path is a safeguard
   }
 
-  const result = await executeApplyAllUseCase(companyId, { confirmed, mode, transactionId, forcedRuleId, userId, requirePostingReview:true, reviewSnapshot,selectedRuleIds });
+  if(selectedMovementIds){
+    const count=await db.bankTransaction.count({where:{id:{in:selectedMovementIds},statement:{companyId,bankAccount:{companyId}},OR:[{companyId},{companyId:null}]}});
+    if(count!==selectedMovementIds.length)return NextResponse.json({error:'Selección de movimientos inválida.',code:'INVALID_MOVEMENT_SELECTION'},{status:400});
+  }
+  const result = await executeApplyAllUseCase(companyId, { confirmed, mode, transactionId, forcedRuleId, userId, requirePostingReview:true, reviewSnapshot,selectedRuleIds,selectedMovementIds });
   const { matchResult, applyResult, policyObservation, enforcement, postingReview } = result;
 
   const rulesApplied = matchResult.matchedRules.map((entry) => ({

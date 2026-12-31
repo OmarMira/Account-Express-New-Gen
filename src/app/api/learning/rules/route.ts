@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { GlAccountAccountType, GlAccountNormalBalance } from '@prisma/client';
+import type { Prisma, GlAccountAccountType, GlAccountNormalBalance } from '@prisma/client';
 import { db } from '@/lib/db';
 import { apiHandler, type RouteContext } from '@/lib/api-handler';
 import { requireModuleEntitlement } from '@/lib/module-entitlement-guard';
@@ -10,6 +10,11 @@ import { createLearningRuleSchema } from '@/lib/validations/learning-rule';
 import { handleRouteError } from '@/lib/route-error-handler';
 import { validateDirectionProfile } from '@/lib/services/direction-validation';
 import { projectLegacyRuleFields, validateBankRuleDefinition } from '@/lib/services/bank-rule-definition';
+import { inspectRuleAccountScope,withScopedBankAccount } from '@/lib/services/scoped-bank-rule-write';
+import { exactBankClarificationId,saveBankClarifications,bindSelectionEvidenceToRule } from '@/lib/services/assistant-conversation-memory';
+import { economicClarificationQuestions } from '@/lib/services/economic-clarification-contract';
+import { ConflictError } from '@/lib/api-error';
+import { memoryDirectionCompatible } from '@/lib/services/direction-filter';
 
 export const POST = apiHandler(async (request: NextRequest, context: RouteContext) => {
   const { userId, companyId } = requireCompanyContext();
@@ -279,7 +284,17 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
     // same time would both see 0 siblings and collide on 3040-01).
 
     // ─── Single atomic transaction ────────────────────────────────────
-    const rule = await db.$transaction(async (tx) => {
+    const scope=inspectRuleAccountScope(incomingConditions);
+    if(scope.error)return NextResponse.json({error:scope.error},{status:400});
+    const meaning=parsed.data.meaningEvidence;
+    if(meaning&&scope.bankAccountId!==meaning.bankAccountId)throw new ConflictError('La evidencia no coincide con la cuenta bancaria de la regla.');
+    const persist=async(tx:Parameters<Parameters<typeof db.$transaction>[0]>[0])=>{
+      if(meaning){
+        const rows=await tx.bankTransaction.findMany({where:{id:{in:meaning.ids},statement:{companyId,bankAccountId:meaning.bankAccountId,bankAccount:{companyId}},OR:[{companyId},{companyId:null}]},select:{amount:true}});
+        if(rows.length!==meaning.ids.length||!['credit','debit'].includes(incomingDirection)||
+          rows.some(r=>Number(r.amount)===0||(Number(r.amount)>0?'credit':'debit')!==incomingDirection))
+          throw new ConflictError('La selección revisada no corresponde a esta empresa, cuenta o dirección.');
+      }
       let legacyGlAccountId: string | null = null;
 
       if (parentAccount) {
@@ -372,15 +387,13 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         }
       }
 
-      // Remember the operator-confirmed entity independently of activation.
-      // An existing entity may have other roles: never overwrite its history
-      // solely because another inactive candidate is prepared.
-      const linkedContext=pattern&&role?await tx.entityContext.upsert({
+      // An inactive candidate is not permission to remember a new role.
+      // Link an existing explicitly confirmed context without creating one.
+      const existingContext=pattern&&role?await tx.entityContext.findUnique({
         where:{companyId_pattern:{companyId,pattern:pattern.toLowerCase().trim()}},
-        update:{},
-        create:{companyId,pattern:pattern.toLowerCase().trim(),role,source:'user'},
-        select:{id:true},
+        select:{id:true,role:true,source:true,transactionDirection:true},
       }):null;
+      const linkedContext=existingContext?.source==='user'&&existingContext.role===role&&memoryDirectionCompatible(existingContext.transactionDirection,lockedDirection==='credit'||lockedDirection==='debit'?lockedDirection:undefined)?existingContext:null;
       // Create Bank Matching Rule inside transaction
       const newRule = await tx.bankRule.create({
         data: {
@@ -406,12 +419,20 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
         },
       });
 
+      if(meaning){
+        const dbTx=tx as unknown as Prisma.TransactionClient;
+        const id=exactBankClarificationId(companyId,userId,meaning.bankAccountId,meaning.ids);
+        const answers=[{question:economicClarificationQuestions.missing_purpose.es,answer:meaning.answer}];
+        const saved=await saveBankClarifications(companyId,id,answers,[],{userId,bankAccountId:meaning.bankAccountId,ids:meaning.ids},dbTx);
+        if(!saved||!await bindSelectionEvidenceToRule(dbTx,companyId,userId,meaning.bankAccountId,meaning.ids,newRule.id))
+          throw new ConflictError('La evidencia existente o la selección cambió. Revisá los movimientos antes de guardar.');
+      }
       // Write Audit Log inside transaction — if this throws, everything rolls back
       await createAuditLogWithRetry(
         {
           companyId,
           userId,
-          action: 'RULE_CREATED_WITH_CONTEXT',
+          action: linkedContext?'RULE_CREATED_WITH_CONTEXT':'RULE_DRAFT_CREATED',
           entity: 'BankRule',
           details: JSON.stringify({
             ruleId: newRule.id,
@@ -430,7 +451,8 @@ export const POST = apiHandler(async (request: NextRequest, context: RouteContex
       );
 
       return newRule;
-    });
+    };
+    const rule=scope.bankAccountId?await withScopedBankAccount(companyId,scope.bankAccountId,persist):await db.$transaction(persist);
     // ─────────────────────────────────────────────────────────────────
 
     // BR-03: flags describe what actually happened. `ruleSaved` is not a

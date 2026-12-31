@@ -66,7 +66,15 @@ it('restores legacy-shaped rules without inventing context, preserves posted jou
  const bad=rules.find(rule=>rule.id===ambiguous.id)!;
  expect(bad.isActive).toBe(false);
  expect(()=>validateBankRuleDefinition(bad)).toThrow();
- expect(()=>evaluateBankRuleDecision({...big,amount:Number(big.amount),bankAccountId:bank.id},[...active,{...bad,isActive:true}],ctx)).toThrow();
+ const accidentalActive=[...active,{...bad,isActive:true}];
+ const unaffected=evaluateBankRuleDecision({...big,amount:Number(big.amount),bankAccountId:bank.id},accidentalActive,ctx);
+ expect(unaffected.winner?.ruleId).toBe(compound.id);
+ for(const description of ['LEGACY WRONG','LEGACY CONTRADICTORY']){
+  const affected=evaluateBankRuleDecision({...big,description,amount:Number(big.amount),bankAccountId:bank.id},accidentalActive,ctx);
+  expect(affected).toMatchObject({reason:'RULE_DEFINITION_REVIEW',definitionReviewRuleIds:[bad.id]});
+  expect(affected.winner).toBeUndefined();
+
+ }
  expect((await readConfirmedBankSelection(c.id,u.id,bank.id,[scopedNew.id]))?.turns).toEqual([]);
  expect(await snapshot()).toEqual(before);
 },120000);

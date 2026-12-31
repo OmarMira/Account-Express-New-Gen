@@ -16,7 +16,7 @@ export async function localRuleDraft(message:string,history:{role:string;content
  const operators:Record<string,Condition['operator']>={contiene:'contains',contains:'contains','empieza con':'starts_with','starts with':'starts_with','termina con':'ends_with','ends with':'ends_with','es igual a':'equals',equals:'equals'};
  const conditions:Condition[]=patterns.map(m=>({field:'description',operator:operators[nrm(m[1])],value:m[2]}));
  for(const m of text.matchAll(/(?:importe|amount)\s+(mayor a|menor a|greater than|less than)\s+\$?\s*(-?\d+(?:\.\d{1,2})?)/gi)){
-  const amount=Number(m[2]);if(!Number.isFinite(amount))return incomplete('Confirmá el importe exacto de la condición.');
+  const amount=Number(m[2]);if(!Number.isFinite(amount)||amount<0)return incomplete('Indicá el importe como magnitud positiva y seleccioná por separado si son entradas o salidas.');
   conditions.push({field:'amount',operator:/mayor|greater/i.test(m[1])?'amount_greater':'amount_less',value:amount});
  }
  if(conditions.length>5)return incomplete('La regla admite hasta cinco condiciones. ¿Cuáles querés conservar?');

@@ -92,12 +92,11 @@ export async function readConfirmedBankSelection(companyId:string,userId:string,
  if(!scope)return null;
  return resolveBankEvidenceSelection({companyId,userId,bankAccountId,ids,ruleId:scope.ruleId,direction:scope.direction,definitionHash:scope.definitionHash},await loadBankEvidence(companyId));
 }
-export async function saveBankClarifications(companyId:string,id:string,answers:BankAnswer[],expected?:BankAnswer[],selection?:{userId:string;bankAccountId:string;ids:string[]}){
+export async function saveBankClarifications(companyId:string,id:string,answers:BankAnswer[],expected?:BankAnswer[],selection?:{userId:string;bankAccountId:string;ids:string[]},transaction?:Prisma.TransactionClient){
  const content=JSON.stringify(bankAnswers.parse(answers));
  // Keep old memory keys readable. New writes can retain verified selection and
  // rule scope without creating a separate copy of the user's answers.
- return runRuleWriteTransaction(async raw=>{
-   const tx=raw as unknown as Prisma.TransactionClient;
+ const write=async(tx:Prisma.TransactionClient)=>{
    const scope=selection?await buildRuleEvidenceScope(tx,companyId,selection.userId,selection.bankAccountId,selection.ids):null;
    if(selection&&!scope)return false;
    // Same rule lock as the accounting writer. New facts cannot change a
@@ -123,7 +122,8 @@ export async function saveBankClarifications(companyId:string,id:string,answers:
    }
    if(current){const changed=await tx.systemMemory.updateMany({where:{...where,content:current.content,keywords:current.keywords},data:{content,keywords}});return changed.count===1;}
    const inserted=await tx.systemMemory.createMany({data:[{...where,title:'Aclaraciones de movimientos seleccionados',keywords,content}],skipDuplicates:true});return inserted.count===1;
- });
+ };
+ return transaction?write(transaction):runRuleWriteTransaction(raw=>write(raw as unknown as Prisma.TransactionClient));
 }
 export const confirmedBankRelationshipType = 'confirmed_bank_relationship';
 

@@ -138,7 +138,7 @@ function buildAccountChain(
 }
 
 interface RuleCondition {
-  field: 'description' | 'amount' | 'reference';
+  field: 'description' | 'amount';
   operator:
     | 'contains'
     | 'starts_with'
@@ -151,6 +151,15 @@ interface RuleCondition {
   value: string;
 }
 
+function scopedWizardConditions(conditions:RuleCondition[],candidate?:EntityCandidate){
+  const criteria=conditions.filter(c=>String(c.value).trim().length>0);
+  return candidate?.sourceBankAccountId?[...criteria,{field:'bankAccountId',operator:'equals',value:candidate.sourceBankAccountId}]:criteria;
+}
+function explicitWizardEvidence(candidate:EntityCandidate,answer:string,errorMessage:string){
+  if(!answer.trim())return {};
+  if(!candidate.sourceBankAccountId||!candidate.matchedTransactionIds?.length||candidate.matchedTransactionIds.length>500)throw Error(errorMessage);
+  return {meaningEvidence:{confirmed:true,bankAccountId:candidate.sourceBankAccountId,ids:candidate.matchedTransactionIds,answer:answer.trim()}};
+}
 export interface ClientDirectionProfile {
   normalBalance: 'credit' | 'debit';
   deviationThreshold: number;
@@ -346,6 +355,7 @@ function StandaloneRuleBuilder({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reviewCount,setReviewCount]=useState(0);
 
   // Estados del flujo conversacional
   const [answer, setAnswer] = useState('');
@@ -452,43 +462,37 @@ function StandaloneRuleBuilder({
     fetchAccounts();
   }, [fetchAccounts]);
 
-  // Debounced Simulation Effect
+  const current = candidates[currentIndex];
+  const simulationDirection=current?.directionProfile?.creditPct===1&&current.directionProfile.debitPct===0?'credit':
+    current?.directionProfile?.debitPct===1&&current.directionProfile.creditPct===0?'debit':null;
+
+  // The wizard uses the same explicit direction as its rule submission.
+  // Abort stale responses on changes; never show an old result for new inputs.
   useEffect(() => {
-    if (editableConditions.length === 0) {
-      setSimulationResult(null);
+    setSimulationResult(null);
+    if (!editableConditions.length || !simulationDirection) {
+      setIsSimulating(false);
       return;
     }
-
-    const timer = setTimeout(async () => {
+    const conditions=scopedWizardConditions(editableConditions,current);
+    if(!conditions.length){setIsSimulating(false);return;}
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
       setIsSimulating(true);
-      try {
-        const res = await fetch('/api/learning/rules/simulate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            companyId,
-            conditions: editableConditions.filter((c) => c.value.trim().length > 0),
-          }),
+      try{
+        const response=await fetch('/api/learning/rules/simulate',{
+          method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+          body:JSON.stringify({companyId,conditions,transactionDirection:simulationDirection})
         });
-
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success) {
-            setSimulationResult({
-              matchCount: data.matchCount,
-              samples: data.samples,
-            });
-          }
+        if(response.ok&&!controller.signal.aborted){
+          const data=await response.json();
+          if(data.success&&!controller.signal.aborted)setSimulationResult({matchCount:data.matchCount,samples:data.samples});
         }
-      } catch (err) {
-        logger.error('[SIMULATION ERROR]', { error: String(err) });
-      } finally {
-        setIsSimulating(false);
-      }
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [editableConditions, companyId]);
+      }catch(error){if(!controller.signal.aborted)logger.error('[SIMULATION ERROR]',{error:String(error)});}
+      finally{if(!controller.signal.aborted)setIsSimulating(false);}
+    },500);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[editableConditions,companyId,simulationDirection,current?.id,current?.sourceBankAccountId]);
 
   useEffect(() => {
     if (clickCount > 0) {
@@ -526,7 +530,7 @@ function StandaloneRuleBuilder({
     fetchProfiles();
   }, []);
 
-  const current = candidates[currentIndex];
+
 
   // Account preselection requires an actual tenant-owned account.
   // Usado cuando el scan no pudo sugerir cuenta pero conocemos el rol por contexto.
@@ -593,6 +597,10 @@ function StandaloneRuleBuilder({
       if (!res.ok) throw new Error(t('ruleBuilder.fetchError'));
       const data = await res.json();
       const raw = data.patterns || [];
+      setReviewCount(Number.isInteger(data.reviewCount)?data.reviewCount:0);
+      if(raw.some((p:{directionProfile?:{creditPct:number;debitPct:number}})=>{
+        const d=p.directionProfile;return !d||!Number.isFinite(d.creditPct)||!Number.isFinite(d.debitPct)||d.creditPct<0||d.debitPct<0||Math.abs(d.creditPct+d.debitPct-1)>1e-9;
+      }))throw Error(t('ruleBuilder.invalidObservedProfile'));
       // Map scan patterns to EntityCandidate format
       const mapped: EntityCandidate[] = raw.map(
         (p: {
@@ -600,7 +608,8 @@ function StandaloneRuleBuilder({
           description: string;
           occurrences: number;
           direction: string;
-          directionProfile?:{creditPct:number;debitPct:number};
+          directionProfile:{creditPct:number;debitPct:number};
+          bankAccountId?:string;bankAccountName?:string;movementIds?:string[];
           rawDescription: string;
           hasContext?: boolean;
           contextRole?: string;
@@ -613,10 +622,8 @@ function StandaloneRuleBuilder({
           id: p.id,
           canonicalName: p.description,
           occurrences: p.occurrences,
-          directionProfile: p.directionProfile ?? {
-            creditPct: p.direction === 'credit' ? 1 : 0,
-            debitPct: p.direction === 'debit' ? 1 : 0,
-          },
+          directionProfile:p.directionProfile,
+          sourceBankAccountId:p.bankAccountId,sourceBankAccountName:p.bankAccountName,matchedTransactionIds:p.movementIds,
           sampleDescriptions: [p.rawDescription],
           hasContext: p.hasContext ?? false,
           contextRole: p.contextRole ?? undefined,
@@ -655,7 +662,7 @@ function StandaloneRuleBuilder({
       if (!value.trim() || !current) return;
 
       // Check session cache first
-      const cacheKey = `${current.canonicalName}::${value.trim()}`;
+      const cacheKey = `${current.id}::${value.trim()}`;
       const cached = suggestionCache.current[cacheKey];
       if (cached) {
         setAnswer(value);
@@ -778,7 +785,8 @@ function StandaloneRuleBuilder({
           role: suggestion.role,
           createSubAccount: localSuggestSubAccount,
           subAccountName: localSuggestSubAccount ? (suggestion.subAccountName || current.canonicalName) : undefined,
-          conditions: editableConditions.filter((c) => c.value.trim().length > 0),
+          conditions: scopedWizardConditions(editableConditions,current),
+          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence')),
         }),
       });
       if (!res.ok) {
@@ -817,6 +825,7 @@ function StandaloneRuleBuilder({
   }, [
     suggestion,
     current,
+    answer,
     companyId,
     onComplete,
     t,
@@ -936,7 +945,8 @@ function StandaloneRuleBuilder({
           role: suggestion.role,
           createSubAccount: localSuggestSubAccount,
           subAccountName: localSuggestSubAccount ? glAccountNameInput : undefined,
-          conditions: editableConditions.filter((c) => c.value.trim().length > 0),
+          conditions: scopedWizardConditions(editableConditions,current),
+          ...explicitWizardEvidence(current,answer,t('ruleBuilder.missingSelectionEvidence')),
         }),
       });
       if (!retryRes.ok) {
@@ -966,6 +976,7 @@ function StandaloneRuleBuilder({
   }, [
     suggestion,
     current,
+    answer,
     companyId,
     onComplete,
     t,
@@ -988,10 +999,10 @@ function StandaloneRuleBuilder({
         <Loader2 className="animate-spin mr-2" /> {t('ruleBuilder.loadingCandidates')}
       </div>
     );
-  if (error)
+  if (error&&!current)
     return (
       <div className="p-4 text-red-500 flex items-center gap-2 bg-red-500/10 rounded-md">
-        <AlertCircle /> {error}
+        <AlertCircle /> {error}<Button variant="outline" onClick={handleRefresh}>{t('common.refresh')}</Button>
       </div>
     );
   if (candidates.length === 0)
@@ -1000,6 +1011,7 @@ function StandaloneRuleBuilder({
         <div className="text-muted-foreground">
           <p>{t('ruleBuilder.noCandidates')}</p>
           <p className="text-sm mt-2">{t('ruleBuilder.noCandidatesHint')}</p>
+          {reviewCount>0&&<p role="status">{t('ruleBuilder.existingRuleReview',{count:reviewCount})}</p>}
         </div>
         <Button onClick={handleRefresh} variant="outline">
           {t('common.refresh')}
@@ -1049,6 +1061,8 @@ function StandaloneRuleBuilder({
           <CardDescription>{t('ruleBuilder.description')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
+          {error&&<p role="alert" className="text-destructive">{error}</p>}
+          {reviewCount>0&&<p role="status" className="text-sm text-warning">{t('ruleBuilder.existingRuleReview',{count:reviewCount})}</p>}
           {/* Info de la Entidad */}
           <div
             ref={entityCardRef}
@@ -1077,6 +1091,7 @@ function StandaloneRuleBuilder({
               )}
             </h3>
             <div className="flex flex-wrap gap-2">
+              {current.sourceBankAccountName&&<Badge variant="outline">{current.sourceBankAccountName}</Badge>}
               <Badge variant="secondary">
                 {current.occurrences} {t('ruleBuilder.occurrences')}
               </Badge>
@@ -1626,8 +1641,7 @@ function StandaloneRuleBuilder({
                             onChange={(e) => {
                               const newField = e.target.value as
                                 | 'description'
-                                | 'amount'
-                                | 'reference';
+                                | 'amount';
                               setEditableConditions((prev) => {
                                 const copy = [...prev];
                                 copy[idx] = {
@@ -1645,9 +1659,6 @@ function StandaloneRuleBuilder({
                             </option>
                             <option value="amount" className="bg-background text-foreground">
                               {t('ruleBuilder.fieldAmount')}
-                            </option>
-                            <option value="reference" className="bg-background text-foreground">
-                              {t('ruleBuilder.fieldReference')}
                             </option>
                           </select>
 
@@ -1814,7 +1825,8 @@ function StandaloneRuleBuilder({
                 </div>
               </div>
 
-              {!renderDirectionEval.lockedDirection&&<p className="text-sm text-warning" role="status">{t('ruleBuilder.mixedDirectionSelect')}</p>}
+              {answer.trim()&&current.sourceBankAccountId&&<p className="text-xs text-muted-foreground">{t('ruleBuilder.confirmedMeaningWillBeSaved')}</p>}
+               {!renderDirectionEval.lockedDirection&&<p className="text-sm text-warning" role="status">{t('ruleBuilder.mixedDirectionSelect')}</p>}
               <div className="flex gap-2">
                 <Button
                   onDoubleClick={handleConfirm}

@@ -5,7 +5,7 @@ import type { EntityContextWithGlAccount } from '@/lib/types/entity-context';
 import type { ConfidenceLevel } from '@prisma/client';
 import { toConfidenceLabel } from '@/lib/types/reasoning';
 import { serverT } from '@/lib/server-i18n';
-import { roleIsValidForDirection } from '@/lib/services/direction-filter';
+import { roleIsValidForDirection, memoryDirectionCompatible, exactMovementDirection } from '@/lib/services/direction-filter';
 import { resolveEntity } from '@/memory/entity-resolution';
 import { createAdapter, lookupTreatment, matchAuthorizedPattern, getClassificationEvidenceStats, getEntityRoleKnowledge } from '@/memory/classification-knowledge';
 import type { ClassificationEvidenceStats, EntityRoleKnowledgeRecord } from '@/memory/classification-knowledge';
@@ -27,10 +27,6 @@ export interface EnrichmentInput {
   knownSocioPatterns?: string[];
   /** I9 fix: when true, entity-context (SOCIO) takes precedence over merchant on conflict */
   entityFirstMode?: boolean;
-  existingRules?: Array<{
-    conditionValue: string | null;
-    conditionType: string | null;
-  }>;
 }
 
 export interface EnrichedCandidate extends EntityCandidate {
@@ -72,6 +68,7 @@ export interface ScanPattern {
   occurrences: number;
   direction: string;
   directionProfile:{creditPct:number;debitPct:number};
+  bankAccountId?:string;bankAccountName?:string;movementIds?:string[];
   averageAmount: number;
   suggestedAccount: string;
   suggestedAccountCode: string;
@@ -291,8 +288,9 @@ export function buildScanPattern(
   const direction=entry.debitCount>0&&entry.creditCount>0?'mixed':entry.debitCount>0?'debit':entry.creditCount>0?'credit':'unknown';
 
   return {
-    id: Buffer.from(entityKey).toString('base64').replace(/=/g, ''),
+    id: enriched.sourceBankAccountId?enriched.id:Buffer.from(entityKey).toString('base64').replace(/=/g, ''),
     description: entityKey,
+    ...(enriched.sourceBankAccountId?{bankAccountId:enriched.sourceBankAccountId,bankAccountName:enriched.sourceBankAccountName,movementIds:enriched.matchedTransactionIds}:{}),
     rawDescription: entry.sample,
     occurrences: entry.count,
     direction,
@@ -348,10 +346,12 @@ export async function enrichCandidates(
 
   for (const candidate of candidates) {
     const entityKey = candidate.canonicalName.toLowerCase();
-    const description = descriptions.get(entityKey) ?? candidate.sampleDescriptions[0] ?? '';
+    const description = candidate.sourceBankAccountId?candidate.sampleDescriptions[0]??'':descriptions.get(entityKey) ?? candidate.sampleDescriptions[0] ?? '';
 
     // Step 1: resolve context role (EntityContext projection wins when present)
-    const context = resolveContextRole(candidate, description, input);
+    const remembered=resolveContextRole(candidate,description,input);
+    const observedDirection=exactMovementDirection(candidate.directionProfile);
+    const context=remembered&&memoryDirectionCompatible(remembered.transactionDirection,observedDirection)&&roleIsValidForDirection(remembered.role,candidate.directionProfile).valid?remembered:null;
     const roleMemoryClaim = context
       ? null
       : matchRoleMemoryClaim(roleMemoryClaims, description, candidate, input);
@@ -424,8 +424,7 @@ export async function enrichCandidates(
       : serverT(locale, 'reasoning.sinClasificar')
           .replace('{reasons}', serverT(locale, 'reasoning.uncertaintyNoContext'));
 
-    // Step 5: skip if an existing rule already covers this pattern
-    if (hasExistingRule(candidate, description, input.existingRules)) continue;
+    // Coverage of actual movements is decided by the common evaluator upstream.
 
     // Step 6: check role ↔ direction mismatch via canonical validator
     const roleToCheck = effectiveRole;
@@ -500,37 +499,4 @@ function matchRoleMemoryClaim(
   if (usable.length === 0) return null;
 
   return usable.find((claim) => claim.content.source !== 'system_suggested') ?? usable[0];
-}
-
-/**
- * Check if an existing rule already covers this candidate's pattern.
- */
-function hasExistingRule(
-  candidate: EntityCandidate,
-  sampleDescription: string,
-  existingRules?: EnrichmentInput['existingRules'],
-): boolean {
-  if (!existingRules?.length) return false;
-
-  const entName = candidate.canonicalName.toLowerCase().trim();
-  const rawSample = sampleDescription.toLowerCase().trim();
-
-  return existingRules.some((r) => {
-    if (!r.conditionValue) return false;
-    const cond = r.conditionValue.toLowerCase().trim();
-
-    const nameMatch = entName.includes(cond) || cond.includes(entName);
-    const rawMatch =
-      r.conditionType === 'contains'
-        ? rawSample.includes(cond) || cond.includes(rawSample)
-        : r.conditionType === 'equals'
-          ? rawSample === cond
-          : r.conditionType === 'starts_with'
-            ? rawSample.startsWith(cond)
-            : r.conditionType === 'ends_with'
-              ? rawSample.endsWith(cond)
-              : false;
-
-    return nameMatch || rawMatch;
-  });
 }

@@ -1,13 +1,6 @@
 import { EXPECTED_DIRECTION } from '@/lib/constants/entity-roles';
 import type { EntityRole } from '@/lib/constants/entity-roles';
 
-/**
- * Minimum decimal threshold (0–1) for a direction to be considered "pure".
- * At or above this threshold, the direction profile is classified as
- * pure credit or pure debit (not "ambas").
- */
-export const DIRECTION_THRESHOLD = 0.8;
-
 export type DirectionProfile = 'credit' | 'debit' | 'ambas';
 
 /**
@@ -20,8 +13,8 @@ const BYPASS_ROLES = new Set<EntityRole>(['SOCIO', 'OTRO', 'IGNORADA']);
  * Classify a direction profile into one of three categories.
  */
 export function classifyDirection(profile: { creditPct: number; debitPct: number }): DirectionProfile {
-  if (profile.creditPct >= DIRECTION_THRESHOLD) return 'credit';
-  if (profile.debitPct >= DIRECTION_THRESHOLD) return 'debit';
+  if (profile.creditPct === 1 && profile.debitPct === 0) return 'credit';
+  if (profile.debitPct === 1 && profile.creditPct === 0) return 'debit';
   return 'ambas';
 }
 
